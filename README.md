@@ -48,8 +48,8 @@
 
 ## 技术栈
 
-- React Native + Expo
-- 本地数据优先（v1 不接后端）
+- iOS App (SwiftUI + SwiftData)
+- 开发环境：Xcode 16+ / iOS 16+
 
 ## 分支说明
 
