@@ -69,6 +69,6 @@
 
 ## 团队
 
-- Chin Ho Yin / 250034019：工程骨架、数据层、Today、Focus（暂定）
-- Pun Chung Hang / 250235850：Map & Places、Mistake Book（暂定）
-- Lau Chun Lam / 250220258：数据模型、UI 规范、Pet、Stats、测试与 Demo（暂定）
+- Yin：数据层、Today、Focus（暂定）
+- Hang：Map & Places、Mistake Book（暂定）
+- leaves：工程骨架、数据模型、UI 规范、Pet、Stats、测试与 Demo（暂定）
