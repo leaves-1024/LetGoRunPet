@@ -6,8 +6,10 @@ struct MockTask: Identifiable {
     let id = UUID()
     let title: String
     let subject: String
-    /// "todo" 或 "done"
-    let status: String
+    /// "todo" 或 "done"。用 var 是为了在 Today 页勾选时原地改，id 保持不变 → 动画才有连续性。
+    var status: String
+
+    var isDone: Bool { status == MockTask.done }
 }
 
 struct MockPet {
