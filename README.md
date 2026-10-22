@@ -69,6 +69,6 @@
 
 ## 团队
 
-- Yin：工程骨架、数据层、Today、Focus（暂定）
+- Yin：数据层、Today、Focus（暂定）
 - Hang：Map & Places、Mistake Book（暂定）
-- leaves：数据模型、UI 规范、Pet、Stats、测试与 Demo（暂定）
+- leaves：工程骨架、数据模型、UI 规范、Pet、Stats、测试与 Demo（暂定）
