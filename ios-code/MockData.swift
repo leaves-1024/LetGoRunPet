@@ -1,18 +1,25 @@
+//
+//  MockData.swift
+//  LetGoRunPet
+//
+//  第一周全部用假数据，不接数据库。队友直接调用下面的 mock 常量。
+//
+
 import Foundation
 
 // MARK: - 数据模型
 
-struct MockTask: Identifiable {
-    let id = UUID()
+/// 任务
+struct TaskItem: Identifiable {
+    let id: String
     let title: String
     let subject: String
-    /// "todo" 或 "done"。用 var 是为了在 Today 页勾选时原地改，id 保持不变 → 动画才有连续性。
-    var status: String
-
-    var isDone: Bool { status == MockTask.done }
+    let status: String      // "todo" | "done"
+    let duration: String    // 预计时长，如 "45 分钟"（TodayView 行内要显示）
 }
 
-struct MockPet {
+/// 宠物
+struct PetInfo {
     let name: String
     let level: Int
     let exp: Int
@@ -20,26 +27,32 @@ struct MockPet {
     let happiness: Int
 }
 
-// MARK: - 状态常量（避免各处硬编码字符串）
-
-extension MockTask {
-    static let todo = "todo"
-    static let done = "done"
+/// 地点
+struct PlaceItem: Identifiable {
+    let id: String
+    let name: String
+    let category: String    // "study_spot" | "eatery"
+    let address: String
+    let distance: String    // 距离文案，如 "320 m"（MapView 列表要显示）
 }
 
 // MARK: - 假数据
 
-let mockTasks: [MockTask] = [
-    MockTask(title: "复习三角函数公式表", subject: "数学", status: MockTask.todo),
-    MockTask(title: "做 2023 Paper 2 Section A", subject: "数学", status: MockTask.todo),
-    MockTask(title: "背 Unit 5 单词 30 个", subject: "英文", status: MockTask.done),
-    MockTask(title: "整理错题本：力学三题", subject: "物理", status: MockTask.todo)
+/// 今日任务：4 条，其中 1 条已完成
+let mockTasks: [TaskItem] = [
+    TaskItem(id: "task-1", title: "高数第三章复习", subject: "数学", status: "todo", duration: "45 分钟"),
+    TaskItem(id: "task-2", title: "英语单词打卡", subject: "英语", status: "done", duration: "20 分钟"),
+    TaskItem(id: "task-3", title: "数据结构作业", subject: "计算机", status: "todo", duration: "50 分钟"),
+    TaskItem(id: "task-4", title: "概率论错题整理", subject: "数学", status: "todo", duration: "30 分钟")
 ]
 
-let mockPet = MockPet(
-    name: "小跑",
-    level: 3,
-    exp: 240,
-    maxExp: 300,
-    happiness: 82
-)
+/// 宠物：小跑 Lv.3，经验 60/100，快乐值 80
+let mockPet = PetInfo(name: "小跑", level: 3, exp: 60, maxExp: 100, happiness: 80)
+
+/// 地点：4 个（2 个学习点 + 2 个吃饭点）
+let mockPlaces: [PlaceItem] = [
+    PlaceItem(id: "place-1", name: "图书馆三楼", category: "study_spot", address: "校园东路 1 号", distance: "320 m"),
+    PlaceItem(id: "place-2", name: "樱花自习室", category: "study_spot", address: "文华路 27 号", distance: "850 m"),
+    PlaceItem(id: "place-3", name: "老王面馆", category: "eatery", address: "学府巷 8 号", distance: "1.2 km"),
+    PlaceItem(id: "place-4", name: "北门咖啡角", category: "eatery", address: "北门商业街 12 号", distance: "1.5 km")
+]

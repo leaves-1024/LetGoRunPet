@@ -1,144 +1,127 @@
+//
+//  TodayView.swift
+//  LetGoRunPet
+//
+//  今日页（负责人：Yin）
+//
+
 import SwiftUI
-import UIKit
 
 struct TodayView: View {
-    /// 用 @State 持有可变副本，勾选才有反馈（mockTasks 本身仍是只读假数据）
-    @State private var tasks: [MockTask] = mockTasks
-
-    private var doneCount: Int { tasks.filter(\.isDone).count }
-    private var todoCount: Int { tasks.count - doneCount }
-
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.stage.ignoresSafeArea()
+        ZStack {
+            // 浅草绿背景
+            Color.themeBg
+                .ignoresSafeArea()
 
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        summary
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
 
-                        ForEach(tasks) { task in
-                            TaskCard(task: task) {
-                                toggle(task)
-                            }
-                        }
+                    // 顶部宠物状态卡
+                    petStatusCard
+
+                    // 小标题
+                    HStack {
+                        Text("今日任务")
+                            .font(.system(.title2, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeText)
+                        Spacer()
                     }
-                    .padding(.horizontal, Layout.pagePadding)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 4)
+
+                    // 任务列表
+                    ForEach(mockTasks) { task in
+                        taskRow(task)
+                    }
                 }
-                .scrollIndicators(.hidden)
+                .padding(20)
             }
-            .navigationTitle("今天")
         }
     }
 
-    // MARK: - 顶部小结
+    // MARK: - 宠物状态卡
 
-    private var summary: some View {
-        HStack(spacing: 6) {
-            Text("还剩 \(todoCount) 项")
-                .foregroundStyle(Color.text)
+    private var petStatusCard: some View {
+        HStack(spacing: 14) {
+            // 头像占位
+            Text("🐾")
+                .font(.system(size: 40))
+                .frame(width: 72, height: 72)
+                .background(Color.themeYellow)
+                .cornerRadius(20)
 
-            Text("·")
-                .foregroundStyle(Color.rule)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(mockPet.name)  Lv.\(mockPet.level)")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
 
-            Text("已完成 \(doneCount) 项")
-                .foregroundStyle(Color.textSecondary)
+                Text("快乐值 \(mockPet.happiness) · 今天也要加油呀")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.7))
+            }
 
             Spacer()
         }
-        .font(.footnote.weight(.medium))
-        .padding(.horizontal, 4)
-        .padding(.bottom, 2)
+        .padding(16)
+        .background(Color.themeCard)             // 奶油黄卡片
+        .cornerRadius(24)                        // 大圆角
+        .overlay(
+            RoundedRectangle(cornerRadius: 24)   // 木色边框
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
     }
 
-    // MARK: - 勾选
+    // MARK: - 单条任务
 
-    private func toggle(_ task: MockTask) {
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+    private func taskRow(_ task: TaskItem) -> some View {
+        HStack(spacing: 12) {
+            // 打勾图标：根据 status 判断
+            Image(systemName: task.status == "done" ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 22))
+                .foregroundColor(task.status == "done" ? Color.themeGreen : Color.themeBorder)
 
-        Haptics.light()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(task.title)
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundColor(Color.themeText)
 
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.68)) {
-            tasks[index].status = tasks[index].isDone ? MockTask.todo : MockTask.done
-        }
-    }
-}
-
-// MARK: - 单条任务卡片
-
-private struct TaskCard: View {
-    let task: MockTask
-    let onToggle: () -> Void
-
-    private var isDone: Bool { task.isDone }
-
-    var body: some View {
-        Button(action: onToggle) {
-            HStack(spacing: 12) {
-                // 勾选框：完成时图标切换 + 弹一下
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(isDone ? Color.accent : Color.rule)
-                    .scaleEffect(isDone ? 1.08 : 1.0)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(isDone ? Color.textSecondary : Color.text)
-                        .multilineTextAlignment(.leading)
-                        // 用一根可动画的横线代替 .strikethrough()：
-                        // 系统 strikethrough 无法插值，会硬切；overlay 的 scaleEffect 能跟着 spring 长出来。
-                        .overlay(alignment: .center) {
-                            Rectangle()
-                                .fill(Color.textSecondary)
-                                .frame(height: 1.2)
-                                .scaleEffect(x: isDone ? 1 : 0, anchor: .leading)
-                                .opacity(isDone ? 1 : 0)
-                        }
-
+                // 科目 · 时长
+                HStack(spacing: 8) {
                     Text(task.subject)
-                        .font(.caption)
-                        .foregroundStyle(Color.textSecondary)
+                    Text("·")
+                    Text(task.duration)
                 }
-
-                Spacer(minLength: 8)
-
-                // 未完成才给直达 Focus 的入口
-                if !isDone {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.accent)
-                        .padding(8)
-                        .background(Color.accent.opacity(0.12), in: Circle())
-                        .transition(.scale.combined(with: .opacity))
-                }
+                .font(.system(.footnote, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.6))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .opacity(isDone ? 0.78 : 1)
-            .background(
-                Color.card,
-                in: RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+
+            Spacer()
+
+            // 启动按钮
+            Button(action: {
+                // 第一周先不写逻辑，占位
+            }) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color.themeCard)
+                    .frame(width: 40, height: 40)
+                    .background(Color.themeGreen)
+                    .cornerRadius(14)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(task.subject) \(task.title)")
-        .accessibilityValue(isDone ? "已完成" : "未完成")
+        .padding(14)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
     }
 }
 
-// MARK: - 触感反馈
-
-private enum Haptics {
-    static func light() {
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.prepare()
-        generator.impactOccurred()
+struct TodayView_Previews: PreviewProvider {
+    static var previews: some View {
+        TodayView()
     }
-}
-
-#Preview {
-    TodayView()
 }

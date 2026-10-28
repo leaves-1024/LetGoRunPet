@@ -1,46 +1,56 @@
+//
+//  ContentView.swift
+//  LetGoRunPet
+//
+//  5 个 Tab：今日 / 专注 / 地点 / 伙伴 / 统计
+//
+
 import SwiftUI
-import UIKit
 
 struct ContentView: View {
-    /// 用 Int 做 tag，顺序即 Tab 顺序：Today / Focus / Map / Pet / Stats
-    @State private var selection: Int = 0
-
-    init() {
-        // 让 TabBar 底色跟设计稿一致（默认是半透明材质，会把 stage 底色透出来）
-        let appearance = UITabBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(Color.card)
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
-    }
-
     var body: some View {
-        TabView(selection: $selection) {
+        TabView {
+            // 1. 今日
             TodayView()
-                .tabItem { Label("Today", systemImage: "calendar") }
-                .tag(0)
+                .tabItem {
+                    Image(systemName: "sun.max.fill")
+                    Text("今日")
+                }
 
+            // 2. 专注
             FocusView()
-                .tabItem { Label("Focus", systemImage: "timer") }
-                .tag(1)
+                .tabItem {
+                    Image(systemName: "timer")
+                    Text("专注")
+                }
 
+            // 3. 地点
             MapView()
-                .tabItem { Label("Map", systemImage: "map") }
-                .tag(2)
+                .tabItem {
+                    Image(systemName: "map.fill")
+                    Text("地点")
+                }
 
+            // 4. 伙伴（宠物页）
             PetView()
-                .tabItem { Label("Pet", systemImage: "pawprint") }
-                .tag(3)
+                .tabItem {
+                    Image(systemName: "pawprint.fill")
+                    Text("伙伴")
+                }
 
+            // 5. 统计
             StatsView()
-                .tabItem { Label("Stats", systemImage: "chart.bar") }
-                .tag(4)
+                .tabItem {
+                    Image(systemName: "chart.bar.fill")
+                    Text("统计")
+                }
         }
-        .tint(Color.accent)
-        .background(Color.stage)
+        .tint(Color.themeGreen)   // 选中颜色用主色
     }
 }
 
-#Preview {
-    ContentView()
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+    }
 }
