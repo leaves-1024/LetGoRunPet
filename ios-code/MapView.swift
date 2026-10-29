@@ -3,10 +3,11 @@
 //  LetGoRunPet
 //
 //  地点页（负责人：Hang）
-//  地图先用占位矩形，之后接 MapKit。
+//  地图已接 MapKit + 当前定位（iOS 16 语法）。
 //
 
 import SwiftUI
+import MapKit
 
 // MARK: - 天气接口模型（Open-Meteo current_weather）
 
@@ -29,10 +30,26 @@ private enum WeatherState {
     case failure
 }
 
+/// 地图标注数据（地点读 MockData，经纬度用本地临时坐标）
+private struct PlaceAnnotation: Identifiable {
+    let id: String
+    let name: String
+    let category: String
+    let coordinate: CLLocationCoordinate2D
+}
+
 struct MapView: View {
+    @StateObject private var locationManager = LocationManager()
+
     @State private var searchText = ""
-    @State private var favorites: Set<String> = []
     @State private var weather: WeatherState = .loading
+    @State private var selectedPlaceID: String?
+
+    /// 地图显示区域：默认香港中心，定位到手后居中到当前位置
+    @State private var region = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 22.3193, longitude: 114.1694),
+        span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+    )
 
     var body: some View {
         ZStack {
@@ -40,75 +57,114 @@ struct MapView: View {
             Color.themeBg
                 .ignoresSafeArea()
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+            VStack(spacing: 16) {
+                // 顶部标题
+                Text("地点")
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
 
-                    // 顶部标题
-                    Text("地点")
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                // 天气行（Networked：Open-Meteo，香港）
+                weatherRow
+
+                // 搜索框（UI 保留，过滤逻辑后续接入）
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(Color.themeBorder)
+
+                    TextField("搜索地点", text: $searchText)
+                        .font(.system(.body, design: .rounded))
                         .foregroundColor(Color.themeText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+                }
+                .padding(14)
+                .background(Color.themeCard)
+                .cornerRadius(16)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color.themeBorder, lineWidth: 2)
+                )
 
-                    // 天气行（Networked：Open-Meteo，香港）
-                    weatherRow
+                // 真实地图（iOS 16 语法：Map(coordinateRegion:...)）
+                Map(coordinateRegion: $region,
+                    showsUserLocation: true,
+                    annotationItems: placeAnnotations) { place in
+                    MapAnnotation(coordinate: place.coordinate) {
+                        VStack(spacing: 2) {
+                            // 图钉（MapMarker 样式）
+                            Image(systemName: "mappin.circle.fill")
+                                .font(.system(size: 28))
+                                .foregroundColor(place.category == "study_spot" ? Color.themeGreen : Color.themeYellow)
+                                .background(Circle().fill(Color.white))
 
-                    // 搜索框
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundColor(Color.themeBorder)
-
-                        TextField("搜索地点", text: $searchText)
-                            .font(.system(.body, design: .rounded))
-                            .foregroundColor(Color.themeText)
-                    }
-                    .padding(14)
-                    .background(Color.themeCard)
-                    .cornerRadius(16)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(Color.themeBorder, lineWidth: 2)
-                    )
-
-                    // 地图占位：一个 Rectangle 假装是地图
-                    ZStack {
-                        Rectangle()
-                            .fill(Color.themeGreen.opacity(0.25))
-
-                        VStack(spacing: 8) {
-                            Text("🗺️")
-                                .font(.system(size: 48))
-                            Text("地图占位")
-                                .font(.system(.footnote, design: .rounded))
-                                .foregroundColor(Color.themeText.opacity(0.6))
+                            // 点击图钉弹出名称
+                            if selectedPlaceID == place.id {
+                                Text(place.name)
+                                    .font(.system(.caption2, design: .rounded).weight(.bold))
+                                    .foregroundColor(Color.themeText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.themeCard)
+                                    .cornerRadius(8)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(Color.themeBorder, lineWidth: 1.5)
+                                    )
+                                    .transition(.scale)
+                            }
+                        }
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.3)) {
+                                selectedPlaceID = (selectedPlaceID == place.id) ? nil : place.id
+                            }
                         }
                     }
-                    .frame(height: 220)
-                    .cornerRadius(24)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24)
-                            .stroke(Color.themeBorder, lineWidth: 2)
-                    )
-
-                    // 地点列表（按搜索词过滤）
-                    ForEach(filteredPlaces) { place in
-                        placeRow(place)
-                    }
-
-                    // 搜索无结果提示
-                    if filteredPlaces.isEmpty {
-                        Text("没有匹配「\(searchText)」的地点")
-                            .font(.system(.footnote, design: .rounded))
-                            .foregroundColor(Color.themeText.opacity(0.6))
-                            .padding(.top, 8)
-                    }
                 }
-                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .cornerRadius(24)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24)
+                        .stroke(Color.themeBorder, lineWidth: 2)
+                )
+                .padding(.bottom, 4)
             }
+            .padding(20)
         }
-        // 只请求一次，不放 body 里反复触发
+        // 天气只请求一次，不放 body 里反复触发
         .task {
             await loadWeather()
+        }
+        // 请求定位权限并开始定位
+        .onAppear {
+            locationManager.requestPermission()
+            locationManager.startUpdating()
+        }
+        // 定位到手后地图居中到当前位置（拿不到就保持香港默认）
+        .onReceive(locationManager.$coordinate) { coord in
+            guard let coord else { return }
+            withAnimation {
+                region.center = coord
+            }
+        }
+    }
+
+    // MARK: - 地图标注（MockData 地点 + 本地临时坐标）
+
+    /// MockData 没有经纬度，这里先配 4 个临时香港坐标，等 Leaves 给真实坐标替换本表即可
+    private let placeCoordinates: [String: CLLocationCoordinate2D] = [
+        "place-1": CLLocationCoordinate2D(latitude: 22.3360, longitude: 114.1740),
+        "place-2": CLLocationCoordinate2D(latitude: 22.3210, longitude: 114.1690),
+        "place-3": CLLocationCoordinate2D(latitude: 22.3100, longitude: 114.1650),
+        "place-4": CLLocationCoordinate2D(latitude: 22.3050, longitude: 114.1750)
+    ]
+
+    private var placeAnnotations: [PlaceAnnotation] {
+        mockPlaces.compactMap { place in
+            guard let coordinate = placeCoordinates[place.id] else { return nil }
+            return PlaceAnnotation(id: place.id,
+                                   name: place.name,
+                                   category: place.category,
+                                   coordinate: coordinate)
         }
     }
 
@@ -141,14 +197,6 @@ struct MapView: View {
         )
     }
 
-    // MARK: - 搜索过滤
-
-    /// 搜索词非空时，只显示名称包含关键词的地点
-    private var filteredPlaces: [PlaceItem] {
-        guard !searchText.isEmpty else { return mockPlaces }
-        return mockPlaces.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-    }
-
     // MARK: - 联网（Open-Meteo）
 
     /// URLSession 请求免费公开 API，失败降级为「天气加载失败」
@@ -165,61 +213,6 @@ struct MapView: View {
         } catch {
             weather = .failure
         }
-    }
-
-    // MARK: - 单个地点
-
-    private func placeRow(_ place: PlaceItem) -> some View {
-        HStack(spacing: 12) {
-            // 分类图标
-            Text(place.category == "study_spot" ? "📚" : "🍜")
-                .font(.system(size: 24))
-                .frame(width: 52, height: 52)
-                .background(Color.themeYellow.opacity(0.6))
-                .cornerRadius(16)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(place.name)
-                    .font(.system(.body, design: .rounded).weight(.semibold))
-                    .foregroundColor(Color.themeText)
-
-                Text(place.address)
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-            }
-
-            Spacer()
-
-            // 距离
-            Text(place.distance)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeGreen)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.themeGreen.opacity(0.15))
-                .cornerRadius(12)
-
-            // 收藏星标：点击切换空心/实心
-            Button(action: {
-                if favorites.contains(place.id) {
-                    favorites.remove(place.id)
-                } else {
-                    favorites.insert(place.id)
-                }
-            }) {
-                Image(systemName: favorites.contains(place.id) ? "star.fill" : "star")
-                    .font(.system(size: 18))
-                    .foregroundColor(favorites.contains(place.id) ? Color.themeYellow : Color.themeBorder)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(14)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
     }
 }
 
