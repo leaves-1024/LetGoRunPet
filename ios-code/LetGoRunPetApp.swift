@@ -1,0 +1,17 @@
+//
+//  LetGoRunPetApp.swift
+//  LetGoRunPet
+//
+//  Created by student on 29/10/2026.
+//
+
+import SwiftUI
+
+@main
+struct LetGoRunPetApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
