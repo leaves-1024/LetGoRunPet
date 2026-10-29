@@ -6,9 +6,13 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct PetView: View {
     @EnvironmentObject var store: AppStore
+
+    /// 头像点击缩放（1.0 ↔ 1.1）
+    @State private var avatarScale: CGFloat = 1.0
 
     var body: some View {
         ZStack {
@@ -31,6 +35,19 @@ struct PetView: View {
                             RoundedRectangle(cornerRadius: 100)
                                 .stroke(Color.themeBorder, lineWidth: 3)
                         )
+                        // 点击：spring 放大到 1.1 倍再回弹 + 触觉反馈
+                        .scaleEffect(avatarScale)
+                        .onTapGesture {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) {
+                                avatarScale = 1.1
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                                    avatarScale = 1.0
+                                }
+                            }
+                        }
 
                     // 名字
                     Text(store.pet.name)
@@ -62,6 +79,8 @@ struct PetView: View {
 
                         ProgressView(value: Double(store.pet.exp), total: Double(store.pet.maxExp))
                             .tint(Color.themeGreen)   // 经验条用主色
+                            // 经验变化平滑过渡
+                            .animation(.easeInOut(duration: 0.5), value: store.pet.exp)
                     }
                     .padding(18)
                     .background(Color.themeCard)
