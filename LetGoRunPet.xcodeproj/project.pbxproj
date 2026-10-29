@@ -11,6 +11,7 @@
 		AC0000000000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* ContentView.swift */; };
 		AC0000000000000000000002 /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000002 /* FocusView.swift */; };
 		AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000003 /* LetGoRunPetApp.swift */; };
+		AC000000000000000000000B /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000B /* LocationManager.swift */; };
 		AC0000000000000000000004 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000004 /* MapView.swift */; };
 		AC0000000000000000000005 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000005 /* MockData.swift */; };
 		AC0000000000000000000006 /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000006 /* PetView.swift */; };
@@ -27,6 +28,7 @@
 		AB0000000000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000002 /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000003 /* LetGoRunPetApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetGoRunPetApp.swift; sourceTree = "<group>"; };
+		AB000000000000000000000B /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		AB0000000000000000000004 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000005 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
 		AB0000000000000000000006 /* PetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetView.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				AB0000000000000000000001 /* ContentView.swift */,
 				AB0000000000000000000002 /* FocusView.swift */,
 				AB0000000000000000000003 /* LetGoRunPetApp.swift */,
+				AB000000000000000000000B /* LocationManager.swift */,
 				AB0000000000000000000004 /* MapView.swift */,
 				AB0000000000000000000005 /* MockData.swift */,
 				AB0000000000000000000006 /* PetView.swift */,
@@ -173,6 +176,7 @@
 				AC0000000000000000000001 /* ContentView.swift in Sources */,
 				AC0000000000000000000002 /* FocusView.swift in Sources */,
 				AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */,
+				AC000000000000000000000B /* LocationManager.swift in Sources */,
 				AC0000000000000000000004 /* MapView.swift in Sources */,
 				AC0000000000000000000005 /* MockData.swift in Sources */,
 				AC0000000000000000000006 /* PetView.swift in Sources */,
@@ -309,6 +313,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"LetGoRunPet/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -337,6 +342,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"LetGoRunPet/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
