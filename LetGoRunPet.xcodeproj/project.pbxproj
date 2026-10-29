@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AC000000000000000000000A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000A /* AppStore.swift */; };
 		AC0000000000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* ContentView.swift */; };
 		AC0000000000000000000002 /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000002 /* FocusView.swift */; };
 		AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000003 /* LetGoRunPetApp.swift */; };
@@ -22,6 +23,7 @@
 
 /* Begin PBXFileReference section */
 		3F280D473093210600F9B9C5 /* LetGoRunPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LetGoRunPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB000000000000000000000A /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		AB0000000000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000002 /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000003 /* LetGoRunPetApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetGoRunPetApp.swift; sourceTree = "<group>"; };
@@ -75,6 +77,7 @@
 		AD0000000000000000000001 /* ios-code */ = {
 			isa = PBXGroup;
 			children = (
+				AB000000000000000000000A /* AppStore.swift */,
 				AB0000000000000000000001 /* ContentView.swift */,
 				AB0000000000000000000002 /* FocusView.swift */,
 				AB0000000000000000000003 /* LetGoRunPetApp.swift */,
@@ -166,6 +169,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AC000000000000000000000A /* AppStore.swift in Sources */,
 				AC0000000000000000000001 /* ContentView.swift in Sources */,
 				AC0000000000000000000002 /* FocusView.swift in Sources */,
 				AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */,
