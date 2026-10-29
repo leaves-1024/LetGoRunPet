@@ -8,8 +8,31 @@
 
 import SwiftUI
 
+// MARK: - 天气接口模型（Open-Meteo current_weather）
+
+private struct WeatherResponse: Decodable {
+    let currentWeather: CurrentWeather
+
+    enum CodingKeys: String, CodingKey {
+        case currentWeather = "current_weather"
+    }
+}
+
+private struct CurrentWeather: Decodable {
+    let temperature: Double
+}
+
+/// 天气展示状态：加载中 / 成功 / 失败
+private enum WeatherState {
+    case loading
+    case success(temperature: Double)
+    case failure
+}
+
 struct MapView: View {
     @State private var searchText = ""
+    @State private var favorites: Set<String> = []
+    @State private var weather: WeatherState = .loading
 
     var body: some View {
         ZStack {
@@ -26,6 +49,9 @@ struct MapView: View {
                         .foregroundColor(Color.themeText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
+
+                    // 天气行（Networked：Open-Meteo，香港）
+                    weatherRow
 
                     // 搜索框
                     HStack(spacing: 8) {
@@ -64,13 +90,80 @@ struct MapView: View {
                             .stroke(Color.themeBorder, lineWidth: 2)
                     )
 
-                    // 地点列表
-                    ForEach(mockPlaces) { place in
+                    // 地点列表（按搜索词过滤）
+                    ForEach(filteredPlaces) { place in
                         placeRow(place)
+                    }
+
+                    // 搜索无结果提示
+                    if filteredPlaces.isEmpty {
+                        Text("没有匹配「\(searchText)」的地点")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundColor(Color.themeText.opacity(0.6))
+                            .padding(.top, 8)
                     }
                 }
                 .padding(20)
             }
+        }
+        // 只请求一次，不放 body 里反复触发
+        .task {
+            await loadWeather()
+        }
+    }
+
+    // MARK: - 天气行（Networked）
+
+    private var weatherRow: some View {
+        HStack(spacing: 8) {
+            switch weather {
+            case .loading:
+                ProgressView()
+                Text("天气加载中…")
+            case .success(let temperature):
+                Text("🌡️")
+                Text("香港今天 \(String(format: "%.0f", temperature))°C")
+            case .failure:
+                Image(systemName: "wifi.exclamationmark")
+                Text("天气加载失败")
+            }
+
+            Spacer()
+        }
+        .font(.system(.footnote, design: .rounded))
+        .foregroundColor(Color.themeText.opacity(0.7))
+        .padding(12)
+        .background(Color.themeCard)
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+    }
+
+    // MARK: - 搜索过滤
+
+    /// 搜索词非空时，只显示名称包含关键词的地点
+    private var filteredPlaces: [PlaceItem] {
+        guard !searchText.isEmpty else { return mockPlaces }
+        return mockPlaces.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    // MARK: - 联网（Open-Meteo）
+
+    /// URLSession 请求免费公开 API，失败降级为「天气加载失败」
+    private func loadWeather() async {
+        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=22.3193&longitude=114.1694&current_weather=true") else {
+            weather = .failure
+            return
+        }
+
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            let response = try JSONDecoder().decode(WeatherResponse.self, from: data)
+            weather = .success(temperature: response.currentWeather.temperature)
+        } catch {
+            weather = .failure
         }
     }
 
@@ -105,6 +198,20 @@ struct MapView: View {
                 .padding(.vertical, 6)
                 .background(Color.themeGreen.opacity(0.15))
                 .cornerRadius(12)
+
+            // 收藏星标：点击切换空心/实心
+            Button(action: {
+                if favorites.contains(place.id) {
+                    favorites.remove(place.id)
+                } else {
+                    favorites.insert(place.id)
+                }
+            }) {
+                Image(systemName: favorites.contains(place.id) ? "star.fill" : "star")
+                    .font(.system(size: 18))
+                    .foregroundColor(favorites.contains(place.id) ? Color.themeYellow : Color.themeBorder)
+            }
+            .buttonStyle(.plain)
         }
         .padding(14)
         .background(Color.themeCard)
