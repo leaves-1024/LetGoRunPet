@@ -7,36 +7,36 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AC000000000000000000000A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000A /* AppStore.swift */; };
+		3F280D4F3093210700F9B9C5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F280D4E3093210700F9B9C5 /* Assets.xcassets */; };
+		3F280D523093210700F9B9C5 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F280D513093210700F9B9C5 /* Preview Assets.xcassets */; };
 		AC0000000000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* ContentView.swift */; };
 		AC0000000000000000000002 /* FocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000002 /* FocusView.swift */; };
 		AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000003 /* LetGoRunPetApp.swift */; };
-		AC000000000000000000000B /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000B /* LocationManager.swift */; };
 		AC0000000000000000000004 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000004 /* MapView.swift */; };
 		AC0000000000000000000005 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000005 /* MockData.swift */; };
 		AC0000000000000000000006 /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000006 /* PetView.swift */; };
 		AC0000000000000000000007 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000007 /* StatsView.swift */; };
 		AC0000000000000000000008 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000008 /* Theme.swift */; };
 		AC0000000000000000000009 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000009 /* TodayView.swift */; };
-		3F280D4F3093210700F9B9C5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F280D4E3093210700F9B9C5 /* Assets.xcassets */; };
-		3F280D523093210700F9B9C5 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F280D513093210700F9B9C5 /* Preview Assets.xcassets */; };
+		AC000000000000000000000A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000A /* AppStore.swift */; };
+		AC000000000000000000000B /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000B /* LocationManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		3F280D473093210600F9B9C5 /* LetGoRunPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LetGoRunPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AB000000000000000000000A /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		3F280D4E3093210700F9B9C5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3F280D513093210700F9B9C5 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		AB0000000000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000002 /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000003 /* LetGoRunPetApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetGoRunPetApp.swift; sourceTree = "<group>"; };
-		AB000000000000000000000B /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		AB0000000000000000000004 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000005 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
 		AB0000000000000000000006 /* PetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000007 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000008 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		AB0000000000000000000009 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
-		3F280D4E3093210700F9B9C5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		3F280D513093210700F9B9C5 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		AB000000000000000000000A /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		AB000000000000000000000B /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,14 +76,22 @@
 			path = LetGoRunPet;
 			sourceTree = "<group>";
 		};
+		3F280D503093210700F9B9C5 /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				3F280D513093210700F9B9C5 /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
 		AD0000000000000000000001 /* ios-code */ = {
 			isa = PBXGroup;
 			children = (
 				AB000000000000000000000A /* AppStore.swift */,
 				AB0000000000000000000001 /* ContentView.swift */,
 				AB0000000000000000000002 /* FocusView.swift */,
-				AB0000000000000000000003 /* LetGoRunPetApp.swift */,
 				AB000000000000000000000B /* LocationManager.swift */,
+				AB0000000000000000000003 /* LetGoRunPetApp.swift */,
 				AB0000000000000000000004 /* MapView.swift */,
 				AB0000000000000000000005 /* MockData.swift */,
 				AB0000000000000000000006 /* PetView.swift */,
@@ -92,14 +100,6 @@
 				AB0000000000000000000009 /* TodayView.swift */,
 			);
 			path = "ios-code";
-			sourceTree = "<group>";
-		};
-		3F280D503093210700F9B9C5 /* Preview Content */ = {
-			isa = PBXGroup;
-			children = (
-				3F280D513093210700F9B9C5 /* Preview Assets.xcassets */,
-			);
-			path = "Preview Content";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
