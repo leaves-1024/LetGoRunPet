@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct TodayView: View {
+    @EnvironmentObject var store: AppStore
+
     var body: some View {
         ZStack {
             // 浅草绿背景
@@ -31,7 +33,7 @@ struct TodayView: View {
                     .padding(.top, 4)
 
                     // 任务列表
-                    ForEach(mockTasks) { task in
+                    ForEach(store.tasks) { task in
                         taskRow(task)
                     }
                 }
@@ -52,11 +54,11 @@ struct TodayView: View {
                 .cornerRadius(20)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(mockPet.name)  Lv.\(mockPet.level)")
+                Text("\(store.pet.name)  Lv.\(store.pet.level)")
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
-                Text("快乐值 \(mockPet.happiness) · 今天也要加油呀")
+                Text("快乐值 \(store.pet.happiness) · 今天也要加油呀")
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.7))
             }
@@ -76,10 +78,15 @@ struct TodayView: View {
 
     private func taskRow(_ task: TaskItem) -> some View {
         HStack(spacing: 12) {
-            // 打勾图标：根据 status 判断
-            Image(systemName: task.status == "done" ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 22))
-                .foregroundColor(task.status == "done" ? Color.themeGreen : Color.themeBorder)
+            // 打勾按钮：点击切换完成状态（todo → done 时宠物 +10 exp）
+            Button(action: {
+                store.completeTask(taskID: task.id)
+            }) {
+                Image(systemName: task.status == "done" ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundColor(task.status == "done" ? Color.themeGreen : Color.themeBorder)
+            }
+            .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(task.title)
@@ -123,5 +130,6 @@ struct TodayView: View {
 struct TodayView_Previews: PreviewProvider {
     static var previews: some View {
         TodayView()
+            .environmentObject(AppStore())
     }
 }

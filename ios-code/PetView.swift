@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct PetView: View {
+    @EnvironmentObject var store: AppStore
+
     var body: some View {
         ZStack {
             // 浅草绿背景
@@ -31,12 +33,12 @@ struct PetView: View {
                         )
 
                     // 名字
-                    Text(mockPet.name)
+                    Text(store.pet.name)
                         .font(.system(.largeTitle, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeText)
 
                     // 等级徽章
-                    Text("Lv.\(mockPet.level)")
+                    Text("Lv.\(store.pet.level)")
                         .font(.system(.headline, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeCard)
                         .padding(.horizontal, 16)
@@ -53,12 +55,12 @@ struct PetView: View {
 
                             Spacer()
 
-                            Text("\(mockPet.exp) / \(mockPet.maxExp)")
+                            Text("\(store.pet.exp) / \(store.pet.maxExp)")
                                 .font(.system(.footnote, design: .rounded))
                                 .foregroundColor(Color.themeText.opacity(0.7))
                         }
 
-                        ProgressView(value: Double(mockPet.exp), total: Double(mockPet.maxExp))
+                        ProgressView(value: Double(store.pet.exp), total: Double(store.pet.maxExp))
                             .tint(Color.themeGreen)   // 经验条用主色
                     }
                     .padding(18)
@@ -77,7 +79,7 @@ struct PetView: View {
 
                         Spacer()
 
-                        Text("\(mockPet.happiness)")
+                        Text("\(store.pet.happiness)")
                             .font(.system(.title3, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeGreen)
                     }
@@ -100,5 +102,6 @@ struct PetView: View {
 struct PetView_Previews: PreviewProvider {
     static var previews: some View {
         PetView()
+            .environmentObject(AppStore())
     }
 }

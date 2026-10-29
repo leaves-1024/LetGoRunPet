@@ -9,9 +9,12 @@ import SwiftUI
 
 @main
 struct LetGoRunPetApp: App {
+    @StateObject private var store = AppStore()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(store)
         }
     }
 }
