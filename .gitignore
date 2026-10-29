@@ -35,3 +35,7 @@ yarn-error.*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Xcode
+LetGoRunPet.xcodeproj/xcuserdata/
+LetGoRunPet.xcodeproj/project.xcworkspace/xcuserdata/
