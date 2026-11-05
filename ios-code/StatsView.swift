@@ -73,14 +73,17 @@ struct StatsView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
 
+                    // 暖心总结：数据先说话
+                    summaryCard
+
                     // 图表卡片 1：本周专注时长
                     chartCard(
                         title: "最近 7 天专注时长（分钟）",
                         emptyIcon: "🌱",
                         emptyHint: "还没有记录哦，快去专注吧～",
-                        unit: "分钟",
                         data: focusData,
-                        selection: $selectedFocusDay
+                        selection: $selectedFocusDay,
+                        bubbleText: { focusBubbleText(for: $0) }
                     )
 
                     // 图表卡片 2：每日完成任务数
@@ -88,9 +91,9 @@ struct StatsView: View {
                         title: "最近 7 天完成任务（个）",
                         emptyIcon: "📚",
                         emptyHint: "还没有完成记录哦，勾选一个任务吧～",
-                        unit: "个",
                         data: taskData,
-                        selection: $selectedTaskDay
+                        selection: $selectedTaskDay,
+                        bubbleText: { taskBubbleText(for: $0) }
                     )
 
                     // 本周最佳数据
@@ -107,14 +110,46 @@ struct StatsView: View {
         }
     }
 
+    // MARK: - 暖心总结
+
+    private var weeklySummary: String {
+        let total = Int(focusData.reduce(0) { $0 + $1.value })
+        if total == 0 {
+            return "本周你和小跑还没有一起专注，去点亮第一根柱子吧～"
+        }
+        return "本周你和小跑共同度过了 \(total) 分钟"
+    }
+
+    private var summaryCard: some View {
+        HStack(spacing: 12) {
+            Text("🐱")
+                .font(.system(size: 32))
+
+            Text(weeklySummary)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeText)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+        .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
+    }
+
     // MARK: - 图表卡片（Swift Charts）
 
     private func chartCard(title: String,
                            emptyIcon: String,
                            emptyHint: String,
-                           unit: String,
                            data: [DayValue],
-                           selection: Binding<Date?>) -> some View {
+                           selection: Binding<Date?>,
+                           bubbleText: @escaping (DayValue) -> String) -> some View {
         let maxValue = data.map { $0.value }.max() ?? 0
         let isEmpty = maxValue == 0
         let today = Calendar.current.startOfDay(for: Date())
@@ -139,17 +174,19 @@ struct StatsView: View {
                                      ? Color.themeYellow
                                      : Color.themeGreen)
                     .cornerRadius(4)
-                    // 点选后在该柱子上方弹气泡
-                    .annotation(position: .top, spacing: 6) {
+                    // 点选后在该柱子上方弹气泡；首尾柱向内对齐，避免超出屏幕
+                    .annotation(position: .top,
+                                alignment: bubbleAlignment(for: item, in: data),
+                                spacing: 6) {
                         if let selectedDate,
                            Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
-                            valueBubble(text: "\(Int(item.value)) \(unit)")
+                            valueBubble(text: bubbleText(item))
                                 .transition(.scale.combined(with: .opacity))
                         }
                     }
                 }
                 // 顶部留出气泡空间，避免被裁掉
-                .chartYScale(domain: 0...max(1, maxValue * 1.3))
+                .chartYScale(domain: 0...max(1, maxValue * 1.8))
                 .frame(height: 190)
                 .chartOverlay { proxy in
                     GeometryReader { geometry in
@@ -177,6 +214,16 @@ struct StatsView: View {
             RoundedRectangle(cornerRadius: 24)
                 .stroke(Color.themeBorder, lineWidth: 2)
         )
+    }
+
+    /// 首尾两根柱子的气泡向内收，避免贴边被裁
+    private func bubbleAlignment(for item: DayValue, in data: [DayValue]) -> Alignment {
+        guard let index = data.firstIndex(where: { $0.date == item.date }) else {
+            return .center
+        }
+        if index <= 1 { return .leading }
+        if index >= data.count - 2 { return .trailing }
+        return .center
     }
 
     // MARK: - 点选气泡
@@ -217,17 +264,48 @@ struct StatsView: View {
 
     private func valueBubble(text: String) -> some View {
         Text(text)
-            .font(.system(.caption, design: .rounded).weight(.bold))
+            .font(.system(.caption2, design: .rounded).weight(.semibold))
             .foregroundColor(Color.themeText)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 170)
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 7)
             .background(Color.themeCard)
-            .cornerRadius(10)
+            .cornerRadius(12)
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: 12)
                     .stroke(Color.themeBorder, lineWidth: 1.5)
             )
             .shadow(color: Color.themeText.opacity(0.12), radius: 6, y: 3)
+    }
+
+    // MARK: - 情绪化文案
+
+    private func focusBubbleText(for item: DayValue) -> String {
+        let minutes = Int(item.value)
+
+        guard minutes > 0 else {
+            return "\(item.label)，那天你们休息了一下，小跑在窝里睡了个午觉"
+        }
+
+        let actions = [
+            "在草地上打了个滚",
+            "晒了会儿太阳",
+            "数了数飘过去的云"
+        ]
+        let action = actions[minutes % actions.count]
+        return "\(item.label)，你专注了 \(minutes) 分钟，小跑趁机\(action)"
+    }
+
+    private func taskBubbleText(for item: DayValue) -> String {
+        let count = Int(item.value)
+
+        guard count > 0 else {
+            return "\(item.label)，那天没有完成任务，小跑也乖乖等你回来"
+        }
+
+        return "\(item.label)，你完成了 \(count) 个任务，小跑给你鼓掌！"
     }
 
     // MARK: - 空状态
