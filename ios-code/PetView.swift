@@ -20,6 +20,15 @@ struct PetView: View {
     /// 上一次看到的等级（只在升级时弹，降级/重建不误触）
     @State private var lastKnownLevel = 0
 
+    /// 待机呼吸动画开关
+    @State private var isBreathing = false
+
+    /// 超过 24 小时没打开时的关怀 Alert
+    @State private var showWelcomeBack = false
+
+    /// 上次打开时间（Unix 时间戳，秒）
+    @AppStorage("lastOpenDate") private var lastOpenDate: Double = 0
+
     var body: some View {
         ZStack {
             // 浅草绿背景
@@ -41,8 +50,9 @@ struct PetView: View {
                             RoundedRectangle(cornerRadius: 100)
                                 .stroke(Color.themeBorder, lineWidth: 3)
                         )
+                        // 待机呼吸：缓慢 1.0 ↔ 1.03，像在轻轻呼吸
+                        .scaleEffect(avatarScale * (isBreathing ? 1.03 : 1.0))
                         // 点击：spring 放大到 1.1 倍再回弹 + 触觉反馈
-                        .scaleEffect(avatarScale)
                         .onTapGesture {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) {
@@ -83,10 +93,26 @@ struct PetView: View {
                                 .foregroundColor(Color.themeText.opacity(0.7))
                         }
 
-                        ProgressView(value: Double(store.pet.exp), total: Double(store.pet.maxExp))
-                            .tint(Color.themeGreen)   // 经验条用主色
-                            // 经验变化平滑过渡
-                            .animation(.easeInOut(duration: 0.5), value: store.pet.exp)
+                        // 自绘经验条：浅绿 → 动森绿的线性渐变
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.themeBorder.opacity(0.18))
+
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color.themeGreen.opacity(0.45), Color.themeGreen],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(width: expProgress * geometry.size.width)
+                            }
+                        }
+                        .frame(height: 12)
+                        // 经验变化平滑过渡
+                        .animation(.easeInOut(duration: 0.5), value: store.pet.exp)
                     }
                     .padding(18)
                     .background(Color.themeCard)
@@ -130,6 +156,8 @@ struct PetView: View {
         }
         .onAppear {
             lastKnownLevel = store.pet.level
+            startBreathing()
+            checkWelcomeBack()
         }
         .onChange(of: store.pet.level) { newLevel in
             guard newLevel > lastKnownLevel else {
@@ -147,6 +175,42 @@ struct PetView: View {
                 }
             }
         }
+        // 超过 24 小时没回来：温柔问候，不惩罚
+        .alert("小跑在窝里等了你很久，终于回来啦！", isPresented: $showWelcomeBack) {
+            Button("我回来啦", role: .cancel) { }
+        } message: {
+            Text("今天也不用急，我们从最小的一步开始。")
+        }
+    }
+
+    // MARK: - 经验进度
+
+    /// 经验条比例，锁定在 0...1
+    private var expProgress: CGFloat {
+        guard store.pet.maxExp > 0 else { return 0 }
+        return CGFloat(min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp))))
+    }
+
+    // MARK: - 待机与关怀
+
+    /// 呼吸动画：2.4 秒一次循环，缓慢缩放
+    private func startBreathing() {
+        isBreathing = false
+        withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+            isBreathing = true
+        }
+    }
+
+    /// 距离上次打开超过 24 小时就弹出关怀；无论如何都刷新打开时间
+    private func checkWelcomeBack() {
+        let now = Date()
+
+        if lastOpenDate > 0,
+           now.timeIntervalSince1970 - lastOpenDate > 24 * 60 * 60 {
+            showWelcomeBack = true
+        }
+
+        lastOpenDate = now.timeIntervalSince1970
     }
 
     // MARK: - 升级横幅
