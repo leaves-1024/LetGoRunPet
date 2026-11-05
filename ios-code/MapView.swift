@@ -45,6 +45,8 @@ struct MapView: View {
     @State private var favorites: Set<String> = []
     @State private var weather: WeatherState = .loading
     @State private var selectedPlaceID: String?
+    /// 是否已经用首次定位居中过地图（避免每次定位更新把用户平移的地图拽回去）
+    @State private var hasCenteredOnUser = false
 
     /// 地图显示区域：默认香港中心，定位到手后居中到当前位置
     @State private var region = MKCoordinateRegion(
@@ -177,20 +179,27 @@ struct MapView: View {
             }
             .padding(20)
         }
-        // 天气只请求一次，不放 body 里反复触发
+        // 首屏先用香港坐标请求一次天气（不阻塞界面）
         .task {
-            await loadWeather()
+            await loadWeather(latitude: 22.3193, longitude: 114.1694)
         }
         // 请求定位权限并开始定位
         .onAppear {
             locationManager.requestPermission()
             locationManager.startUpdating()
         }
-        // 定位到手后地图居中到当前位置（拿不到就保持香港默认）
+        // 只处理首次定位：居中一次，并按当前位置再请求一次天气。
+        // 后续定位更新不再改 region，用户才可以自由平移地图。
         .onReceive(locationManager.$coordinate) { coord in
-            guard let coord else { return }
+            guard let coord, !hasCenteredOnUser else { return }
+            hasCenteredOnUser = true
+
             withAnimation {
                 region.center = coord
+            }
+
+            Task {
+                await loadWeather(latitude: coord.latitude, longitude: coord.longitude)
             }
         }
     }
@@ -296,7 +305,7 @@ struct MapView: View {
                 Text("天气加载中…")
             case .success(let temperature):
                 Text("🌡️")
-                Text("香港今天 \(String(format: "%.0f", temperature))°C")
+                Text("今天 \(String(format: "%.0f", temperature))°C，适合专注")
             case .failure:
                 Image(systemName: "wifi.exclamationmark")
                 Text("天气加载失败")
@@ -317,17 +326,25 @@ struct MapView: View {
 
     // MARK: - 联网（Open-Meteo）
 
-    /// URLSession 请求免费公开 API，失败降级为「天气加载失败」
-    private func loadWeather() async {
-        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=22.3193&longitude=114.1694&current_weather=true") else {
+    /// URLSession 请求免费公开 API，失败降级为「天气加载失败」。
+    /// 加了 8 秒超时，避免网络不好时一直停在 loading。
+    private func loadWeather(latitude: Double, longitude: Double) async {
+        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&current_weather=true") else {
             weather = .failure
             return
         }
 
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            let response = try JSONDecoder().decode(WeatherResponse.self, from: data)
-            weather = .success(temperature: response.currentWeather.temperature)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                weather = .failure
+                return
+            }
+            let decoded = try JSONDecoder().decode(WeatherResponse.self, from: data)
+            weather = .success(temperature: decoded.currentWeather.temperature)
         } catch {
             weather = .failure
         }
