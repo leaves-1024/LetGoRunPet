@@ -14,6 +14,12 @@ struct PetView: View {
     /// 头像点击缩放（1.0 ↔ 1.1）
     @State private var avatarScale: CGFloat = 1.0
 
+    /// 升级庆祝横幅
+    @State private var showLevelUp = false
+
+    /// 上一次看到的等级（只在升级时弹，降级/重建不误触）
+    @State private var lastKnownLevel = 0
+
     var body: some View {
         ZStack {
             // 浅草绿背景
@@ -114,7 +120,55 @@ struct PetView: View {
                 }
                 .padding(.horizontal, 20)
             }
+
+            // 升级庆祝：弹一下再淡出，不打断页面
+            if showLevelUp {
+                levelUpBanner
+                    .transition(.scale.combined(with: .opacity))
+                    .zIndex(1)
+            }
         }
+        .onAppear {
+            lastKnownLevel = store.pet.level
+        }
+        .onChange(of: store.pet.level) { newLevel in
+            guard newLevel > lastKnownLevel else {
+                lastKnownLevel = newLevel
+                return
+            }
+            lastKnownLevel = newLevel
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                showLevelUp = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    showLevelUp = false
+                }
+            }
+        }
+    }
+
+    // MARK: - 升级横幅
+
+    private var levelUpBanner: some View {
+        VStack(spacing: 8) {
+            Text("🎉")
+                .font(.system(size: 44))
+
+            Text("升级啦！Lv.\(store.pet.level)")
+                .font(.system(.title2, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeCard)
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 20)
+        .background(Color.themeGreen)
+        .cornerRadius(28)
+        .overlay(
+            RoundedRectangle(cornerRadius: 28)
+                .stroke(Color.themeBorder, lineWidth: 3)
+        )
+        .shadow(color: Color.themeText.opacity(0.2), radius: 12, y: 6)
     }
 }
 
