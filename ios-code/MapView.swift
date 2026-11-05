@@ -1,358 +1,509 @@
-//
-//  MapView.swift
-//  LetGoRunPet
-//
-//  地点页（负责人：Hang）
-//  MapKit 真实地图 + 当前定位 + 搜索过滤 + 分类 Chips + 收藏（iOS 16 语法）。
-//
-
 import SwiftUI
 import MapKit
+import CoreLocation
+import UIKit
 
-// MARK: - 天气接口模型（Open-Meteo current_weather）
+// 1. 定位管理：复用 ios-code/LocationManager.swift（避免 duplicate declaration）
 
-private struct WeatherResponse: Decodable {
-    let currentWeather: CurrentWeather
-
-    enum CodingKeys: String, CodingKey {
-        case currentWeather = "current_weather"
-    }
-}
-
-private struct CurrentWeather: Decodable {
-    let temperature: Double
-}
-
-/// 天气展示状态：加载中 / 成功 / 失败
-private enum WeatherState {
-    case loading
-    case success(temperature: Double)
-    case failure
-}
-
-/// 地图标注数据（地点读 MockData，经纬度用本地临时坐标）
-private struct PlaceAnnotation: Identifiable {
-    let id: String
+// 2. 地点模型
+struct NearbySpot: Identifiable {
+    let id = UUID()
     let name: String
     let coordinate: CLLocationCoordinate2D
+    let category: String
+    var isFavourite: Bool = false
 }
 
+// 3. 香港18区数据
+struct District: Identifiable {
+    let id = UUID()
+    let name: String
+    let center: CLLocationCoordinate2D
+}
+
+let hkDistricts: [District] = [
+    District(name: "中西区", center: CLLocationCoordinate2D(latitude: 22.286, longitude: 114.150)),
+    District(name: "湾仔区", center: CLLocationCoordinate2D(latitude: 22.276, longitude: 114.173)),
+    District(name: "东区", center: CLLocationCoordinate2D(latitude: 22.284, longitude: 114.224)),
+    District(name: "南区", center: CLLocationCoordinate2D(latitude: 22.248, longitude: 114.155)),
+    District(name: "油尖旺区", center: CLLocationCoordinate2D(latitude: 22.312, longitude: 114.170)),
+    District(name: "深水埗区", center: CLLocationCoordinate2D(latitude: 22.331, longitude: 114.162)),
+    District(name: "九龙城区", center: CLLocationCoordinate2D(latitude: 22.328, longitude: 114.191)),
+    District(name: "黄大仙区", center: CLLocationCoordinate2D(latitude: 22.342, longitude: 114.199)),
+    District(name: "观塘区", center: CLLocationCoordinate2D(latitude: 22.314, longitude: 114.222)),
+    District(name: "荃湾区", center: CLLocationCoordinate2D(latitude: 22.371, longitude: 114.113)),
+    District(name: "屯门区", center: CLLocationCoordinate2D(latitude: 22.392, longitude: 113.972)),
+    District(name: "元朗区", center: CLLocationCoordinate2D(latitude: 22.444, longitude: 114.027)),
+    District(name: "北区", center: CLLocationCoordinate2D(latitude: 22.502, longitude: 114.128)),
+    District(name: "大埔区", center: CLLocationCoordinate2D(latitude: 22.450, longitude: 114.167)),
+    District(name: "沙田区", center: CLLocationCoordinate2D(latitude: 22.385, longitude: 114.195)),
+    District(name: "西贡区", center: CLLocationCoordinate2D(latitude: 22.382, longitude: 114.271)),
+    District(name: "葵青区", center: CLLocationCoordinate2D(latitude: 22.363, longitude: 114.139)),
+    District(name: "离岛区", center: CLLocationCoordinate2D(latitude: 22.261, longitude: 113.950))
+]
+
+// 4. 主页面
 struct MapView: View {
     @StateObject private var locationManager = LocationManager()
-
-    @State private var searchText = ""
-    @State private var selectedChip = "全部"
-    @State private var favorites: Set<String> = []
-    @State private var weather: WeatherState = .loading
-    @State private var selectedPlaceID: String?
-    /// 是否已经用首次定位居中过地图（避免每次定位更新把用户平移的地图拽回去）
-    @State private var hasCenteredOnUser = false
-
-    /// 地图显示区域：默认香港中心，定位到手后居中到当前位置
+    
     @State private var region = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 22.3193, longitude: 114.1694),
         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
     )
-
-    /// 分类 Chips
-    private let chips = ["全部", "咖啡馆", "图书馆", "自习室", "户外"]
+    
+    @State private var spots: [NearbySpot] = []
+    @State private var isSearching = false
+    @State private var hasSearched = false
+    @State private var favouriteSpots: [NearbySpot] = []
+    @State private var showFavourites = false
+    @State private var selectedDistrict: District? = nil
+    @State private var selectedSpot: NearbySpot? = nil
+    @State private var searchRadius: Double = 3.0
+    @State private var searchText: String = ""
 
     var body: some View {
-        ZStack {
-            // 浅草绿背景
-            Color.themeBg
-                .ignoresSafeArea()
-
-            VStack(spacing: 16) {
-                // 顶部标题
-                Text("地点")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-
-                // 天气行（Networked：Open-Meteo，香港）
-                weatherRow
-
-                // 搜索框
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(Color.themeBorder)
-
-                    TextField("搜索地点", text: $searchText)
-                        .font(.system(.body, design: .rounded))
-                        .foregroundColor(Color.themeText)
+        ZStack(alignment: .top) {
+            // 地图
+            Map(coordinateRegion: $region, showsUserLocation: false, annotationItems: spots) { spot in
+                MapAnnotation(coordinate: spot.coordinate) {
+                    Button(action: {
+                        withAnimation {
+                            region = MKCoordinateRegion(center: spot.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))
+                            selectedSpot = spot
+                        }
+                    }) {
+                        VStack(spacing: 2) {
+                            Image(systemName: spot.category.contains("食") ? "fork.knife.circle.fill" : "books.vertical.circle.fill")
+                                .font(.title)
+                                .foregroundColor(spot.isFavourite ? Color.themeYellow : Color.themeGreen)
+                                .shadow(radius: 2)
+                            
+                            if selectedSpot?.id == spot.id {
+                                Text(spot.name)
+                                    .font(.caption2.bold())
+                                    .foregroundColor(Color.themeText)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Color.themeCard)
+                                    .cornerRadius(6)
+                                    .shadow(radius: 2)
+                            }
+                        }
+                    }
                 }
-                .padding(14)
+            }
+            .ignoresSafeArea()
+
+            // 🌟 中央的小人（中心点图钉）
+            VStack {
+                Spacer()
+                Image(systemName: "figure.walk.circle.fill")
+                    .font(.system(size: 40))
+                    .foregroundColor(Color.themeGreen)
+                    .shadow(radius: 4)
+                    .offset(y: -20)
+                Spacer()
+            }
+            .allowsHitTesting(false) // 让小人穿透，不影响地图拖动
+
+            // 顶部控制区
+            VStack(spacing: 10) {
+                // 搜索框
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundColor(Color.themeBorder)
+                    TextField("搜索特定地点（如：寿司、自修室）", text: $searchText)
+                        .font(.system(.subheadline, design: .rounded))
+                        .submitLabel(.search)
+                        .onSubmit {
+                            if !searchText.isEmpty { searchTextLocation(query: searchText) }
+                        }
+                    
+                    if !searchText.isEmpty {
+                        Button(action: { searchText = "" }) {
+                            Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
+                        }
+                    }
+                }
+                .padding(12)
                 .background(Color.themeCard)
                 .cornerRadius(16)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color.themeBorder, lineWidth: 2)
-                )
+                .padding(.horizontal, 20)
+                .shadow(radius: 2)
+                .padding(.top, 50)
 
-                // 分类 Chips（水平滚动）
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(chips, id: \.self) { chip in
-                            Button(action: {
-                                selectedChip = chip
-                            }) {
-                                Text(chip)
-                                    .font(.system(.footnote, design: .rounded).weight(.bold))
-                                    .foregroundColor(selectedChip == chip ? Color.themeCard : Color.themeText)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(selectedChip == chip ? Color.themeGreen : Color.themeCard)
-                                    .cornerRadius(16)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 16)
-                                            .stroke(Color.themeBorder, lineWidth: selectedChip == chip ? 0 : 1.5)
-                                    )
+                HStack {
+                    // 地区快捷选择
+                    Menu {
+                        Button("使用我的当前定位", action: {
+                            selectedDistrict = nil
+                            selectedSpot = nil
+                            if let userLoc = locationManager.coordinate {
+                                withAnimation {
+                                    region = MKCoordinateRegion(center: userLoc, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05))
+                                }
                             }
-                            .buttonStyle(.plain)
+                        })
+                        Divider()
+                        ForEach(hkDistricts) { district in
+                            Button(district.name) {
+                                selectedDistrict = district
+                                selectedSpot = nil
+                                withAnimation {
+                                    region = MKCoordinateRegion(center: district.center, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05))
+                                }
+                                spots = []
+                                hasSearched = false
+                            }
                         }
+                    } label: {
+                        HStack {
+                            Image(systemName: "map")
+                            Text(selectedDistrict?.name ?? "我的定位")
+                            Image(systemName: "chevron.down")
+                        }
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.themeCard)
+                        .cornerRadius(14)
+                        .shadow(radius: 2)
                     }
-                    .padding(.horizontal, 2)
-                }
-
-                // 真实地图（iOS 16 语法：Map(coordinateRegion:...)）
-                Map(coordinateRegion: $region,
-                    showsUserLocation: true,
-                    annotationItems: filteredAnnotations) { place in
-                    MapAnnotation(coordinate: place.coordinate) {
-                        VStack(spacing: 2) {
-                            // 图钉：收藏时换星标 + 暖黄高亮
-                            Image(systemName: favorites.contains(place.id) ? "star.circle.fill" : "mappin.circle.fill")
-                                .font(.system(size: 28))
-                                .foregroundColor(favorites.contains(place.id) ? Color.themeYellow : Color.themeGreen)
-                                .background(Circle().fill(Color.white))
-
-                            // 点击图钉弹出名称
-                            if selectedPlaceID == place.id {
-                                Text(place.name)
-                                    .font(.system(.caption2, design: .rounded).weight(.bold))
-                                    .foregroundColor(Color.themeText)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Color.themeCard)
-                                    .cornerRadius(8)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(Color.themeBorder, lineWidth: 1.5)
-                                    )
-                                    .transition(.scale)
-                            }
+                    
+                    Spacer()
+                    
+                    // 半径选择
+                    Menu {
+                        Button("1 公里内") { searchRadius = 1.0 }
+                        Button("3 公里内") { searchRadius = 3.0 }
+                        Button("5 公里内") { searchRadius = 5.0 }
+                        Button("10 公里内") { searchRadius = 10.0 }
+                    } label: {
+                        HStack {
+                            Image(systemName: "scope")
+                            Text(String(format: "%.0f km", searchRadius))
                         }
-                        .onTapGesture {
-                            withAnimation(.spring(response: 0.3)) {
-                                selectedPlaceID = (selectedPlaceID == place.id) ? nil : place.id
-                            }
-                        }
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.themeCard)
+                        .cornerRadius(14)
+                        .shadow(radius: 2)
+                    }
+                    
+                    // 收藏夹
+                    Button(action: { showFavourites = true }) {
+                        Image(systemName: "star.fill")
+                            .foregroundColor(Color.themeYellow)
+                            .padding(8)
+                            .background(Color.themeCard)
+                            .clipShape(Circle())
+                            .shadow(radius: 2)
                     }
                 }
-                .frame(height: 240)
-                .cornerRadius(24)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24)
-                        .stroke(Color.themeBorder, lineWidth: 2)
-                )
+                .padding(.horizontal, 20)
 
-                // 地点卡片列表（和图钉同受 Chips + 搜索过滤）
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 12) {
-                        if filteredPlaces.isEmpty {
-                            Text("收藏你喜欢的专注地，方便下次快速找到")
-                                .font(.system(.footnote, design: .rounded))
-                                .foregroundColor(Color.themeText.opacity(0.6))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
-                        } else {
-                            ForEach(filteredPlaces) { place in
-                                placeCard(place)
-                            }
+                // 快捷搜索按钮
+                HStack(spacing: 12) {
+                    Button(action: { searchCategory(category: "study") }) {
+                        HStack {
+                            Image(systemName: "books.vertical.fill")
+                            Text("找自修室")
                         }
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeCard)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color.themeGreen)
+                        .cornerRadius(14)
+                        .shadow(radius: 2)
                     }
-                    .padding(.bottom, 8)
+                    
+                    Button(action: { searchCategory(category: "food") }) {
+                        HStack {
+                            Image(systemName: "fork.knife")
+                            Text("找食肆")
+                        }
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeCard)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color.themeYellow)
+                        .cornerRadius(14)
+                        .shadow(radius: 2)
+                    }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+                if isSearching {
+                    ProgressView("正在搜索...")
+                        .padding(8)
+                        .background(Color.themeCard)
+                        .cornerRadius(12)
+                }
+                
+                if hasSearched && spots.isEmpty && !isSearching {
+                    Text("小人附近没找到相关地点\n试试拖动地图换个地方 😊")
+                        .multilineTextAlignment(.center)
+                        .font(.system(.subheadline, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.7))
+                        .padding()
+                        .background(Color.themeCard)
+                        .cornerRadius(12)
+                }
+                
+                Spacer()
             }
-            .padding(20)
+
+            // 底部上下滑动的列表
+            if !spots.isEmpty {
+                VStack {
+                    Spacer()
+                    
+                    VStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.gray.opacity(0.3))
+                            .frame(width: 40, height: 5)
+                            .padding(.top, 8)
+                            .frame(maxWidth: .infinity)
+                        
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("搜索结果 (\(spots.count))")
+                                    .font(.headline)
+                                Spacer()
+                                Text("上下滑动查看")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                            }
+                            // 🌟 如果达到 25 个，就明确告诉用户这是上限，并给出建议
+                            if spots.count >= 25 {
+                                Text("已达到系统上限。没看到想找的？请拖拽地图或在上方输入具体店名。")
+                                    .font(.caption2)
+                                    .foregroundColor(Color.themeText.opacity(0.7))
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+
+                        
+                        ScrollView(.vertical, showsIndicators: true) {
+                            LazyVStack(spacing: 12) {
+                                ForEach(spots) { spot in
+                                    Button(action: {
+                                        withAnimation {
+                                            region = MKCoordinateRegion(center: spot.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))
+                                            selectedSpot = spot
+                                        }
+                                    }) {
+                                        HStack {
+                                            Image(systemName: spot.category.contains("食") ? "fork.knife" : "books.vertical")
+                                                .foregroundColor(Color.themeGreen)
+                                                .font(.title2)
+                                                .frame(width: 30)
+                                            
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(spot.name)
+                                                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                                                    .foregroundColor(Color.themeText)
+                                                    .lineLimit(1)
+                                                Text(spot.category)
+                                                    .font(.caption)
+                                                    .foregroundColor(Color.themeText.opacity(0.6))
+                                            }
+                                            
+                                            Spacer()
+                                            
+                                            Button(action: { toggleFavourite(for: spot) }) {
+                                                Image(systemName: spot.isFavourite ? "star.fill" : "star")
+                                                    .foregroundColor(Color.themeYellow)
+                                                    .font(.title3)
+                                                    .padding(8)
+                                            }
+                                        }
+                                        .padding(12)
+                                        .background(Color.themeCard)
+                                        .cornerRadius(16)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16)
+                                                .stroke(selectedSpot?.id == spot.id ? Color.themeGreen : Color.themeBorder, lineWidth: 2)
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 20)
+                        }
+                        .frame(height: 250)
+                    }
+                    .background(Color.themeBg.opacity(0.95))
+                    .cornerRadius(24, corners: [.topLeft, .topRight])
+                    .shadow(color: .black.opacity(0.1), radius: 10, y: -5)
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
         }
-        // 首屏先用香港坐标请求一次天气（不阻塞界面）
-        .task {
-            await loadWeather(latitude: 22.3193, longitude: 114.1694)
+        .sheet(isPresented: $showFavourites) {
+            FavouriteListView(favourites: $favouriteSpots) { spot in
+                withAnimation {
+                    region = MKCoordinateRegion(center: spot.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01))
+                    selectedSpot = spot
+                }
+                showFavourites = false
+            }
         }
-        // 请求定位权限并开始定位
         .onAppear {
             locationManager.requestPermission()
             locationManager.startUpdating()
         }
-        // 只处理首次定位：居中一次，并按当前位置再请求一次天气。
-        // 后续定位更新不再改 region，用户才可以自由平移地图。
-        .onReceive(locationManager.$coordinate) { coord in
-            guard let coord, !hasCenteredOnUser else { return }
-            hasCenteredOnUser = true
-
-            withAnimation {
-                region.center = coord
-            }
-
-            Task {
-                await loadWeather(latitude: coord.latitude, longitude: coord.longitude)
-            }
-        }
-    }
-
-    // MARK: - 地点分类与坐标（MockData 没有的两份本地补充数据）
-
-    /// 分类标签（Chips 用）。老王面馆按「吃喝」归入咖啡馆类，如需调整改这里一行
-    private let placeCategories: [String: String] = [
-        "place-1": "图书馆",
-        "place-2": "自习室",
-        "place-3": "咖啡馆",
-        "place-4": "咖啡馆"
-    ]
-
-    /// MockData 没有经纬度，这里先配 4 个临时香港坐标，等真实坐标替换本表即可
-    private let placeCoordinates: [String: CLLocationCoordinate2D] = [
-        "place-1": CLLocationCoordinate2D(latitude: 22.3360, longitude: 114.1740),
-        "place-2": CLLocationCoordinate2D(latitude: 22.3210, longitude: 114.1690),
-        "place-3": CLLocationCoordinate2D(latitude: 22.3100, longitude: 114.1650),
-        "place-4": CLLocationCoordinate2D(latitude: 22.3050, longitude: 114.1750)
-    ]
-
-    // MARK: - 过滤（Chips + 搜索）
-
-    /// Chips + 搜索词双重过滤后的地点
-    private var filteredPlaces: [PlaceItem] {
-        mockPlaces.filter { place in
-            let matchChip = (selectedChip == "全部") || (placeCategories[place.id] == selectedChip)
-            let matchSearch = searchText.isEmpty
-                || place.name.localizedCaseInsensitiveContains(searchText)
-            return matchChip && matchSearch
-        }
-    }
-
-    /// 图钉数据（与列表同一套过滤）
-    private var filteredAnnotations: [PlaceAnnotation] {
-        filteredPlaces.compactMap { place in
-            guard let coordinate = placeCoordinates[place.id] else { return nil }
-            return PlaceAnnotation(id: place.id,
-                                   name: place.name,
-                                   coordinate: coordinate)
-        }
-    }
-
-    // MARK: - 单个地点卡片
-
-    private func placeCard(_ place: PlaceItem) -> some View {
-        HStack(spacing: 12) {
-            // 分类图标
-            Text(place.category == "study_spot" ? "📚" : "🍜")
-                .font(.system(size: 24))
-                .frame(width: 52, height: 52)
-                .background(Color.themeYellow.opacity(0.6))
-                .cornerRadius(16)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(place.name)
-                    .font(.system(.body, design: .rounded).weight(.semibold))
-                    .foregroundColor(Color.themeText)
-
-                // 分类标签
-                Text(placeCategories[place.id] ?? "其他")
-                    .font(.system(.caption, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeGreen)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Color.themeGreen.opacity(0.15))
-                    .cornerRadius(10)
-            }
-
-            Spacer()
-
-            // 星标收藏：点击切换空心/实心
-            Button(action: {
-                if favorites.contains(place.id) {
-                    favorites.remove(place.id)
-                } else {
-                    favorites.insert(place.id)
+        .onReceive(locationManager.$coordinate) { location in
+            if let location = location, selectedDistrict == nil, spots.isEmpty {
+                withAnimation {
+                    region = MKCoordinateRegion(center: location, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
                 }
-            }) {
-                Image(systemName: favorites.contains(place.id) ? "star.fill" : "star")
-                    .font(.system(size: 20))
-                    .foregroundColor(favorites.contains(place.id) ? Color.themeYellow : Color.themeBorder)
             }
-            .buttonStyle(.plain)
         }
-        .padding(14)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
     }
-
-    // MARK: - 天气行（Networked）
-
-    private var weatherRow: some View {
-        HStack(spacing: 8) {
-            switch weather {
-            case .loading:
-                ProgressView()
-                Text("天气加载中…")
-            case .success(let temperature):
-                Text("🌡️")
-                Text("今天 \(String(format: "%.0f", temperature))°C，适合专注")
-            case .failure:
-                Image(systemName: "wifi.exclamationmark")
-                Text("天气加载失败")
+    
+    private func toggleFavourite(for spot: NearbySpot) {
+        if let index = spots.firstIndex(where: { $0.id == spot.id }) {
+            spots[index].isFavourite.toggle()
+            let isFav = spots[index].isFavourite
+            if isFav {
+                favouriteSpots.append(spots[index])
+            } else {
+                favouriteSpots.removeAll(where: { $0.id == spot.id })
             }
-
-            Spacer()
         }
-        .font(.system(.footnote, design: .rounded))
-        .foregroundColor(Color.themeText.opacity(0.7))
-        .padding(12)
-        .background(Color.themeCard)
-        .cornerRadius(14)
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
     }
-
-    // MARK: - 联网（Open-Meteo）
-
-    /// URLSession 请求免费公开 API，失败降级为「天气加载失败」。
-    /// 加了 8 秒超时，避免网络不好时一直停在 loading。
-    private func loadWeather(latitude: Double, longitude: Double) async {
-        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&current_weather=true") else {
-            weather = .failure
-            return
+    
+    // 🌟 核心逻辑：以小人脚下为中心搜索
+    private func searchCategory(category: String) {
+        let center = region.center
+        
+        isSearching = true
+        hasSearched = false
+        selectedSpot = nil
+        
+        let spanDelta = (searchRadius / 111.0) * 2.0
+        let request = MKLocalSearch.Request()
+        request.region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: spanDelta, longitudeDelta: spanDelta))
+        
+        // 🌟 修复了这里：去掉了小学，加入了文字辅助
+        if category == "food" {
+            request.naturalLanguageQuery = "餐厅"
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery])
+        } else {
+            request.naturalLanguageQuery = "图书馆"
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.library, .university])
         }
-
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 8
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                weather = .failure
-                return
+        
+        let search = MKLocalSearch(request: request)
+        search.start { response, error in
+            DispatchQueue.main.async {
+                self.isSearching = false
+                self.hasSearched = true
+                if let items = response?.mapItems {
+                    self.spots = items.map {
+                        let name = $0.name ?? "未知地点"
+                        let isFav = self.favouriteSpots.contains(where: { $0.name == name })
+                        let typeName = category == "food" ? "食肆" : "图书馆/自修室"
+                        return NearbySpot(name: name, coordinate: $0.placemark.coordinate, category: typeName, isFavourite: isFav)
+                    }
+                }
             }
-            let decoded = try JSONDecoder().decode(WeatherResponse.self, from: data)
-            weather = .success(temperature: decoded.currentWeather.temperature)
-        } catch {
-            weather = .failure
+        }
+    }
+    
+    private func searchTextLocation(query: String) {
+        let center = region.center
+        
+        isSearching = true
+        hasSearched = false
+        selectedSpot = nil
+        
+        let spanDelta = (searchRadius / 111.0) * 2.0
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: spanDelta, longitudeDelta: spanDelta))
+        
+        let search = MKLocalSearch(request: request)
+        search.start { response, error in
+            DispatchQueue.main.async {
+                self.isSearching = false
+                self.hasSearched = true
+                if let items = response?.mapItems {
+                    self.spots = items.map {
+                        let name = $0.name ?? "未知地点"
+                        let isFav = self.favouriteSpots.contains(where: { $0.name == name })
+                        return NearbySpot(name: name, coordinate: $0.placemark.coordinate, category: "搜索: \(query)", isFavourite: isFav)
+                    }
+                }
+            }
         }
     }
 }
 
-struct MapView_Previews: PreviewProvider {
-    static var previews: some View {
-        MapView()
+// 5. 收藏夹列表界面
+struct FavouriteListView: View {
+    @Binding var favourites: [NearbySpot]
+    var onSelect: (NearbySpot) -> Void
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                Color.themeBg.ignoresSafeArea()
+                if favourites.isEmpty {
+                    Text("还没有收藏任何地点\n去地图上搜搜看吧！")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(Color.themeText.opacity(0.6))
+                } else {
+                    List {
+                        ForEach(favourites) { spot in
+                            Button(action: { onSelect(spot) }) {
+                                HStack {
+                                    Image(systemName: spot.category.contains("食") ? "fork.knife" : "books.vertical")
+                                        .foregroundColor(Color.themeGreen)
+                                    VStack(alignment: .leading) {
+                                        Text(spot.name).font(.headline).foregroundColor(Color.themeText)
+                                        Text(spot.category).font(.caption).foregroundColor(.gray)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "location.fill")
+                                        .foregroundColor(Color.themeYellow)
+                                }
+                            }
+                            .listRowBackground(Color.themeCard)
+                        }
+                        .onDelete { indexSet in
+                            favourites.remove(atOffsets: indexSet)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .navigationTitle("我的收藏")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func cornerRadius(_ radius: CGFloat, corners: UIRectCorner) -> some View {
+        clipShape(RoundedCorner(radius: radius, corners: corners))
+    }
+}
+struct RoundedCorner: Shape {
+    var radius: CGFloat = .infinity
+    var corners: UIRectCorner = .allCorners
+    func path(in rect: CGRect) -> Path {
+        let path = UIBezierPath(roundedRect: rect, byRoundingCorners: corners, cornerRadii: CGSize(width: radius, height: radius))
+        return Path(path.cgPath)
     }
 }
