@@ -11,16 +11,10 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         TabView {
-            TodayView()
+            TodayTabView()
                 .tabItem {
                     Image(systemName: "sun.max.fill")
                     Text("Today")
-                }
-
-            GoalsView()
-                .tabItem {
-                    Image(systemName: "checklist")
-                    Text("target")
                 }
 
             FocusView()
@@ -29,21 +23,21 @@ struct ContentView: View {
                     Text("专注")
                 }
 
-            // 4. 地点
+            // 3. 地点
             MapView()
                 .tabItem {
                     Image(systemName: "map.fill")
                     Text("地点")
                 }
 
-            // 5. 伙伴（宠物页）
+            // 4. 伙伴（宠物页）
             PetView()
                 .tabItem {
                     Image(systemName: "pawprint.fill")
                     Text("伙伴")
                 }
 
-            // 6. 统计
+            // 5. 统计
             StatsView()
                 .tabItem {
                     Image(systemName: "chart.bar.fill")
@@ -51,6 +45,39 @@ struct ContentView: View {
                 }
         }
         .tint(Color.themeGreen)
+    }
+}
+
+// MARK: - 今日 Tab（今日任务 + 目标合并，保持 5 个 Tab，避免触发系统 More 页）
+
+struct TodayTabView: View {
+    private enum Page: Hashable {
+        case today, goals
+    }
+
+    @State private var page: Page = .today
+
+    var body: some View {
+        ZStack {
+            Color.themeBg.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Picker("", selection: $page) {
+                    Text("今日").tag(Page.today)
+                    Text("目标").tag(Page.goals)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+
+                if page == .today {
+                    TodayView()
+                } else {
+                    GoalsView()
+                }
+            }
+        }
     }
 }
 
