@@ -9,8 +9,6 @@ import SwiftUI
 
 struct TodayView: View {
     @EnvironmentObject var store: AppStore
-    @StateObject private var goalStore = GoalStore()
-    @State private var showAddGoal = false
 
     var body: some View {
         ZStack {
@@ -38,115 +36,10 @@ struct TodayView: View {
                     ForEach(store.tasks) { task in
                         taskRow(task)
                     }
-
-                    // MARK: 我的目标（原目标页并进）
-                    goalsHeader
-                    goalsProgress
-
-                    if goalStore.goals.isEmpty {
-                        goalsEmptyState
-                    } else {
-                        ForEach(goalStore.goals) { goal in
-                            GoalCard(goal: goal) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    goalStore.toggle(goal)
-                                }
-                            }
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    withAnimation { goalStore.delete(goal) }
-                                } label: {
-                                    Label("刪除", systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
                 }
                 .padding(20)
             }
         }
-        .sheet(isPresented: $showAddGoal) {
-            AddGoalSheet { title, time in
-                withAnimation { goalStore.add(title: title, time: time) }
-            }
-        }
-    }
-
-    // MARK: - 目标区
-
-    private var goalsHeader: some View {
-        HStack {
-            Text("我的目标")
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
-
-            Spacer()
-
-            Button {
-                showAddGoal = true
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundColor(Color.themeGreen)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 8)
-    }
-
-    private var goalsProgress: some View {
-        let done = goalStore.goals.filter(\.isDone).count
-        let total = goalStore.goals.count
-
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(total == 0 ? "还没有目标，点右上角 + 添加" : "已完成 \(done) / \(total)")
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-
-                Spacer()
-
-                if total > 0 {
-                    Text("\(Int(Double(done) / Double(total) * 100))%")
-                        .font(.system(.footnote, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeGreen)
-                }
-            }
-
-            if total > 0 {
-                ProgressView(value: Double(done), total: Double(total))
-                    .tint(Color.themeGreen)
-            }
-        }
-        .padding(14)
-        .background(Color.themeCard)
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.themeBorder.opacity(0.4), lineWidth: 1)
-        )
-    }
-
-    private var goalsEmptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "target")
-                .font(.system(size: 32))
-                .foregroundColor(Color.themeGreen.opacity(0.6))
-
-            Text("設置一個小目標，慢慢來就好 🍃")
-                .font(.system(.footnote, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .background(Color.themeCard.opacity(0.6))
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [6]))
-                .foregroundStyle(Color.themeBorder.opacity(0.5))
-        )
     }
 
     // MARK: - 宠物状态卡
