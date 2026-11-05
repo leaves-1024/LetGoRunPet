@@ -17,12 +17,6 @@ struct ContentView: View {
                     Text("Today")
                 }
 
-            GoalsView()
-                .tabItem {
-                    Image(systemName: "checklist")
-                    Text("target")
-                }
-
             FocusView()
                 .tabItem {
                     Image(systemName: "timer")
