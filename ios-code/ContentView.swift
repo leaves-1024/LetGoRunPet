@@ -17,27 +17,33 @@ struct ContentView: View {
                     Text("Today")
                 }
 
+            GoalsView()
+                .tabItem {
+                    Image(systemName: "checklist")
+                    Text("target")
+                }
+
             FocusView()
                 .tabItem {
                     Image(systemName: "timer")
                     Text("专注")
                 }
 
-            // 3. 地点
+            // 4. 地点
             MapView()
                 .tabItem {
                     Image(systemName: "map.fill")
                     Text("地点")
                 }
 
-            // 4. 伙伴（宠物页）
+            // 5. 伙伴（宠物页）
             PetView()
                 .tabItem {
                     Image(systemName: "pawprint.fill")
                     Text("伙伴")
                 }
 
-            // 5. 统计
+            // 6. 统计
             StatsView()
                 .tabItem {
                     Image(systemName: "chart.bar.fill")
