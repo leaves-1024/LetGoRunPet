@@ -28,6 +28,8 @@ struct TodayView: View {
                             .font(.system(.title2, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeText)
                         Spacer()
+                        MistakeBookLauncher()
+                        
                     }
                     .padding(.horizontal, 4)
                     .padding(.top, 4)
