@@ -27,15 +27,6 @@ struct PetInfo {
     let happiness: Int
 }
 
-/// 地点
-struct PlaceItem: Identifiable {
-    let id: String
-    let name: String
-    let category: String    // "study_spot" | "eatery"
-    let address: String
-    let distance: String    // 距离文案，如 "320 m"（MapView 列表要显示）
-}
-
 // MARK: - 假数据
 
 /// 今日任务：4 条，其中 1 条已完成
@@ -49,10 +40,3 @@ let mockTasks: [TaskItem] = [
 /// 宠物：小跑 Lv.3，经验 60/100，快乐值 80
 let mockPet = PetInfo(name: "小跑", level: 3, exp: 60, maxExp: 100, happiness: 80)
 
-/// 地点：4 个（2 个学习点 + 2 个吃饭点）
-let mockPlaces: [PlaceItem] = [
-    PlaceItem(id: "place-1", name: "图书馆三楼", category: "study_spot", address: "校园东路 1 号", distance: "320 m"),
-    PlaceItem(id: "place-2", name: "樱花自习室", category: "study_spot", address: "文华路 27 号", distance: "850 m"),
-    PlaceItem(id: "place-3", name: "老王面馆", category: "eatery", address: "学府巷 8 号", distance: "1.2 km"),
-    PlaceItem(id: "place-4", name: "北门咖啡角", category: "eatery", address: "北门商业街 12 号", distance: "1.5 km")
-]
