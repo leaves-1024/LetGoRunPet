@@ -3,7 +3,7 @@
 //  LetGoRunPet
 //
 //  伙伴（宠物）页（负责人：Leaves）
-//  动森风重构：双状态表情 + 气泡 + 音效 + 相册自定义 + 断签日记
+//  白膜引擎 + 三部件自定义（身体 / 常态头 / 点击头）+ 应用内气泡
 //
 
 import SwiftUI
@@ -11,60 +11,127 @@ import UIKit
 import AudioToolbox
 import PhotosUI
 
+// MARK: - 部件类型
+
+enum PetPart {
+    case body
+    case head
+}
+
+// MARK: - 白膜占位
+
+/// 默认白膜：身体用大号圆角矩形，头部用小号圆形
+struct DefaultPlaceholderView: View {
+    let part: PetPart
+
+    var body: some View {
+        switch part {
+        case .body:
+            RoundedRectangle(cornerRadius: 40, style: .continuous)
+                .fill(Color.gray.opacity(0.20))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 40, style: .continuous)
+                        .stroke(Color.gray.opacity(0.45), lineWidth: 2)
+                )
+                .frame(width: 230, height: 250)
+                .overlay(
+                    Image(systemName: "figure.stand")
+                        .font(.system(size: 62))
+                        .foregroundColor(.gray.opacity(0.45))
+                )
+
+        case .head:
+            Circle()
+                .fill(Color.gray.opacity(0.26))
+                .overlay(Circle().stroke(Color.gray.opacity(0.45), lineWidth: 2))
+                .frame(width: 150, height: 150)
+                .overlay(
+                    Image(systemName: "face.smiling")
+                        .font(.system(size: 42))
+                        .foregroundColor(.gray.opacity(0.5))
+                )
+        }
+    }
+}
+
+// MARK: - 应用内气泡
+
+/// 深色半透明圆角气泡 + 小尾巴 + 白字
+struct BubbleView: View {
+    let text: String
+
+    var body: some View {
+        VStack(spacing: -1) {
+            Text(text)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.black.opacity(0.78))
+                )
+
+            BubbleTailShape()
+                .fill(Color.black.opacity(0.78))
+                .frame(width: 16, height: 9)
+        }
+        .frame(maxWidth: 300)
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+    }
+}
+
+struct BubbleTailShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - 宠物页
+
 struct PetView: View {
     @EnvironmentObject var store: AppStore
 
-    // MARK: - 互动状态
+    // MARK: 三部件沙盒路径
+    @AppStorage("customBodyPath") private var customBodyPath: String = ""
+    @AppStorage("customHeadNormalPath") private var customHeadNormalPath: String = ""
+    @AppStorage("customHeadClickPath") private var customHeadClickPath: String = ""
 
-    /// 猫咪表情状态：🐱 ↔ 😸
-    @State private var isHappy = false
-
-    /// 点击回弹缩放
-    @State private var tapScale: CGFloat = 1.0
-
-    /// 待机呼吸动画
-    @State private var isBreathing = false
-
-    // MARK: - 气泡
-
-    @State private var bubbleText = "今天也要加油哦！"
-    @State private var bubbleID = UUID()
-
-    /// 超过 24 小时没回来时的天数，等第一次点击再揭晓
-    @State private var pendingAbsenceDays: Int?
-
-    // MARK: - 自定义头像
-
-    @State private var selectedPhoto: PhotosPickerItem?
-    @State private var customImage: UIImage?
-
-    // MARK: - 升级
-
-    @State private var showLevelUp = false
-    @State private var lastKnownLevel = 0
-
-    // MARK: - 断签记录
-
+    // MARK: 断签记录
     @AppStorage("lastOpenDate") private var lastOpenDate: Double = 0
+
+    // MARK: 状态
+    @State private var isPressed = false
+    @State private var bubbleText: String?
+    @State private var bubbleID = UUID()
+    @State private var pendingAbsenceDays: Int?
+    @State private var showCustomize = false
+
+    @State private var bodyImage: UIImage?
+    @State private var headNormalImage: UIImage?
+    @State private var headClickImage: UIImage?
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            // 云朵 + 山丘
             CozyBackground()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     // 给右上角「自定义」按钮留位置
-                    Spacer(minLength: 52)
+                    Spacer(minLength: 56)
 
-                    // 对话气泡（在宠物上方）
-                    CozySpeechBubble(text: bubbleText)
-                        .id(bubbleID)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                        .padding(.horizontal, 24)
+                    // 气泡（在宠物上方）
+                    bubbleLayer
 
-                    // 宠物本体：😸 双状态 / 自定义图片
-                    petAvatar
+                    // 宠物展示：身体 + 头部
+                    petStage
                         .onTapGesture { handlePetTap() }
 
                     // 名字 + 等级
@@ -90,92 +157,103 @@ struct PetView: View {
                 .padding(.horizontal, 20)
             }
 
-            // 右上角：相册自定义头像
-            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                Image(systemName: "photo")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(Color.themeText)
-                    .frame(width: 44, height: 44)
-                    .background(Color.themeCard)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .stroke(Color.themeBorder, lineWidth: 2)
-                    )
-                    .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
-            }
-            .accessibilityLabel("自定义宠物图片")
-            .padding(.top, 10)
-            .padding(.trailing, 20)
-        }
-        // 升级庆祝：居中弹一下再淡出
-        .overlay {
-            if showLevelUp {
-                levelUpBanner
-                    .transition(.scale.combined(with: .opacity))
-            }
+            customizeButton
         }
         .onAppear {
-            lastKnownLevel = store.pet.level
-            startBreathing()
-            prepareDiaryAndRecordOpen()
-            bubbleText = timeGreeting()
-            bubbleID = UUID()
-        }
-        .onChange(of: store.pet.level) { newLevel in
-            guard newLevel > lastKnownLevel else {
-                lastKnownLevel = newLevel
-                return
-            }
-            lastKnownLevel = newLevel
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
-                showLevelUp = true
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                withAnimation(.easeOut(duration: 0.3)) {
-                    showLevelUp = false
-                }
-            }
-        }
-        .onChange(of: selectedPhoto) { newItem in
-            guard let newItem else { return }
-            loadPhoto(newItem)
+            loadCustomImages()
+            prepareAbsenceRecord()
         }
     }
 
-    // MARK: - 宠物头像
+    // MARK: - 气泡层
 
-    private var petAvatar: some View {
+    private var bubbleLayer: some View {
         ZStack {
-            Circle()
-                .fill(Color.themeYellow)
-                .frame(width: 210, height: 210)
-                .shadow(color: Color.themeText.opacity(0.14), radius: 18, y: 10)
-
-            if let customImage {
-                Image(uiImage: customImage)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 210, height: 210)
-                    .clipShape(Circle())
-            } else {
-                Text(isHappy ? "😸" : "🐱")
-                    .font(.system(size: 116))
-                    .transition(.scale.combined(with: .opacity))
+            if let bubbleText {
+                BubbleView(text: bubbleText)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
         }
-        .overlay(
-            Circle()
-                .stroke(Color.themeBorder, lineWidth: 3)
-        )
-        // 呼吸 1.0 ↔ 1.03，点击时再叠一点回弹
-        .scaleEffect((isBreathing ? 1.03 : 1.0) * tapScale)
-        .contentShape(Circle())
-        .accessibilityLabel(customImage == nil ? "宠物，点一下互动" : "自定义宠物图片，点一下互动")
+        .frame(height: 62)
+        .frame(maxWidth: .infinity)
     }
 
-    // MARK: - 经验条
+    // MARK: - 宠物展示（ZStack：身体在底、头部在上）
+
+    private var petStage: some View {
+        ZStack {
+            // 底层：身体
+            if let bodyImage {
+                Image(uiImage: bodyImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 250, height: 250)
+            } else {
+                DefaultPlaceholderView(part: .body)
+            }
+
+            // 上层：头部
+            headView
+                .scaleEffect(1.0)          // ← 头部缩放初始值（微调这里）
+                .offset(y: -50)            // ← 头部位置初始值（微调这里）
+        }
+        .frame(width: 300, height: 320)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var headView: some View {
+        if isPressed {
+            if let headClickImage {
+                headImage(headClickImage)
+            } else {
+                DefaultPlaceholderView(part: .head)
+            }
+        } else {
+            if let headNormalImage {
+                headImage(headNormalImage)
+            } else {
+                DefaultPlaceholderView(part: .head)
+            }
+        }
+    }
+
+    private func headImage(_ image: UIImage) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 150, height: 150)
+            .clipShape(Circle())
+    }
+
+    // MARK: - 自定义入口
+
+    private var customizeButton: some View {
+        Button {
+            showCustomize = true
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(Color.themeText)
+                .frame(width: 44, height: 44)
+                .background(Color.themeCard)
+                .clipShape(Circle())
+                .overlay(
+                    Circle().stroke(Color.themeBorder, lineWidth: 2)
+                )
+                .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
+        }
+        .accessibilityLabel("自定义宠物")
+        .padding(.top, 10)
+        .padding(.trailing, 20)
+        .sheet(isPresented: $showCustomize) {
+            PetCustomizeSheet { image, key in
+                saveImageToSandbox(image, key: key)
+            }
+        }
+    }
+
+    // MARK: - 经验值
 
     private var expCard: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -220,7 +298,6 @@ struct PetView: View {
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
-    /// 经验条比例，锁定在 0...1
     private var expProgress: CGFloat {
         guard store.pet.maxExp > 0 else { return 0 }
         return CGFloat(min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp))))
@@ -250,41 +327,57 @@ struct PetView: View {
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
-    // MARK: - 互动
+    // MARK: - 点击交互
 
     private func handlePetTap() {
-        // 系统音效 1104 + 轻触觉
+        // 系统音效 1104
         AudioServicesPlaySystemSound(1104)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
-        // 点击回弹
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) {
-            tapScale = 1.06
+        withAnimation(.easeOut(duration: 0.08)) {
+            isPressed = true
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
-                tapScale = 1.0
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            withAnimation(.easeOut(duration: 0.08)) {
+                isPressed = false
             }
-        }
-
-        // 表情切换 + 换一句气泡
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
-            isHappy.toggle()
-            bubbleText = nextBubbleMessage()
-            bubbleID = UUID()
+            showNextBubble()
         }
     }
 
-    /// 第一次点击优先揭晓断签日记，之后随机/按时间问候
-    private func nextBubbleMessage() -> String {
+    private func showNextBubble() {
         if let days = pendingAbsenceDays {
             pendingAbsenceDays = nil
-            return "第 \(days) 天没见了，我把你离开的日子记在了小本本上……"
+            presentBubble("第 \(days) 天没见了……")
+            return
         }
 
+        presentBubble(randomLine())
+    }
+
+    private func presentBubble(_ text: String) {
+        let id = UUID()
+        bubbleID = id
+
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+            bubbleText = text
+        }
+
+        // 3 秒后淡出
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard bubbleID == id else { return }
+            withAnimation(.easeOut(duration: 0.35)) {
+                bubbleText = nil
+            }
+        }
+    }
+
+    private func randomLine() -> String {
         let pool = [
             "摸摸我~",
             "今天也要加油哦！",
+            "休息一下也没关系的～",
+            "慢慢来，我在呢。",
             timeGreeting()
         ]
         return pool.randomElement() ?? "今天也要加油哦！"
@@ -295,11 +388,11 @@ struct PetView: View {
 
         switch hour {
         case 5..<11:
-            return "早上好呀，小跑陪你开始今天～"
+            return "早上好呀，今天也一起努力～"
         case 11..<14:
-            return "中午啦，先吃点东西再学吧～"
+            return "中午啦，先吃点东西吧～"
         case 14..<18:
-            return "下午也要慢慢来，不急～"
+            return "下午慢慢来，不急～"
         case 18..<23:
             return "晚上好，今天辛苦啦～"
         default:
@@ -307,109 +400,193 @@ struct PetView: View {
         }
     }
 
-    // MARK: - 断签日记
+    // MARK: - 断签
 
-    private func prepareDiaryAndRecordOpen() {
-        let now = Date()
+    private func prepareAbsenceRecord() {
+        let now = Date().timeIntervalSince1970
 
         if lastOpenDate > 0 {
-            let gap = now.timeIntervalSince1970 - lastOpenDate
+            let gap = now - lastOpenDate
             if gap > 24 * 60 * 60 {
                 pendingAbsenceDays = max(1, Int(gap / (24 * 60 * 60)))
             }
         }
 
-        lastOpenDate = now.timeIntervalSince1970
+        lastOpenDate = now
     }
 
-    // MARK: - 相册
+    // MARK: - 沙盒存图 / 读图
 
-    private func loadPhoto(_ item: PhotosPickerItem) {
-        Task {
-            guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else { return }
+    private func loadCustomImages() {
+        bodyImage = loadImage(at: customBodyPath)
+        headNormalImage = loadImage(at: customHeadNormalPath)
+        headClickImage = loadImage(at: customHeadClickPath)
+    }
 
-            await MainActor.run {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    customImage = image
+    private func loadImage(at path: String) -> UIImage? {
+        guard !path.isEmpty,
+              FileManager.default.fileExists(atPath: path) else { return nil }
+        return UIImage(contentsOfFile: path)
+    }
+
+    /// 把相册图片写入沙盒，并把路径写进对应的 @AppStorage
+    private func saveImageToSandbox(_ image: UIImage, key: String) {
+        guard let data = image.jpegData(compressionQuality: 0.9) else { return }
+
+        let fileManager = FileManager.default
+        let directory = fileManager
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PetCustom", isDirectory: true)
+
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let url = directory.appendingPathComponent("\(key).jpg")
+            try data.write(to: url, options: .atomic)
+
+            switch key {
+            case "customBodyPath":
+                customBodyPath = url.path
+            case "customHeadNormalPath":
+                customHeadNormalPath = url.path
+            case "customHeadClickPath":
+                customHeadClickPath = url.path
+            default:
+                break
+            }
+
+            loadCustomImages()
+        } catch {
+            // 写入失败时保持原配置不变
+        }
+    }
+}
+
+// MARK: - 自定义面板（Sheet）
+
+struct PetCustomizeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    /// (选中图片, 目标 key)
+    let onSave: (UIImage, String) -> Void
+
+    @State private var bodyItem: PhotosPickerItem?
+    @State private var headNormalItem: PhotosPickerItem?
+    @State private var headClickItem: PhotosPickerItem?
+
+    @State private var showBodyPicker = false
+    @State private var showHeadNormalPicker = false
+    @State private var showHeadClickPicker = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.themeBg.ignoresSafeArea()
+
+                VStack(spacing: 14) {
+                    customizeRow(title: "修改身体",
+                                 subtitle: "整只宠物的底部",
+                                 icon: "figure.stand") {
+                        showBodyPicker = true
+                    }
+
+                    customizeRow(title: "修改常态头",
+                                 subtitle: "平时显示的头部",
+                                 icon: "face.smiling") {
+                        showHeadNormalPicker = true
+                    }
+
+                    customizeRow(title: "修改点击头",
+                                 subtitle: "按住时替换的头部",
+                                 icon: "hand.tap") {
+                        showHeadClickPicker = true
+                    }
+
+                    Spacer()
+                }
+                .padding(20)
+            }
+            .navigationTitle("自定义宠物")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .tint(Color.themeGreen)
                 }
             }
         }
-    }
-
-    // MARK: - 呼吸
-
-    private func startBreathing() {
-        isBreathing = false
-        withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
-            isBreathing = true
+        .photosPicker(isPresented: $showBodyPicker,
+                      selection: $bodyItem,
+                      matching: .images)
+        .photosPicker(isPresented: $showHeadNormalPicker,
+                      selection: $headNormalItem,
+                      matching: .images)
+        .photosPicker(isPresented: $showHeadClickPicker,
+                      selection: $headClickItem,
+                      matching: .images)
+        .onChange(of: bodyItem) { newItem in
+            handle(newItem, key: "customBodyPath")
+        }
+        .onChange(of: headNormalItem) { newItem in
+            handle(newItem, key: "customHeadNormalPath")
+        }
+        .onChange(of: headClickItem) { newItem in
+            handle(newItem, key: "customHeadClickPath")
         }
     }
 
-    // MARK: - 升级横幅
+    private func customizeRow(title: String,
+                              subtitle: String,
+                              icon: String,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(Color.themeGreen)
+                    .frame(width: 44, height: 44)
+                    .background(Color.themeBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
 
-    private var levelUpBanner: some View {
-        VStack(spacing: 8) {
-            Text("🎉")
-                .font(.system(size: 44))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeText)
 
-            Text("升级啦！Lv.\(store.pet.level)")
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeCard)
+                    Text(subtitle)
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.6))
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Color.themeBorder)
+            }
+            .padding(14)
+            .background(Color.themeCard)
+            .cornerRadius(18)
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(Color.themeBorder, lineWidth: 2)
+            )
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 20)
-        .background(Color.themeGreen)
-        .cornerRadius(28)
-        .overlay(
-            RoundedRectangle(cornerRadius: 28)
-                .stroke(Color.themeBorder, lineWidth: 3)
-        )
-        .shadow(color: Color.themeText.opacity(0.2), radius: 12, y: 6)
+        .buttonStyle(.plain)
     }
-}
 
-// MARK: - 对话气泡
+    private func handle(_ item: PhotosPickerItem?, key: String) {
+        guard let item else { return }
 
-private struct CozySpeechBubble: View {
-    let text: String
-
-    var body: some View {
-        VStack(spacing: -1) {
-            Text(text)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundColor(Color.themeText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.themeCard)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .stroke(Color.themeBorder, lineWidth: 2)
-                        )
-                )
-                .shadow(color: Color.themeText.opacity(0.1), radius: 8, y: 4)
-
-            BubbleTail()
-                .fill(Color.themeCard)
-                .frame(width: 20, height: 11)
-                .shadow(color: Color.themeText.opacity(0.06), radius: 2, y: 2)
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self),
+               let image = UIImage(data: data) {
+                await MainActor.run {
+                    onSave(image, key)
+                }
+            }
         }
-        .frame(maxWidth: 320)
-    }
-}
-
-private struct BubbleTail: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.closeSubpath()
-        return path
     }
 }
 
@@ -419,17 +596,14 @@ private struct CozyBackground: View {
     @State private var drift = false
 
     var body: some View {
-        // GeometryReader 隔离布局：山丘/云朵只负责画，不把父视图撑宽
         GeometryReader { geometry in
             ZStack {
-                // 奶油天空 → 浅草绿
                 LinearGradient(
                     colors: [Color(hex: "#FDF7E7"), Color(hex: "#EAF6DC")],
                     startPoint: .top,
                     endPoint: .bottom
                 )
 
-                // 云朵（柔和椭圆拼出来的，缓慢左右飘）
                 cloud(width: 120, height: 46)
                     .position(x: geometry.size.width * 0.22, y: 132)
                     .offset(x: drift ? 18 : -10)
@@ -445,7 +619,6 @@ private struct CozyBackground: View {
                     .offset(x: drift ? 10 : -8)
                     .opacity(0.6)
 
-                // 山丘
                 VStack(spacing: 0) {
                     Spacer()
 
@@ -473,7 +646,6 @@ private struct CozyBackground: View {
         }
     }
 
-    /// 用三个椭圆拼一朵软绵绵的云
     private func cloud(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
             Ellipse()
@@ -493,6 +665,8 @@ private struct CozyBackground: View {
         .frame(width: width, height: height)
     }
 }
+
+// MARK: - Preview
 
 struct PetView_Previews: PreviewProvider {
     static var previews: some View {
