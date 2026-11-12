@@ -19,7 +19,17 @@
 		AC0000000000000000000008 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000008 /* Theme.swift */; };
 		AC0000000000000000000009 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000009 /* TodayView.swift */; };
 		AC000000000000000000000A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000A /* AppStore.swift */; };
-		AC000000000000000000000B /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000B /* LocationManager.swift */; };
+		AC000000000000000000000C /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000C /* LocationService.swift */; };
+		AC000000000000000000000D /* MapModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000D /* MapModels.swift */; };
+		AC000000000000000000000E /* MapPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000E /* MapPanelView.swift */; };
+		AC000000000000000000000F /* MapViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000F /* MapViewModel.swift */; };
+		AC0000000000000000000010 /* MistakeBookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000010 /* MistakeBookView.swift */; };
+		AC0000000000000000000011 /* MistakeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000011 /* MistakeDetailView.swift */; };
+		AC0000000000000000000012 /* MistakeEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000012 /* MistakeEditorView.swift */; };
+		AC0000000000000000000013 /* MistakeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000013 /* MistakeModels.swift */; };
+		AC0000000000000000000014 /* PlaceDetailPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000014 /* PlaceDetailPanel.swift */; };
+		AC0000000000000000000015 /* PlaceRouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000015 /* PlaceRouteView.swift */; };
+		AC0000000000000000000016 /* PlaceSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000016 /* PlaceSearchService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,7 +46,17 @@
 		AB0000000000000000000008 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		AB0000000000000000000009 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		AB000000000000000000000A /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
-		AB000000000000000000000B /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
+		AB000000000000000000000C /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
+		AB000000000000000000000D /* MapModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModels.swift; sourceTree = "<group>"; };
+		AB000000000000000000000E /* MapPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPanelView.swift; sourceTree = "<group>"; };
+		AB000000000000000000000F /* MapViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewModel.swift; sourceTree = "<group>"; };
+		AB0000000000000000000010 /* MistakeBookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeBookView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000011 /* MistakeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeDetailView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000012 /* MistakeEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeEditorView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000013 /* MistakeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeModels.swift; sourceTree = "<group>"; };
+		AB0000000000000000000014 /* PlaceDetailPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetailPanel.swift; sourceTree = "<group>"; };
+		AB0000000000000000000015 /* PlaceRouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceRouteView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000016 /* PlaceSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceSearchService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,11 +110,21 @@
 				AB000000000000000000000A /* AppStore.swift */,
 				AB0000000000000000000001 /* ContentView.swift */,
 				AB0000000000000000000002 /* FocusView.swift */,
-				AB000000000000000000000B /* LocationManager.swift */,
 				AB0000000000000000000003 /* LetGoRunPetApp.swift */,
+				AB000000000000000000000C /* LocationService.swift */,
+				AB000000000000000000000D /* MapModels.swift */,
+				AB000000000000000000000E /* MapPanelView.swift */,
 				AB0000000000000000000004 /* MapView.swift */,
+				AB000000000000000000000F /* MapViewModel.swift */,
+				AB0000000000000000000010 /* MistakeBookView.swift */,
+				AB0000000000000000000011 /* MistakeDetailView.swift */,
+				AB0000000000000000000012 /* MistakeEditorView.swift */,
+				AB0000000000000000000013 /* MistakeModels.swift */,
 				AB0000000000000000000005 /* MockData.swift */,
 				AB0000000000000000000006 /* PetView.swift */,
+				AB0000000000000000000014 /* PlaceDetailPanel.swift */,
+				AB0000000000000000000015 /* PlaceRouteView.swift */,
+				AB0000000000000000000016 /* PlaceSearchService.swift */,
 				AB0000000000000000000007 /* StatsView.swift */,
 				AB0000000000000000000008 /* Theme.swift */,
 				AB0000000000000000000009 /* TodayView.swift */,
@@ -176,10 +206,20 @@
 				AC0000000000000000000001 /* ContentView.swift in Sources */,
 				AC0000000000000000000002 /* FocusView.swift in Sources */,
 				AC0000000000000000000003 /* LetGoRunPetApp.swift in Sources */,
-				AC000000000000000000000B /* LocationManager.swift in Sources */,
+				AC000000000000000000000C /* LocationService.swift in Sources */,
+				AC000000000000000000000D /* MapModels.swift in Sources */,
+				AC000000000000000000000E /* MapPanelView.swift in Sources */,
 				AC0000000000000000000004 /* MapView.swift in Sources */,
+				AC000000000000000000000F /* MapViewModel.swift in Sources */,
+				AC0000000000000000000010 /* MistakeBookView.swift in Sources */,
+				AC0000000000000000000011 /* MistakeDetailView.swift in Sources */,
+				AC0000000000000000000012 /* MistakeEditorView.swift in Sources */,
+				AC0000000000000000000013 /* MistakeModels.swift in Sources */,
 				AC0000000000000000000005 /* MockData.swift in Sources */,
 				AC0000000000000000000006 /* PetView.swift in Sources */,
+				AC0000000000000000000014 /* PlaceDetailPanel.swift in Sources */,
+				AC0000000000000000000015 /* PlaceRouteView.swift in Sources */,
+				AC0000000000000000000016 /* PlaceSearchService.swift in Sources */,
 				AC0000000000000000000007 /* StatsView.swift in Sources */,
 				AC0000000000000000000008 /* Theme.swift in Sources */,
 				AC0000000000000000000009 /* TodayView.swift in Sources */,

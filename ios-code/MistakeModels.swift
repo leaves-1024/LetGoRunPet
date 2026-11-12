@@ -1,0 +1,347 @@
+//
+//  MistakeModels.swift
+//  LetGoRunPet
+//
+//  Mistake Book（负责人：Pun Chung Hang）
+//  本地版：JSON 存在 Application Support/LetGoRunPet，
+//  图片存在 Application Support/LetGoRunPet/MistakeImages。
+//  不依赖队友的 SwiftData 层，以后可以 map 去 Mistake / Tag / MistakeTag。
+//
+
+import Foundation
+import Combine
+import UIKit
+
+// MARK: - 错题记录
+
+struct MistakeRecord: Identifiable, Codable, Equatable {
+    let id: UUID
+    var title: String
+    var subject: String
+    var note: String
+    var tags: [String]
+    var imageFileName: String?
+    var createdAt: Date
+    var reviewedAt: Date?
+
+    init(id: UUID = UUID(),
+         title: String,
+         subject: String,
+         note: String,
+         tags: [String] = [],
+         imageFileName: String? = nil,
+         createdAt: Date = Date(),
+         reviewedAt: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.subject = subject
+        self.note = note
+        self.tags = tags
+        self.imageFileName = imageFileName
+        self.createdAt = createdAt
+        self.reviewedAt = reviewedAt
+    }
+
+    var isReviewed: Bool {
+        reviewedAt != nil
+    }
+
+    var needsReview: Bool {
+        reviewedAt == nil
+    }
+
+    var displaySubject: String {
+        let trimmed = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "未分类" : trimmed
+    }
+
+    /// 由 created_at 计算「已经放了几天」，用来做轻量的复习提醒。
+    var waitingDays: Int {
+        guard reviewedAt == nil else { return 0 }
+        let days = Calendar.current.dateComponents([.day], from: createdAt, to: Date()).day ?? 0
+        return max(0, days)
+    }
+
+    var searchableText: String {
+        ([title, subject, note] + tags)
+            .joined(separator: " ")
+            .lowercased()
+    }
+}
+
+// MARK: - 筛选
+
+enum MistakeStatusFilter: String, CaseIterable, Identifiable {
+    case all
+    case needsReview
+    case reviewed
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .needsReview: return "待复习"
+        case .reviewed: return "已复习"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .all: return "square.grid.2x2.fill"
+        case .needsReview: return "clock.fill"
+        case .reviewed: return "checkmark.circle.fill"
+        }
+    }
+}
+
+// MARK: - 编辑器目标
+
+enum MistakeEditorTarget: Identifiable {
+    case new
+    case edit(MistakeRecord)
+
+    var id: String {
+        switch self {
+        case .new:
+            return "new"
+        case .edit(let record):
+            return record.id.uuidString
+        }
+    }
+}
+
+// MARK: - 本地存储
+
+final class MistakeStore: ObservableObject {
+    @Published private(set) var mistakes: [MistakeRecord] = []
+    @Published private(set) var lastError: String?
+
+    private let fileManager = FileManager.default
+    private let baseDirectory: URL
+    private let imagesDirectory: URL
+    private let fileURL: URL
+    private let imageCache = NSCache<NSString, UIImage>()
+
+    init() {
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fm.temporaryDirectory
+        let base = appSupport.appendingPathComponent("LetGoRunPet", isDirectory: true)
+
+        self.baseDirectory = base
+        self.imagesDirectory = base.appendingPathComponent("MistakeImages", isDirectory: true)
+        self.fileURL = base.appendingPathComponent("mistakes.json")
+
+        imageCache.countLimit = 30
+        createDirectories()
+        load()
+    }
+
+    // MARK: 查询
+
+    var dueCount: Int {
+        mistakes.filter { $0.needsReview }.count
+    }
+
+    var allSubjects: [String] {
+        Array(Set(mistakes.map { $0.displaySubject }))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    var allTags: [String] {
+        Array(Set(mistakes.flatMap { $0.tags }))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    func record(withID id: UUID) -> MistakeRecord? {
+        mistakes.first(where: { $0.id == id })
+    }
+
+    func image(for record: MistakeRecord) -> UIImage? {
+        guard let fileName = record.imageFileName else { return nil }
+
+        if let cached = imageCache.object(forKey: fileName as NSString) {
+            return cached
+        }
+
+        let url = imageURL(for: fileName)
+        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        imageCache.setObject(image, forKey: fileName as NSString)
+        return image
+    }
+
+    // MARK: 写入
+
+    @discardableResult
+    func add(title: String,
+             subject: String,
+             note: String,
+             tags: [String],
+             image: UIImage?) -> UUID {
+        var record = MistakeRecord(title: title,
+                                   subject: subject,
+                                   note: note,
+                                   tags: cleanedTags(tags))
+        if let image = image {
+            record.imageFileName = saveImage(image)
+        }
+        mistakes.insert(record, at: 0)
+        save()
+        return record.id
+    }
+
+    func update(_ record: MistakeRecord,
+                title: String,
+                subject: String,
+                note: String,
+                tags: [String],
+                image: UIImage?,
+                removeImage: Bool) {
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+
+        var updated = mistakes[index]
+        updated.title = title
+        updated.subject = subject
+        updated.note = note
+        updated.tags = cleanedTags(tags)
+
+        if let image = image {
+            if let newFileName = saveImage(image) {
+                let oldFileName = updated.imageFileName
+                updated.imageFileName = newFileName
+                if let oldFileName = oldFileName {
+                    deleteImage(named: oldFileName)
+                }
+            }
+            // 如果新图保存失败，保留旧图，不要连旧图一起删掉。
+        } else if removeImage {
+            if let oldFileName = updated.imageFileName {
+                deleteImage(named: oldFileName)
+            }
+            updated.imageFileName = nil
+        }
+
+        mistakes[index] = updated
+        save()
+    }
+
+    func markReviewed(_ record: MistakeRecord) {
+        setReviewedAt(Date(), for: record)
+    }
+
+    func markNeedsReview(_ record: MistakeRecord) {
+        setReviewedAt(nil, for: record)
+    }
+
+    func delete(_ record: MistakeRecord) {
+        if let fileName = record.imageFileName {
+            deleteImage(named: fileName)
+        }
+        mistakes.removeAll(where: { $0.id == record.id })
+        save()
+    }
+
+    // MARK: 私有
+
+    private func setReviewedAt(_ date: Date?, for record: MistakeRecord) {
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+        mistakes[index].reviewedAt = date
+        save()
+    }
+
+    private func cleanedTags(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for tag in tags {
+            let cleaned = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { continue }
+            if seen.insert(cleaned).inserted {
+                result.append(cleaned)
+            }
+        }
+        return result
+    }
+
+    private func createDirectories() {
+        do {
+            try fileManager.createDirectory(at: imagesDirectory,
+                                            withIntermediateDirectories: true)
+        } catch {
+            lastError = "无法创建错题图片文件夹：\(error.localizedDescription)"
+        }
+    }
+
+    private func imageURL(for fileName: String) -> URL {
+        imagesDirectory.appendingPathComponent(fileName)
+    }
+
+    private func saveImage(_ image: UIImage) -> String? {
+        let resized = image.resized(maxDimension: 1600)
+        guard let data = resized.jpegData(compressionQuality: 0.82) else {
+            lastError = "图片压缩失败，请换一张图。"
+            return nil
+        }
+
+        let fileName = UUID().uuidString + ".jpg"
+        do {
+            try data.write(to: imageURL(for: fileName), options: .atomic)
+            return fileName
+        } catch {
+            lastError = "图片保存失败：\(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    private func deleteImage(named fileName: String) {
+        imageCache.removeObject(forKey: fileName as NSString)
+        try? fileManager.removeItem(at: imageURL(for: fileName))
+    }
+
+    private func load() {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return }
+
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let decoded = try decoder.decode([MistakeRecord].self, from: data)
+            mistakes = decoded.sorted { $0.createdAt > $1.createdAt }
+        } catch {
+            lastError = "读取错题本失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func save() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+        do {
+            let data = try encoder.encode(mistakes)
+            try data.write(to: fileURL, options: .atomic)
+            lastError = nil
+        } catch {
+            lastError = "保存错题本失败：\(error.localizedDescription)"
+        }
+    }
+}
+
+// MARK: - 图片缩放
+
+extension UIImage {
+    /// 存图前把最长边压到 1600px，避免错题照片把 App 撑大。
+    func resized(maxDimension: CGFloat) -> UIImage {
+        let longest = max(size.width, size.height)
+        guard longest > maxDimension else { return self }
+
+        let scale = maxDimension / longest
+        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: newSize, format: format)
+        return renderer.image { _ in
+            draw(in: CGRect(origin: .zero, size: newSize))
+        }
+    }
+}
