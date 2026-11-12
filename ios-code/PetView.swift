@@ -206,6 +206,9 @@ struct PetView: View {
         if isPressed {
             if let headClickImage {
                 headImage(headClickImage)
+            } else if let headNormalImage {
+                // 没配点击头时沿用常态头，避免按下瞬间闪白膜
+                headImage(headNormalImage)
             } else {
                 DefaultPlaceholderView(part: .head)
             }
