@@ -23,6 +23,8 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
     var imageFileName: String?
     var createdAt: Date
     var reviewedAt: Date?
+    /// 复习过几次；nil = 旧资料 / 从未复习。用 optional 让旧 JSON 可以继续 decode。
+    var reviewCount: Int?
 
     init(id: UUID = UUID(),
          title: String,
@@ -31,7 +33,8 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
          tags: [String] = [],
          imageFileName: String? = nil,
          createdAt: Date = Date(),
-         reviewedAt: Date? = nil) {
+         reviewedAt: Date? = nil,
+         reviewCount: Int? = nil) {
         self.id = id
         self.title = title
         self.subject = subject
@@ -40,14 +43,33 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         self.imageFileName = imageFileName
         self.createdAt = createdAt
         self.reviewedAt = reviewedAt
+        self.reviewCount = reviewCount
+    }
+
+    /// 简单的 spaced repetition：1 / 3 / 7 / 14 / 30 / 60 天。
+    /// 第一次复习后 1 天再看，第二次 3 天，之后逐步拉长。
+    private static let reviewIntervals = [1, 3, 7, 14, 30, 60]
+
+    var nextReviewAt: Date? {
+        guard let reviewedAt = reviewedAt else { return nil }
+        let stage = max(0, (reviewCount ?? 0) - 1)
+        let index = min(stage, Self.reviewIntervals.count - 1)
+        let days = Self.reviewIntervals[index]
+        return Calendar.current.date(byAdding: .day, value: days, to: reviewedAt)
+    }
+
+    /// 今天是否应该复习：从未复习，或已到下一次复习日期。
+    var isDue: Bool {
+        guard let nextReviewAt = nextReviewAt else { return true }
+        return nextReviewAt <= Date()
     }
 
     var isReviewed: Bool {
-        reviewedAt != nil
+        !isDue
     }
 
     var needsReview: Bool {
-        reviewedAt == nil
+        isDue
     }
 
     var displaySubject: String {
@@ -55,10 +77,20 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         return trimmed.isEmpty ? "未分类" : trimmed
     }
 
-    /// 由 created_at 计算「已经放了几天」，用来做轻量的复习提醒。
+    /// 从未复习 = 放了几天；已复习但到期 = 逾期几天。
     var waitingDays: Int {
-        guard reviewedAt == nil else { return 0 }
-        let days = Calendar.current.dateComponents([.day], from: createdAt, to: Date()).day ?? 0
+        let reference = nextReviewAt ?? createdAt
+        let days = Calendar.current.dateComponents([.day], from: reference, to: Date()).day ?? 0
+        return max(0, days)
+    }
+
+    /// 还有几天到下一次复习（已排期时使用）。
+    var daysUntilNextReview: Int? {
+        guard let nextReviewAt = nextReviewAt else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day],
+                                           from: calendar.startOfDay(for: Date()),
+                                           to: calendar.startOfDay(for: nextReviewAt)).day ?? 0
         return max(0, days)
     }
 
@@ -227,11 +259,17 @@ final class MistakeStore: ObservableObject {
     }
 
     func markReviewed(_ record: MistakeRecord) {
-        setReviewedAt(Date(), for: record)
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+        mistakes[index].reviewedAt = Date()
+        mistakes[index].reviewCount = (mistakes[index].reviewCount ?? 0) + 1
+        save()
     }
 
     func markNeedsReview(_ record: MistakeRecord) {
-        setReviewedAt(nil, for: record)
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+        mistakes[index].reviewedAt = nil
+        mistakes[index].reviewCount = 0
+        save()
     }
 
     func delete(_ record: MistakeRecord) {
@@ -243,12 +281,6 @@ final class MistakeStore: ObservableObject {
     }
 
     // MARK: 私有
-
-    private func setReviewedAt(_ date: Date?, for record: MistakeRecord) {
-        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
-        mistakes[index].reviewedAt = date
-        save()
-    }
 
     private func cleanedTags(_ tags: [String]) -> [String] {
         var seen = Set<String>()

@@ -27,8 +27,20 @@ struct MistakeEditorView: View {
     @State private var tagInput = ""
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isLoadingPhoto = false
-    @State private var showCamera = false
+    @State private var fullScreenMode: FullScreenMode?
     @State private var alertMessage: String?
+
+    private enum FullScreenMode: Identifiable {
+        case camera
+        case crop(UIImage)
+
+        var id: String {
+            switch self {
+            case .camera: return "camera"
+            case .crop: return "crop"
+            }
+        }
+    }
 
     private static let commonSubjects = ["数学", "英语", "计算机", "物理", "化学", "其他"]
 
@@ -70,15 +82,31 @@ struct MistakeEditorView: View {
         .onChange(of: selectedPhotoItem) { item in
             loadPhoto(item)
         }
-        .fullScreenCover(isPresented: $showCamera) {
-            MistakeCameraPicker(onImage: { image in
-                newImage = image
-                removeExistingImage = false
-                showCamera = false
-            }, onCancel: {
-                showCamera = false
-            })
-            .ignoresSafeArea()
+        .fullScreenCover(item: $fullScreenMode) { mode in
+            switch mode {
+            case .camera:
+                MistakeCameraPicker(onImage: { image in
+                    newImage = image
+                    removeExistingImage = false
+                    fullScreenMode = nil
+                }, onCancel: {
+                    fullScreenMode = nil
+                })
+                .ignoresSafeArea()
+
+            case .crop(let image):
+                MistakeCropView(
+                    image: image,
+                    onCancel: {
+                        fullScreenMode = nil
+                    },
+                    onCrop: { cropped in
+                        newImage = cropped
+                        removeExistingImage = false
+                        fullScreenMode = nil
+                    }
+                )
+            }
         }
         .alert("提示", isPresented: alertBinding) {
             Button("好", role: .cancel) {
@@ -125,7 +153,7 @@ struct MistakeEditorView: View {
 
     private var photoSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("题目图片", subtitle: "只存在这台手机；相册选图不需要额外权限")
+            sectionHeader("题目图片", subtitle: nil)
 
             if let image = displayedImage {
                 Image(uiImage: image)
@@ -144,6 +172,13 @@ struct MistakeEditorView: View {
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                         actionLabel("更换", systemName: "photo.on.rectangle")
                     }
+
+                    Button {
+                        openCrop()
+                    } label: {
+                        actionLabel("裁剪", systemName: "crop")
+                    }
+                    .buttonStyle(.plain)
 
                     Button {
                         newImage = nil
@@ -231,7 +266,7 @@ struct MistakeEditorView: View {
 
     private var subjectSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("科目", subtitle: "可以直接输入，也可以点下面的常用科目")
+            sectionHeader("科目", subtitle: nil)
 
             TextField("科目（例如：数学）", text: $subject)
                 .font(.system(.subheadline, design: .rounded))
@@ -275,10 +310,10 @@ struct MistakeEditorView: View {
 
     private var tagSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("标签", subtitle: "例如：极限、粗心、公式记错")
+            sectionHeader("标签", subtitle: nil)
 
             HStack(spacing: 8) {
-                TextField("输入标签，按回车添加", text: $tagInput)
+                TextField("例如：极限、粗心、公式记录", text: $tagInput)
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundColor(Color.themeText)
                     .submitLabel(.done)
@@ -342,7 +377,7 @@ struct MistakeEditorView: View {
 
     private var noteSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("备注", subtitle: "错因 / 正确思路 / 下次要注意什么")
+            sectionHeader("备注", subtitle: nil)
 
             ZStack(alignment: .topLeading) {
                 if note.isEmpty {
@@ -431,9 +466,17 @@ struct MistakeEditorView: View {
 
     private func openCamera() {
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-            showCamera = true
+            fullScreenMode = .camera
         } else {
             alertMessage = "模拟器没有相机。请用「从相册选择」，或在真机上试。"
+        }
+    }
+
+    private func openCrop() {
+        if let image = displayedImage {
+            fullScreenMode = .crop(image)
+        } else {
+            alertMessage = "先选一张图片，再裁剪。"
         }
     }
 

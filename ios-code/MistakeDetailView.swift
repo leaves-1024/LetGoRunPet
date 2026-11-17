@@ -206,13 +206,11 @@ struct MistakeDetailView: View {
                 Spacer()
 
                 if record.needsReview {
-                    Text(record.waitingDays == 0
-                         ? "今天加入"
-                         : "已经放了 \(record.waitingDays) 天")
+                    Text(reviewSubtitle)
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
-                } else if let reviewedAt = record.reviewedAt {
-                    Text("复习于 \(Self.dateFormatter.string(from: reviewedAt))")
+                } else if let nextReviewAt = record.nextReviewAt {
+                    Text("下次复习 \(Self.dateFormatter.string(from: nextReviewAt))")
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
                 }
@@ -220,32 +218,36 @@ struct MistakeDetailView: View {
 
             Text(record.needsReview
                  ? "不用一次做完；今天只看这一道，也算进度。"
-                 : "这道题已经复习过，可以过几天再回来看一次。")
+                 : "下次复习在 \(record.daysUntilNextReview ?? 0) 天后；提前复习也会更新间隔。")
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
 
             Button {
-                if record.needsReview {
-                    store.markReviewed(record)
-                } else {
-                    store.markNeedsReview(record)
-                }
+                store.markReviewed(record)
             } label: {
-                Text(record.needsReview ? "标记为已复习" : "重新加入待复习")
+                Text(record.needsReview ? "标记为已复习" : "提前复习")
                     .font(.system(.footnote, design: .rounded).weight(.bold))
-                    .foregroundColor(record.needsReview ? Color.themeCard : Color.themeGreen)
+                    .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(record.needsReview ? Color.themeGreen : Color.themeCard)
+                    .background(Color.themeGreen)
                     .cornerRadius(10)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(record.needsReview ? Color.clear : Color.themeGreen.opacity(0.5),
-                                    lineWidth: 1)
-                    )
             }
             .buttonStyle(.plain)
+
+            if !record.needsReview {
+                Button {
+                    store.markNeedsReview(record)
+                } label: {
+                    Text("重新加入待复习")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeGreen)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(13)
         .background(Color.themeCard)
@@ -257,6 +259,13 @@ struct MistakeDetailView: View {
                         : Color.themeBorder.opacity(0.4),
                         lineWidth: 1)
         )
+    }
+
+    private var reviewSubtitle: String {
+        if record.reviewedAt != nil {
+            return record.waitingDays == 0 ? "今天到期" : "已到期 \(record.waitingDays) 天"
+        }
+        return record.waitingDays == 0 ? "今天加入" : "已经放了 \(record.waitingDays) 天"
     }
 
     // MARK: - 备注

@@ -290,6 +290,16 @@ struct MapView: View {
     private var districtMenu: some View {
         Menu {
             Button {
+                selectedDistrict = nil
+                selectedPlace = nil
+                if hasActiveSearch {
+                    searchHere()
+                }
+            } label: {
+                Label("全球 / 当前地图", systemImage: "globe")
+            }
+
+            Button {
                 centerOnUser()
             } label: {
                 Label("使用我的当前定位", systemImage: "location")
@@ -307,7 +317,7 @@ struct MapView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "map.fill")
-                Text(selectedDistrict?.name ?? "香港")
+                Text(selectedDistrict?.name ?? "全球")
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .bold))
             }
