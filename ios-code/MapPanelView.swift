@@ -22,6 +22,8 @@ struct MapPanelView: View {
 
     @FocusState.Binding var searchFieldFocused: Bool
 
+    @State private var noteTarget: MapPlace?
+
     let onSearch: () -> Void
     let onSelect: (MapPlace) -> Void
     let onRoute: (MapPlace) -> Void
@@ -37,6 +39,8 @@ struct MapPanelView: View {
                     reasons: viewModel.recommendationReasons(for: place,
                                                              origin: origin,
                                                              favouriteIDs: favourites.ids),
+                    personalNote: favourites.place(withID: place.id)?.note,
+                    personalTags: favourites.place(withID: place.id)?.tags ?? [],
                     onBack: {
                         selectedPlace = nil
                     },
@@ -44,6 +48,9 @@ struct MapPanelView: View {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             favourites.toggle(place)
                         }
+                    },
+                    onEditNote: {
+                        noteTarget = favourites.place(withID: place.id) ?? place
                     },
                     onRoute: {
                         onRoute(place)
@@ -56,6 +63,9 @@ struct MapPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.themeBg)
         .tint(Color.themeGreen)
+        .sheet(item: $noteTarget) { target in
+            PlaceNoteEditor(place: target, store: favourites)
+        }
     }
 
     // MARK: - 列表

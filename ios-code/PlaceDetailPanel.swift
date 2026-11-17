@@ -16,9 +16,12 @@ struct PlaceDetailPanel: View {
     let distance: CLLocationDistance?
     let isFavourite: Bool
     let reasons: [String]
+    let personalNote: String?
+    let personalTags: [String]
 
     let onBack: () -> Void
     let onToggleFavourite: () -> Void
+    let onEditNote: () -> Void
     let onRoute: () -> Void
 
     @State private var copiedAddress = false
@@ -36,9 +39,14 @@ struct PlaceDetailPanel: View {
                     }
 
                     infoCard
+
+                    if isFavourite {
+                        personalSection
+                    }
+
                     actionButtons
 
-                    Text("地点资料来自 Apple 地图")
+                    Text("地点资料来自 Apple 地图；类别与营业状态可能未更新")
                         .font(.system(size: 10, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.35))
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -295,6 +303,67 @@ struct PlaceDetailPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - 我的笔记
+
+    private var personalSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "note.text")
+                    .font(.system(size: 10, weight: .bold))
+                Text("我的笔记")
+                    .font(.system(.caption, design: .rounded).weight(.bold))
+
+                Spacer()
+
+                Button(action: onEditNote) {
+                    Text(personalNote == nil && personalTags.isEmpty ? "添加" : "编辑")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(Color.themeGreen)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.themeGreen.opacity(0.10))
+                        .cornerRadius(7)
+                }
+                .buttonStyle(.plain)
+            }
+            .foregroundColor(Color.themeText.opacity(0.55))
+
+            if !personalTags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(personalTags, id: \.self) { tag in
+                            Text(tag)
+                                .font(.system(.caption2, design: .rounded).weight(.semibold))
+                                .foregroundColor(Color.themeGreen)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Color.themeGreen.opacity(0.10))
+                                .cornerRadius(7)
+                        }
+                    }
+                }
+            }
+
+            if let personalNote = personalNote, !personalNote.isEmpty {
+                Text(personalNote)
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("记录插座、安静程度、WiFi、久坐体验…")
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.42))
+            }
+        }
+        .padding(12)
+        .background(Color.themeCard)
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(Color.themeBorder.opacity(0.4), lineWidth: 1)
+        )
     }
 
     // MARK: - 按钮
