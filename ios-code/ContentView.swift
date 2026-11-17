@@ -40,7 +40,7 @@ struct ContentView: View {
 }
 
 // MARK: - 3. 優先級 Enum
-enum Priority: String, CaseIterable, Identifiable, Comparable {
+enum Priority: String, CaseIterable, Identifiable, Comparable, Codable {
     case high = "高"
     case medium = "中"
     case low = "低"
@@ -65,7 +65,7 @@ enum Priority: String, CaseIterable, Identifiable, Comparable {
 }
 
 // MARK: - 4. 目標資料模型
-struct Goal: Identifiable {
+struct Goal: Identifiable, Codable, Equatable {
     var id = UUID()
     var title: String
     var estimatedMinutes: Int
@@ -75,9 +75,28 @@ struct Goal: Identifiable {
     var isCompleted: Bool = false
 }
 
+// MARK: - 目標持久化（UserDefaults + JSON）
+
+enum GoalStorage {
+    private static let key = "goals.v1"
+
+    static func load() -> [Goal] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([Goal].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    static func save(_ goals: [Goal]) {
+        guard let data = try? JSONEncoder().encode(goals) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
 // MARK: - 5. 目標頁（隊友新版，作為 Today Tab 的內容）
 struct GoalsPageView: View {
-    @State private var goals: [Goal] = []
+    @State private var goals: [Goal] = GoalStorage.load()
     @State private var showingAddSheet = false
     @State private var selection = Set<Goal.ID>()
     @State private var filterOption: FilterOption = .all
@@ -212,6 +231,9 @@ struct GoalsPageView: View {
                 AddGoalView { newGoal in
                     goals.append(newGoal)
                 }
+            }
+            .onChange(of: goals) { newGoals in
+                GoalStorage.save(newGoals)
             }
         }
     }

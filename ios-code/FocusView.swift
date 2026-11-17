@@ -70,10 +70,6 @@ struct FocusView: View {
                         Text(isBreak ? "Break Time" : "Focus Time")
                             .font(.system(.footnote, design: .rounded))
                             .foregroundColor(Color.themeText.opacity(0.6))
-                        
-                        Text(isBreak ? "Break Time" : "Focus Time")
-                            .font(.system(size: 12, design: .rounded))
-                            .foregroundColor(Color.themeText.opacity(0.4))
                     }
                 }
                 .frame(width: 270, height: 270)
