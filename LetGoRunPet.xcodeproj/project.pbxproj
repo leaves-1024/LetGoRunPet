@@ -17,7 +17,6 @@
 		AC0000000000000000000006 /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000006 /* PetView.swift */; };
 		AC0000000000000000000007 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000007 /* StatsView.swift */; };
 		AC0000000000000000000008 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000008 /* Theme.swift */; };
-		AC0000000000000000000009 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000009 /* TodayView.swift */; };
 		AC000000000000000000000A /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000A /* AppStore.swift */; };
 		AC000000000000000000000C /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000C /* LocationService.swift */; };
 		AC000000000000000000000D /* MapModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000000D /* MapModels.swift */; };
@@ -46,7 +45,6 @@
 		AB0000000000000000000006 /* PetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000007 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000008 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		AB0000000000000000000009 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		AB000000000000000000000A /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		AB000000000000000000000C /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
 		AB000000000000000000000D /* MapModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModels.swift; sourceTree = "<group>"; };
@@ -133,7 +131,6 @@
 				AB0000000000000000000016 /* PlaceSearchService.swift */,
 				AB0000000000000000000007 /* StatsView.swift */,
 				AB0000000000000000000008 /* Theme.swift */,
-				AB0000000000000000000009 /* TodayView.swift */,
 			);
 			path = "ios-code";
 			sourceTree = "<group>";
@@ -230,7 +227,6 @@
 				AC0000000000000000000016 /* PlaceSearchService.swift in Sources */,
 				AC0000000000000000000007 /* StatsView.swift in Sources */,
 				AC0000000000000000000008 /* Theme.swift in Sources */,
-				AC0000000000000000000009 /* TodayView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -9,13 +9,27 @@ import SwiftUI
 import Combine
 
 struct FocusView: View {
-    @State private var timeRemaining: TimeInterval = 25 * 60
-    @State private var totalTime: TimeInterval = 25 * 60
+    var goal: Goal
+
+    /// 從「專注」Tab 直接進來時，用一個 25 分鐘的預設目標
+    init(goal: Goal = Goal(title: "專注計時",
+                           estimatedMinutes: 25,
+                           startTime: Date(),
+                           endTime: Date().addingTimeInterval(25 * 60),
+                           priority: .medium)) {
+        self.goal = goal
+    }
+    @State private var timeRemaining: Double = 0
+    @State private var totalTime: Double = 0
     @State private var isRunning: Bool = false
     @State private var isPaused: Bool = false
-    @State private var selectedMinutes: Int = 25
+    @State private var selectedMinutes: Int = 0
     @State private var isBreak: Bool = false
     @State private var breakMinutes: Int = 5
+    
+    // 用來儲存今日累計的秒數和日期
+    @AppStorage("todayFocusSeconds") private var todayFocusSeconds: Double = 0
+    @AppStorage("lastFocusDate") private var lastFocusDate: String = ""
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
@@ -56,10 +70,6 @@ struct FocusView: View {
                         Text(isBreak ? "Break Time" : "Focus Time")
                             .font(.system(.footnote, design: .rounded))
                             .foregroundColor(Color.themeText.opacity(0.6))
-                        
-                        Text(isBreak ? "Break Time" : "Focus Time")
-                            .font(.system(size: 12, design: .rounded))
-                            .foregroundColor(Color.themeText.opacity(0.4))
                     }
                 }
                 .frame(width: 270, height: 270)
@@ -97,6 +107,7 @@ struct FocusView: View {
                     .padding(4)
                     .background(Color.black.opacity(0.05))
                     .cornerRadius(20)
+                    
                     HStack(spacing: 20) {
                         Button(action: {
                             if isBreak {
@@ -153,6 +164,7 @@ struct FocusView: View {
                 .cornerRadius(30)
                 .opacity(isRunning || isPaused ? 0.5 : 1.0)
                 .disabled(isRunning || isPaused)
+                
                 HStack(spacing: 16) {
                     if isRunning || isPaused {
                         Button(action: {
@@ -199,13 +211,22 @@ struct FocusView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 28)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 28)
+                
+                // 👇 今日累計專注時間顯示在這裡 👇
+                Text("今日累計專注: \(Int(todayFocusSeconds / 60)) 分鐘")
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.6))
+                    .padding(.bottom, 20)
+                
             }
         }
         .onReceive(timer) { _ in
             if isRunning && timeRemaining > 0 {
                 timeRemaining -= 1
+                // 👇 只有在「專注模式」時才累加時間 👇
+                if !isBreak {
+                    todayFocusSeconds += 1
+                }
             } else if timeRemaining == 0 && isRunning {
                 if !isBreak {
                     isBreak = true
@@ -218,7 +239,16 @@ struct FocusView: View {
                 }
             }
         }
+        .onAppear {
+            checkDailyReset() // 👈 檢查是否跨日
+            if goal.estimatedMinutes > 0 {
+                selectedMinutes = goal.estimatedMinutes
+                updateTime()
+            }
+        }
     }
+    
+    // MARK: - Functions
     
     private func toggleTimer() {
         if isRunning {
@@ -268,15 +298,34 @@ struct FocusView: View {
             timeRemaining = totalTime
         }
     }
+    
     private func formatTime(_ time: TimeInterval) -> String {
         let minutes = Int(time) / 60
         let seconds = Int(time) % 60
         return String(format: "%02d:%02d", minutes, seconds)
     }
+    
+    // 👇 新增：檢查跨日重置 👇
+    private func checkDailyReset() {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let todayString = formatter.string(from: Date())
+        
+        if lastFocusDate != todayString {
+            todayFocusSeconds = 0
+            lastFocusDate = todayString
+        }
+    }
 }
 
 struct FocusView_Previews: PreviewProvider {
     static var previews: some View {
-        FocusView()
+        FocusView(goal: Goal(
+            title: "測試目標",
+            estimatedMinutes: 25,
+            startTime: Date(),
+            endTime: Date().addingTimeInterval(1500),
+            priority: .medium
+        ))
     }
 }
