@@ -30,7 +30,7 @@ enum MapPlaceKind: String, Codable, CaseIterable, Identifiable {
     /// 用在列表第二行的说明，避免用户以为「自修室」只包含图书馆。
     var subtitle: String {
         switch self {
-        case .study: return "图书馆 / 大学 / 学校"
+        case .study: return "图书馆 / 自修室"
         case .food: return "餐厅 / 咖啡店 / 面包店"
         }
     }
@@ -44,13 +44,19 @@ enum MapPlaceKind: String, Codable, CaseIterable, Identifiable {
 
     /// 交给 MKLocalPointsOfInterestRequest 的筛选条件。
     /// 用 POI 类别而不是自然语言「餐厅」，结果更稳定。
-    var pointOfInterestFilter: MKPointOfInterestFilter {
+    var categories: [MKPointOfInterestCategory] {
         switch self {
         case .study:
-            return MKPointOfInterestFilter(including: [.library, .university, .school])
+            // 公开、可用的自修空间以图书馆最準；大学/学校不再当预设。
+            // 名称含「自修室」的社福/青年中心由 keyword request 补回。
+            return [.library]
         case .food:
-            return MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery])
+            return [.restaurant, .cafe, .bakery]
         }
+    }
+
+    var pointOfInterestFilter: MKPointOfInterestFilter {
+        MKPointOfInterestFilter(including: categories)
     }
 }
 
@@ -109,6 +115,10 @@ struct MapPlace: Identifiable, Codable, Equatable {
     var address: String?
     var phoneNumber: String?
     var websiteURL: String?
+    /// 只给收藏地点用的个人笔记；Apple 搜索结果不会有。
+    /// optional 让旧收藏 JSON（没有这两个 key）可以继续 decode。
+    var note: String?
+    var tags: [String]?
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -138,7 +148,9 @@ struct MapPlace: Identifiable, Codable, Equatable {
          longitude: Double,
          address: String? = nil,
          phoneNumber: String? = nil,
-         websiteURL: String? = nil) {
+         websiteURL: String? = nil,
+         note: String? = nil,
+         tags: [String]? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -147,6 +159,8 @@ struct MapPlace: Identifiable, Codable, Equatable {
         self.address = address
         self.phoneNumber = phoneNumber
         self.websiteURL = websiteURL
+        self.note = note
+        self.tags = tags
     }
 
     /// 从 Apple 地图搜索结果生成。名称或坐标不合法时返回 nil，直接跳过。
@@ -154,6 +168,15 @@ struct MapPlace: Identifiable, Codable, Equatable {
         guard let rawName = mapItem.name else { return nil }
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
+
+        // Apple 的 category 偶尔会和请求的 filter 不一致（例如资料错分类）。
+        // 有 category 时再核对一次；名称明确是「自修室」的社福/青年中心例外。
+        let isNamedStudyRoom = kind == .study && MapPlace.isStudyRoomName(name)
+        if let category = mapItem.pointOfInterestCategory,
+           !kind.categories.map({ $0.rawValue }).contains(category.rawValue),
+           !isNamedStudyRoom {
+            return nil
+        }
 
         let placemark = mapItem.placemark
         let coordinate = placemark.coordinate
@@ -169,6 +192,22 @@ struct MapPlace: Identifiable, Codable, Equatable {
         self.address = MapPlace.makeAddress(from: placemark)
         self.phoneNumber = mapItem.phoneNumber
         self.websiteURL = mapItem.url?.absoluteString
+        self.note = nil
+        self.tags = nil
+    }
+
+    /// 名称含这些关键字时，视为「自修室」，允许它不是 library category。
+    /// 例如「天瑞女青自修室」可能是社福 / 青年中心，Apple 不会标成 library。
+    static let studyRoomKeywords = [
+        "自修室", "自習室", "自习室", "自修空间", "自习空间",
+        "study room", "study space", "study lounge"
+    ]
+
+    static func isStudyRoomName(_ name: String) -> Bool {
+        let lowered = name.lowercased()
+        return studyRoomKeywords.contains { keyword in
+            lowered.contains(keyword.lowercased())
+        }
     }
 
     /// 稳定的收藏 ID：同名 + 同一位置（约 10 米精度）视为同一个地点。
@@ -214,6 +253,12 @@ struct MapPlace: Identifiable, Codable, Equatable {
         if result.websiteURL == nil || result.websiteURL?.isEmpty == true {
             result.websiteURL = other.websiteURL
         }
+        if result.note == nil || result.note?.isEmpty == true {
+            result.note = other.note
+        }
+        if (result.tags ?? []).isEmpty {
+            result.tags = other.tags
+        }
         return result
     }
 
@@ -250,6 +295,10 @@ final class MapFavouritesStore: ObservableObject {
         places.contains(where: { $0.id == id })
     }
 
+    func place(withID id: String) -> MapPlace? {
+        places.first(where: { $0.id == id })
+    }
+
     func toggle(_ place: MapPlace) {
         if let index = places.firstIndex(where: { $0.id == place.id }) {
             places.remove(at: index)
@@ -259,12 +308,32 @@ final class MapFavouritesStore: ObservableObject {
         save()
     }
 
-    /// 收藏已存在时用最新数据覆盖（地址、电话可能变）。
+    /// 收藏已存在时用最新数据覆盖（地址、电话可能变），但保留个人笔记。
     func add(_ place: MapPlace) {
         if let index = places.firstIndex(where: { $0.id == place.id }) {
-            places[index] = place
+            var updated = place
+            updated.note = places[index].note
+            updated.tags = places[index].tags
+            places[index] = updated
         } else {
             places.insert(place, at: 0)
+        }
+        save()
+    }
+
+    /// 只更新收藏地点的个人笔记 / 标签，不改 Apple 的地点资料。
+    func updatePersonalInfo(for place: MapPlace, note: String, tags: [String]) {
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanedTags = cleaned(tags)
+
+        if let index = places.firstIndex(where: { $0.id == place.id }) {
+            places[index].note = trimmedNote.isEmpty ? nil : trimmedNote
+            places[index].tags = cleanedTags.isEmpty ? nil : cleanedTags
+        } else {
+            var copy = place
+            copy.note = trimmedNote.isEmpty ? nil : trimmedNote
+            copy.tags = cleanedTags.isEmpty ? nil : cleanedTags
+            places.insert(copy, at: 0)
         }
         save()
     }
@@ -292,6 +361,19 @@ final class MapFavouritesStore: ObservableObject {
         // 去掉可能存在的重复 ID。
         var seen = Set<String>()
         places = decoded.filter { seen.insert($0.id).inserted }
+    }
+
+    private func cleaned(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for tag in tags {
+            let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if seen.insert(trimmed).inserted {
+                result.append(trimmed)
+            }
+        }
+        return result
     }
 
     private func save() {

@@ -130,6 +130,8 @@ private extension PlaceSearchService {
         let search: MKLocalSearch
         let kind: MapPlaceKind
         let tile: PlaceSearchTile
+        /// keyword request 用：只收名称含「自修室 / study room」的结果。
+        var requiresStudyRoomName = false
     }
 
     func makeRequests(tiles: [PlaceSearchTile],
@@ -142,6 +144,7 @@ private extension PlaceSearchService {
             for kind in kinds {
                 // 🌟 这里改好了：不再报类型冲突错误
                 let search: MKLocalSearch
+                var wantsStudyRoomName = false
 
                 if keyword.isEmpty {
                     let poiRequest = MKLocalPointsOfInterestRequest(center: tile.center,
@@ -156,11 +159,42 @@ private extension PlaceSearchService {
                         latitudinalMeters: tile.radius * 2,
                         longitudinalMeters: tile.radius * 2
                     )
-                    textRequest.pointOfInterestFilter = kind.pointOfInterestFilter
+
+                    // 用户直接搜「自修室」时，不要用 library filter 把它滤掉。
+                    wantsStudyRoomName = kind == .study && MapPlace.isStudyRoomName(keyword)
+                    if !wantsStudyRoomName {
+                        textRequest.pointOfInterestFilter = kind.pointOfInterestFilter
+                    }
                     search = MKLocalSearch(request: textRequest)
                 }
 
-                items.append(RequestItem(search: search, kind: kind, tile: tile))
+                items.append(RequestItem(search: search,
+                                         kind: kind,
+                                         tile: tile,
+                                         requiresStudyRoomName: wantsStudyRoomName))
+            }
+        }
+
+        // 空关键字时，额外补一个「自修室」/「study room」的 text search。
+        // 天瑞女青自修室这类社福/青年中心不是 library category，只能靠名称找。
+        if keyword.isEmpty && kinds.contains(.study) {
+            let span = max(query.radius * 2, 2500)
+            let region = MKCoordinateRegion(center: query.center,
+                                            latitudinalMeters: span,
+                                            longitudinalMeters: span)
+
+            for text in ["自修室", "study room"] {
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = text
+                request.region = region
+                let search = MKLocalSearch(request: request)
+                let tile = PlaceSearchTile(center: query.center,
+                                           radius: query.radius,
+                                           depth: 0)
+                items.append(RequestItem(search: search,
+                                         kind: .study,
+                                         tile: tile,
+                                         requiresStudyRoomName: true))
             }
         }
 
@@ -211,6 +245,10 @@ private extension PlaceSearchService {
                 if let mapItems = response?.mapItems {
                     hitLimit = mapItems.count >= 24
                     for mapItem in mapItems {
+                        if item.requiresStudyRoomName {
+                            guard let name = mapItem.name,
+                                  MapPlace.isStudyRoomName(name) else { continue }
+                        }
                         guard let place = MapPlace(mapItem: mapItem, kind: item.kind) else { continue }
                         guard place.distance(from: query.center) <= query.radius * 1.05 else { continue }
                         received.append(place)
@@ -227,7 +265,7 @@ private extension PlaceSearchService {
                         placesByID[place.id] = place
                     }
                 }
-                if hitLimit {
+                if hitLimit && !item.requiresStudyRoomName {
                     saturatedTiles.insert(item.tile)
                 }
                 if failed {
