@@ -191,6 +191,11 @@ struct GoalsPageView: View {
             .navigationTitle("我的目標")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                // 錯題本入口（原本掛在 TodayView，改到目標頁）
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    MistakeBookLauncher()
+                }
+
                 // 新增：右上角的編輯按鈕
                 ToolbarItem(placement: .navigationBarTrailing) {
                     EditButton()
