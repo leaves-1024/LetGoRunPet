@@ -330,12 +330,22 @@ final class MistakeStore: ObservableObject {
         save()
     }
 
-    func delete(_ record: MistakeRecord) {
+    /// 删除一筆错题。先把 record 从阵列移除并落盘，**写档成功后才删图**：
+    /// 反过来做的话，写档失败会留下「记忆体已删、磁碟还在、图已消失」的幽灵错题。
+    @discardableResult
+    func delete(_ record: MistakeRecord) -> Bool {
+        let previous = mistakes
+        mistakes.removeAll(where: { $0.id == record.id })
+
+        guard save() else {
+            mistakes = previous
+            return false
+        }
+
         if let fileName = record.imageFileName {
             deleteImage(named: fileName)
         }
-        mistakes.removeAll(where: { $0.id == record.id })
-        save()
+        return true
     }
 
     // MARK: 私有
