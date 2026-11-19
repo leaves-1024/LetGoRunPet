@@ -148,6 +148,7 @@ struct PetView: View {
     @State private var pendingAbsenceDays: Int?
     @State private var showCustomize = false
     @State private var showSkinPicker = false
+    @State private var showGrowthLog = false
 
     /// 当前皮肤的三张图（只常驻一套，切换时由 SkinCatalog 释放旧的）
     @State private var skinAssets: SkinAssets?
@@ -457,6 +458,24 @@ struct PetView: View {
             }
             .frame(height: 12)
             .animation(.easeInOut(duration: 0.5), value: store.pet.exp)
+
+            // 成长日志入口：经验从哪来的，点开就能看
+            Button {
+                showGrowthLog = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text("成长日志")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundColor(Color.themeGreen)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showGrowthLog) {
+                GrowthLogView()
+            }
         }
         .padding(18)
         .background(Color.themeCard)
