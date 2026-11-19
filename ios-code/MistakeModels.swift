@@ -12,6 +12,11 @@ import Foundation
 import Combine
 import UIKit
 
+extension Notification.Name {
+    /// 错题本写盘后通知，用来让其他 MistakeStore 实例重新 load。
+    static let mistakesDidChange = Notification.Name("letgorunpet.mistakesDidChange")
+}
+
 // MARK: - 错题记录
 
 struct MistakeRecord: Identifiable, Codable, Equatable {
@@ -167,6 +172,11 @@ final class MistakeStore: ObservableObject {
 
         imageCache.countLimit = 30
         createDirectories()
+        load()
+    }
+
+    /// 另一個 MistakeStore 實例寫盤後，讓目前畫面重新讀取。
+    func reload() {
         load()
     }
 
@@ -402,6 +412,7 @@ final class MistakeStore: ObservableObject {
             let data = try encoder.encode(mistakes)
             try data.write(to: fileURL, options: .atomic)
             lastError = nil
+            NotificationCenter.default.post(name: .mistakesDidChange, object: nil)
             return true
         } catch {
             lastError = "保存错题本失败：\(error.localizedDescription)"
