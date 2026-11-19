@@ -21,6 +21,8 @@ struct MistakeDetailView: View {
     @State private var showImageViewer = false
     @State private var linkedOpenTask = false
     @State private var linkedEverCreatedTask = false
+    @State private var planMessage = ""
+    @State private var showPlanAlert = false
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -75,6 +77,11 @@ struct MistakeDetailView: View {
             Button("取消", role: .cancel) { }
         } message: {
             Text("图片和备注都会一起删除，无法恢复。")
+        }
+        .alert("复习计划", isPresented: $showPlanAlert) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text(planMessage)
         }
     }
 
@@ -368,6 +375,30 @@ struct MistakeDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Button {
+                let count = GoalStorage.scheduleReviewPlan(forMistakeID: mistakeID,
+                                                           title: record.title,
+                                                           subject: record.displaySubject,
+                                                           minutes: reviewMinutes,
+                                                           priority: record.needsReview ? .high : .medium)
+                planMessage = count > 0
+                    ? "已加入 \(count) 個複習任務（1 / 3 / 7 / 14 天）。未來任務可在 Calendar 查看。"
+                    : "1 / 3 / 7 / 14 天的複習任務已經存在。"
+                showPlanAlert = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar.badge.plus")
+                    Text("安排 1/3/7/14 日複習")
+                }
+                .font(.system(.caption, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeGreen)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(Color.themeGreen.opacity(0.1))
+                .cornerRadius(10)
+            }
+            .buttonStyle(.plain)
         }
         .padding(13)
         .background(Color.themeCard)
