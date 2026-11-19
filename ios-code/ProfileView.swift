@@ -15,6 +15,9 @@ import UIKit
 struct ProfileView: View {
     @EnvironmentObject var store: AppStore
     @ObservedObject var exp = ExpStore.shared
+    @ObservedObject var account = AccountStore.shared
+
+    @State private var showAccount = false
 
     @State private var showGrowthLog = false
     @State private var showClearConfirm = false
@@ -43,6 +46,9 @@ struct ProfileView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .sheet(isPresented: $showGrowthLog) {
                 GrowthLogView()
+            }
+            .sheet(isPresented: $showAccount) {
+                AccountView()
             }
             .confirmationDialog("确定清除所有学习数据？",
                                 isPresented: $showClearConfirm,
@@ -193,6 +199,12 @@ struct ProfileView: View {
 
     private var settingsCard: some View {
         VStack(spacing: 0) {
+            row(icon: "person.crop.circle", title: "账号", detail: account.identitySummary) {
+                showAccount = true
+            }
+
+            divider
+
             row(icon: "leaf.fill", title: "成长日志", detail: "看经验从哪来") {
                 showGrowthLog = true
             }
