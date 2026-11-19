@@ -2,9 +2,7 @@
 //  MistakeDetailView.swift
 //  LetGoRunPet
 //
-//  错题详情：大图、题目、科目 / 标签、备注、复习状态。
-//  不弹 sheet，直接在错题本里 master-detail 切换。
-//
+//  髞咎｢倩ｯｦ諠・ｼ壼､ｧ蝗ｾ縲・｢倡岼縲∫ｧ醍岼 / 譬・ｭｾ縲∝､・ｳｨ縲∝､堺ｹ迥ｶ諤√・//  荳榊ｼｹ sheet・檎峩謗･蝨ｨ髞咎｢俶悽驥・master-detail 蛻・困縲・//
 
 import SwiftUI
 import UIKit
@@ -21,6 +19,8 @@ struct MistakeDetailView: View {
     @State private var showImageViewer = false
     @State private var linkedOpenTask = false
     @State private var linkedEverCreatedTask = false
+    @State private var planMessage = ""
+    @State private var showPlanAlert = false
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -65,20 +65,25 @@ struct MistakeDetailView: View {
                 MistakeImageViewer(image: image)
             }
         }
-        .confirmationDialog("删除这道错题？",
+        .confirmationDialog("蛻髯､霑咎％髞咎｢假ｼ・,
                             isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
+            Button("蛻髯､", role: .destructive) {
                 store.delete(record)
                 onBack()
             }
-            Button("取消", role: .cancel) { }
+            Button("蜿匁ｶ・, role: .cancel) { }
         } message: {
-            Text("图片和备注都会一起删除，无法恢复。")
+            Text("蝗ｾ迚・柱螟・ｳｨ驛ｽ莨壻ｸ襍ｷ蛻髯､・梧裏豕墓△螟阪・)
+        }
+        .alert("螟堺ｹ隶｡蛻・, isPresented: $showPlanAlert) {
+            Button("螂ｽ", role: .cancel) { }
+        } message: {
+            Text(planMessage)
         }
     }
 
-    // MARK: - 顶部
+    // MARK: - 鬘ｶ驛ｨ
 
     private var header: some View {
         HStack(spacing: 10) {
@@ -96,7 +101,7 @@ struct MistakeDetailView: View {
             }
             .buttonStyle(.plain)
 
-            Text("错题详情")
+            Text("髞咎｢倩ｯｦ諠・)
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
@@ -115,7 +120,7 @@ struct MistakeDetailView: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("编辑错题")
+            .accessibilityLabel("郛冶ｾ鷹漠鬚・)
 
             Button {
                 showDeleteConfirm = true
@@ -132,15 +137,14 @@ struct MistakeDetailView: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("删除错题")
+            .accessibilityLabel("蛻髯､髞咎｢・)
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
         .padding(.bottom, 8)
     }
 
-    // MARK: - 图片
-
+    // MARK: - 蝗ｾ迚・
     private func imageView(_ image: UIImage) -> some View {
         Button {
             showImageViewer = true
@@ -156,7 +160,7 @@ struct MistakeDetailView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.system(size: 9, weight: .bold))
-                    Text("轻点看大图")
+                    Text("霓ｻ轤ｹ逵句､ｧ蝗ｾ")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                 }
                 .foregroundColor(Color.themeCard)
@@ -173,10 +177,10 @@ struct MistakeDetailView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("查看大图")
+        .accessibilityLabel("譟･逵句､ｧ蝗ｾ")
     }
 
-    // MARK: - 标题 / 标签
+    // MARK: - 譬・｢・/ 譬・ｭｾ
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -226,15 +230,14 @@ struct MistakeDetailView: View {
         }
     }
 
-    // MARK: - 复习状态
-
+    // MARK: - 螟堺ｹ迥ｶ諤・
     private var reviewCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: record.needsReview ? "clock.fill" : "checkmark.circle.fill")
                     .foregroundColor(record.needsReview ? Color.themeYellow : Color.themeGreen)
 
-                Text(record.needsReview ? "待复习" : "已复习")
+                Text(record.needsReview ? "蠕・､堺ｹ" : "蟾ｲ螟堺ｹ")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
@@ -245,26 +248,26 @@ struct MistakeDetailView: View {
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
                 } else if let nextReviewAt = record.nextReviewAt {
-                    Text("下次复习 \(Self.dateFormatter.string(from: nextReviewAt))")
+                    Text("荳区ｬ｡螟堺ｹ \(Self.dateFormatter.string(from: nextReviewAt))")
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
                 }
             }
 
             Text(record.needsReview
-                 ? "不用一次做完；今天只看这一道，也算进度。"
-                 : "下次复习在 \(record.daysUntilNextReview ?? 0) 天后；提前复习也会更新间隔。")
+                 ? "荳咲畑荳谺｡蛛壼ｮ鯉ｼ帑ｻ雁､ｩ蜿ｪ逵玖ｿ吩ｸ驕難ｼ御ｹ溽ｮ苓ｿ帛ｺｦ縲・
+                 : "荳区ｬ｡螟堺ｹ蝨ｨ \(record.daysUntilNextReview ?? 0) 螟ｩ蜷趣ｼ帶署蜑榊､堺ｹ荵滉ｼ壽峩譁ｰ髣ｴ髫斐・)
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
 
             Button {
-                // 先算这一轮是第几次，再标记：轮次单调递增，经验按轮次幂等发放
+                // 蜈育ｮ苓ｿ吩ｸ霓ｮ譏ｯ隨ｬ蜃谺｡・悟・譬・ｮｰ・夊ｽｮ谺｡蜊戊ｰ・貞｢橸ｼ檎ｻ城ｪ梧潔霓ｮ谺｡蟷らｭ牙書謾ｾ
                 let nextRound = (record.reviewCount ?? 0) + 1
                 store.markReviewed(record)
                 _ = appStore.exp.review(mistakeID: record.id, round: nextRound)
             } label: {
-                Text(record.needsReview ? "标记为已复习" : "提前复习")
+                Text(record.needsReview ? "譬・ｮｰ荳ｺ蟾ｲ螟堺ｹ" : "謠仙燕螟堺ｹ")
                     .font(.system(.footnote, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -278,7 +281,7 @@ struct MistakeDetailView: View {
                 Button {
                     store.markNeedsReview(record)
                 } label: {
-                    Text("重新加入待复习")
+                    Text("驥肴眠蜉蜈･蠕・､堺ｹ")
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeGreen)
                         .frame(maxWidth: .infinity)
@@ -301,13 +304,12 @@ struct MistakeDetailView: View {
 
     private var reviewSubtitle: String {
         if record.reviewedAt != nil {
-            return record.waitingDays == 0 ? "今天到期" : "已到期 \(record.waitingDays) 天"
+            return record.waitingDays == 0 ? "莉雁､ｩ蛻ｰ譛・ : "蟾ｲ蛻ｰ譛・\(record.waitingDays) 螟ｩ"
         }
-        return record.waitingDays == 0 ? "今天加入" : "已经放了 \(record.waitingDays) 天"
+        return record.waitingDays == 0 ? "莉雁､ｩ蜉蜈･" : "蟾ｲ扈乗叛莠・\(record.waitingDays) 螟ｩ"
     }
 
-    // MARK: - 变成今天的任务（错题 → 任务建议）
-
+    // MARK: - 蜿俶・莉雁､ｩ逧・ｻｻ蜉｡・磯漠鬚・竊・莉ｻ蜉｡蟒ｺ隶ｮ・・
     private var mistakeID: String { record.id.uuidString }
 
     private var reviewMinutes: Int { 15 }
@@ -317,21 +319,21 @@ struct MistakeDetailView: View {
             HStack(spacing: 5) {
                 Image(systemName: "checklist")
                     .font(.system(size: 10, weight: .bold))
-                Text("今日任务")
+                Text("莉頑律莉ｻ蜉｡")
                     .font(.system(.caption, design: .rounded).weight(.bold))
 
                 Spacer(minLength: 0)
 
                 if linkedOpenTask {
-                    Text("\(reviewMinutes) 分钟 · 待完成")
+                    Text("\(reviewMinutes) 蛻・帖 ﾂｷ 蠕・ｮ梧・")
                         .font(.system(size: 10, design: .rounded))
                 }
             }
             .foregroundColor(Color.themeText.opacity(0.55))
 
             Text(linkedOpenTask
-                 ? "已经在今天的清单里了。回到 Today 点 ▶ 就能直接开始复习。"
-                 : "把这道题放进今天的清单，\(reviewMinutes) 分钟就够；不用一次做完。")
+                 ? "蟾ｲ扈丞惠莉雁､ｩ逧・ｸ・黒驥御ｺ・ょ屓蛻ｰ Today 轤ｹ 笆ｶ 蟆ｱ閭ｽ逶ｴ謗･蠑蟋句､堺ｹ縲・
+                 : "謚願ｿ咎％鬚俶叛霑帑ｻ雁､ｩ逧・ｸ・黒・圭(reviewMinutes) 蛻・帖蟆ｱ螟滂ｼ帑ｸ咲畑荳谺｡蛛壼ｮ後・)
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.68))
                 .fixedSize(horizontal: false, vertical: true)
@@ -342,8 +344,8 @@ struct MistakeDetailView: View {
                 HStack(spacing: 6) {
                     Image(systemName: linkedOpenTask ? "checkmark.circle.fill" : "plus.circle.fill")
                     Text(linkedOpenTask
-                         ? "已加入今天"
-                         : (linkedEverCreatedTask ? "再加入一次复习" : "让它成为今天的任务"))
+                         ? "蟾ｲ蜉蜈･莉雁､ｩ"
+                         : (linkedEverCreatedTask ? "蜀榊刈蜈･荳谺｡螟堺ｹ" : "隶ｩ螳・・荳ｺ莉雁､ｩ逧・ｻｻ蜉｡"))
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(linkedOpenTask ? Color.themeGreen : Color.themeCard)
@@ -360,7 +362,7 @@ struct MistakeDetailView: View {
                     GoalStorage.removeOpenTask(forMistakeID: mistakeID)
                     refreshTaskLink()
                 } label: {
-                    Text("从今天移除")
+                    Text("莉惹ｻ雁､ｩ遘ｻ髯､")
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText.opacity(0.5))
                         .frame(maxWidth: .infinity)
@@ -368,6 +370,30 @@ struct MistakeDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Button {
+                let count = GoalStorage.scheduleReviewPlan(forMistakeID: mistakeID,
+                                                           title: record.title,
+                                                           subject: record.displaySubject,
+                                                           minutes: reviewMinutes,
+                                                           priority: record.needsReview ? .high : .medium)
+                planMessage = count > 0
+                    ? "蟾ｲ蜉蜈･ \(count) 蛟玖､・ｿ剃ｻｻ蜍呻ｼ・ / 3 / 7 / 14 螟ｩ・峨よ悴萓・ｻｻ蜍吝庄蝨ｨ Calendar 譟･逵九・
+                    : "1 / 3 / 7 / 14 螟ｩ逧・､・ｿ剃ｻｻ蜍吝ｷｲ邯灘ｭ伜惠縲・
+                showPlanAlert = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar.badge.plus")
+                    Text("螳画賜 1/3/7/14 譌･隍・ｿ・)
+                }
+                .font(.system(.caption, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeGreen)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(Color.themeGreen.opacity(0.1))
+                .cornerRadius(10)
+            }
+            .buttonStyle(.plain)
         }
         .padding(13)
         .background(Color.themeCard)
@@ -393,14 +419,14 @@ struct MistakeDetailView: View {
         linkedEverCreatedTask = GoalStorage.hasEverCreatedTask(forMistakeID: mistakeID)
     }
 
-    // MARK: - 备注
+    // MARK: - 螟・ｳｨ
 
     private var noteCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 4) {
                 Image(systemName: "text.alignleft")
                     .font(.system(size: 10, weight: .bold))
-                Text("备注")
+                Text("螟・ｳｨ")
                     .font(.system(.caption, design: .rounded).weight(.bold))
             }
             .foregroundColor(Color.themeText.opacity(0.5))
@@ -421,13 +447,13 @@ struct MistakeDetailView: View {
         )
     }
 
-    // MARK: - 底部
+    // MARK: - 蠎暮Κ
 
     private var actionButtons: some View {
         Button(action: onEdit) {
             HStack(spacing: 6) {
                 Image(systemName: "pencil")
-                Text("编辑这道错题")
+                Text("郛冶ｾ題ｿ咎％髞咎｢・)
             }
             .font(.system(.footnote, design: .rounded).weight(.bold))
             .foregroundColor(Color.themeText)
@@ -444,10 +470,8 @@ struct MistakeDetailView: View {
     }
 }
 
-// MARK: - 大图查看（双指放大 / 双击缩放 / 下滑关闭）
-
-/// 错题照片常常是整张卷子，缩在详情页里看不清字，所以给一个全屏查看器。
-struct MistakeImageViewer: View {
+// MARK: - 螟ｧ蝗ｾ譟･逵具ｼ亥曙謖・叛螟ｧ / 蜿悟・郛ｩ謾ｾ / 荳区ｻ大・髣ｭ・・
+/// 髞咎｢倡・迚・ｸｸ蟶ｸ譏ｯ謨ｴ蠑蜊ｷ蟄撰ｼ檎ｼｩ蝨ｨ隸ｦ諠・｡ｵ驥檎恚荳肴ｸ・ｭ暦ｼ梧園莉･扈吩ｸ荳ｪ蜈ｨ螻乗衍逵句勣縲・struct MistakeImageViewer: View {
     let image: UIImage
 
     @Environment(\.dismiss) private var dismiss
@@ -487,7 +511,7 @@ struct MistakeImageViewer: View {
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("关闭大图")
+                .accessibilityLabel("蜈ｳ髣ｭ螟ｧ蝗ｾ")
 
                 if scale > 1.01 {
                     Button {
@@ -501,7 +525,7 @@ struct MistakeImageViewer: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("还原大小")
+                    .accessibilityLabel("霑伜次螟ｧ蟆・)
                 }
             }
             .padding(.top, 18)
@@ -509,7 +533,7 @@ struct MistakeImageViewer: View {
         }
         .overlay(alignment: .bottom) {
             if scale <= 1.01 {
-                Text("双指放大 · 双击缩放 · 下滑关闭")
+                Text("蜿梧欠謾ｾ螟ｧ ﾂｷ 蜿悟・郛ｩ謾ｾ ﾂｷ 荳区ｻ大・髣ｭ")
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(.white.opacity(0.55))
                     .padding(.bottom, 26)
