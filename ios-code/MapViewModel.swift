@@ -100,12 +100,14 @@ final class MapViewModel: ObservableObject {
         let keyword = query.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
 
-        service.searchWholeHongKong(keyword: keyword, filter: query.filter) { [weak self] places in
+        service.searchWholeHongKong(keyword: keyword, filter: query.filter) { [weak self] places, allFailed in
             guard let self = self, self.searchToken == token else { return }
 
             guard !places.isEmpty else {
                 if self.places.isEmpty {
-                    self.errorMessage = "附近和全港都没有找到「\(keyword)」。换个说法，或把地图拖到目标区域再搜。"
+                    self.errorMessage = allFailed
+                        ? "搜尋服務暫時不可用（網絡或 Apple 地圖），請稍後再試一次。"
+                        : "附近和全港都没有找到「\(keyword)」。换个说法，或把地图拖到目标区域再搜。"
                 }
                 return
             }

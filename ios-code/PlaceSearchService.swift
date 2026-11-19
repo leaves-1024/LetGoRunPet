@@ -188,12 +188,14 @@ final class PlaceSearchService {
     /// 关键字全港兜底：附近（默认 3km）没有结果时，再用香港全域搜一次。
     /// 只发少量请求（每个类别 1 个）、不分块，成本很低；
     /// 目的是满足「知道名字就该搜得到」，而不是把全港地点都拉一遍。
+    /// completion 的第二個參數是「全部請求都失敗」：
+    /// 讓呼叫端能分辨「真的查無此地」與「網絡／服務不可用」，不要一律報找不到。
     func searchWholeHongKong(keyword: String,
                              filter: MapPlaceFilter,
-                             completion: @escaping ([MapPlace]) -> Void) {
+                             completion: @escaping ([MapPlace], Bool) -> Void) {
         let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            completion([])
+            completion([], false)
             return
         }
 
@@ -215,24 +217,30 @@ final class PlaceSearchService {
         }
 
         guard !searches.isEmpty else {
-            completion([])
+            completion([], false)
             return
         }
 
         let group = DispatchGroup()
         let lock = NSLock()
         var collected: [MapPlace] = []
+        var failures = 0
 
         for item in searches {
             group.enter()
             register(item.search)
-            item.search.start { response, _ in
+            item.search.start { [weak self] response, error in
                 if let mapItems = response?.mapItems {
                     let places = mapItems.compactMap { MapPlace(mapItem: $0, kind: item.kind) }
                     lock.lock()
                     collected.append(contentsOf: places)
                     lock.unlock()
+                } else if error != nil || response == nil {
+                    lock.lock()
+                    failures += 1
+                    lock.unlock()
                 }
+                self?.unregister(item.search)
                 group.leave()
             }
         }
@@ -240,7 +248,7 @@ final class PlaceSearchService {
         group.notify(queue: .main) {
             var seen = Set<String>()
             let unique = collected.filter { seen.insert($0.id).inserted }
-            completion(unique)
+            completion(unique, unique.isEmpty && failures == searches.count)
         }
     }
 }
