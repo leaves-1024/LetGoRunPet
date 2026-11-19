@@ -76,9 +76,6 @@ struct DefaultPlaceholderView: View {
 /// 头 / 身各自有独立命中区：点头只变脸，点身体只弹跳，互不触发。
 struct DefaultPetCharacter: View {
     let pressed: Bool
-    /// 松手回弹的额外位移（正数下移）
-    var dip: CGFloat = 0
-
     var onHeadDown: () -> Void = {}
     var onHeadUp: () -> Void = {}
     var onBody: () -> Void = {}
@@ -115,7 +112,6 @@ struct DefaultPetCharacter: View {
                 .gesture(headGesture)
         }
         .frame(width: 320, height: 320)
-        .offset(y: dip)
         // 注意：这里不要再加 .drawingGroup()。
         // 它按「布局尺寸」开离屏缓冲区，而本角色的头部/身体是靠 offset 画到边界外的，
         // 一加就会被裁掉（橘猫耳朵、爪子被切就是这么来的）。
@@ -135,9 +131,6 @@ struct DefaultPetCharacter: View {
 /// AI 素材在画布里不一定完全对齐，微调下面「调参区」即可。
 struct CatPetCharacter: View {
     let pressed: Bool
-    /// 松手回弹的额外位移（正数下移）
-    var dip: CGFloat = 0
-
     // ===== 调参区（改这里）=====
 
     /// 每张图渲染的边长（500×500 画布等比缩放）
@@ -193,7 +186,6 @@ struct CatPetCharacter: View {
                 .gesture(headGesture)
         }
         .frame(width: 300, height: 340)
-        .offset(y: dip)
         // 注意：这里不要再加 .drawingGroup()。
         // 内容高度实际约 366pt（头 -81 / 身 +55 的 offset），大于 340 的 frame，
         // 一旦开离屏缓冲区就会被裁掉上下各 13pt。动画只有 opacity/scale，不需要合批。
@@ -278,8 +270,6 @@ struct PetView: View {
     @State private var isHeadDown = false
     /// 连点/回弹时作废上一轮延时任务用
     @State private var pressToken = 0
-    /// 松手回弹的头部位移（0 = 原位）
-    @State private var headDip: CGFloat = 0
     /// 身体点击缩放弹跳
     @State private var bodyBounce = false
     /// 自定义图片入场缩放（0.9 → 1.0）
@@ -373,7 +363,6 @@ struct PetView: View {
                 // 内置皮肤：两套常驻，靠 opacity + scale 切换
                 DefaultPetCharacter(
                     pressed: isPressed,
-                    dip: headDip,
                     onHeadDown: handleHeadDown,
                     onHeadUp: handleHeadUp,
                     onBody: handleBodyTap
@@ -386,7 +375,6 @@ struct PetView: View {
 
                 CatPetCharacter(
                     pressed: isPressed,
-                    dip: headDip,
                     onHeadDown: handleHeadDown,
                     onHeadUp: handleHeadUp,
                     onBody: handleBodyTap
@@ -447,7 +435,7 @@ struct PetView: View {
                             .animation(.easeInOut(duration: 0.1), value: isPressed)
                     }
                 }
-                .offset(y: -50 + headDip)      // ← 头部位置初始值（微调这里）
+                .offset(y: -50)                // ← 头部位置初始值（微调这里）
             }
             .allowsHitTesting(false)
 
@@ -624,7 +612,8 @@ struct PetView: View {
         }
     }
 
-    /// 头部松开：气泡立刻出，点击头在 0.1s 后恢复常态头；头部先沉一下再弹簧回位
+    /// 头部松开：气泡立刻出，点击头在 0.1s 后恢复常态头。
+    /// 注意：这里不做任何位移/下沉，头部位置保持不动，只有表情在变。
     private func handleHeadUp() {
         guard isHeadDown else { return }
         isHeadDown = false
@@ -636,18 +625,6 @@ struct PetView: View {
             guard token == pressToken else { return }
             withAnimation(.easeInOut(duration: 0.1)) {
                 isPressed = false
-            }
-        }
-
-        // 头部惯性：先下沉，再由弹簧送回原位
-        withAnimation(.easeOut(duration: 0.08)) {
-            headDip = 9
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-            guard token == pressToken else { return }
-            withAnimation(.interpolatingSpring(stiffness: 240, damping: 12)) {
-                headDip = 0
             }
         }
     }
