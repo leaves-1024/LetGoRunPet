@@ -116,8 +116,10 @@ struct DefaultPetCharacter: View {
         }
         .frame(width: 320, height: 320)
         .offset(y: dip)
-        // 合批放在定了尺寸之后：否则 buffer 只有图片的 230×230，带 offset 的身体会被裁掉
-        .drawingGroup()
+        // 注意：这里不要再加 .drawingGroup()。
+        // 它按「布局尺寸」开离屏缓冲区，而本角色的头部/身体是靠 offset 画到边界外的，
+        // 一加就会被裁掉（橘猫耳朵、爪子被切就是这么来的）。
+        // 这里的动画只是 opacity / scale，SwiftUI 本身就用 GPU 合成，不需要合批。
     }
 
     private var headGesture: some Gesture {
@@ -192,8 +194,9 @@ struct CatPetCharacter: View {
         }
         .frame(width: 300, height: 340)
         .offset(y: dip)
-        // 合批放在定了尺寸之后：否则 buffer 只有图片的 230×230，头部/爪子会被裁掉
-        .drawingGroup()
+        // 注意：这里不要再加 .drawingGroup()。
+        // 内容高度实际约 366pt（头 -81 / 身 +55 的 offset），大于 340 的 frame，
+        // 一旦开离屏缓冲区就会被裁掉上下各 13pt。动画只有 opacity/scale，不需要合批。
     }
 
     private var headGesture: some Gesture {
