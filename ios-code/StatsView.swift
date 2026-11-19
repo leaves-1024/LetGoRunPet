@@ -36,6 +36,18 @@ struct StatsView: View {
     /// 0 = 本周；-1 = 上一周；不允许翻到未来周
     @State private var weekOffset: Int = 0
 
+    /// 图表形态：柱状 / 折线（同一个数据源，只换 mark）
+    @AppStorage("statsChartStyle") private var chartStyleRaw: String = ChartStyle.bar.rawValue
+
+    enum ChartStyle: String, CaseIterable {
+        case bar, line
+        var title: String { self == .bar ? "柱状" : "折线" }
+    }
+
+    private var chartStyle: ChartStyle {
+        ChartStyle(rawValue: chartStyleRaw) ?? .bar
+    }
+
     /// 周一为一周起点（香港习惯）
     private var weekCalendar: Calendar {
         var calendar = Calendar.current
@@ -125,6 +137,8 @@ struct StatsView: View {
 
                     weekHeader
 
+                    chartStylePicker
+
                     // 暖心总结：数据先说话
                     summaryCard
 
@@ -200,6 +214,37 @@ struct StatsView: View {
         .padding(.horizontal, 4)
     }
 
+    /// 柱 / 折切换：只影响呈现，不影响任何数值
+    private var chartStylePicker: some View {
+        HStack(spacing: 8) {
+            Spacer()
+
+            ForEach(ChartStyle.allCases, id: \.self) { style in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { chartStyleRaw = style.rawValue }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: style == .bar ? "chart.bar.fill" : "chart.xyaxis.line")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(style.title)
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                    }
+                    .foregroundColor(chartStyle == style ? Color.themeCard : Color.themeText.opacity(0.6))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(chartStyle == style ? Color.themeGreen : Color.themeCard)
+                    .cornerRadius(10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.themeBorder, lineWidth: chartStyle == style ? 0 : 1.5)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
     // MARK: - 暖心总结
 
     private var weeklySummary: String {
@@ -255,23 +300,50 @@ struct StatsView: View {
                 emptyState(icon: emptyIcon, hint: emptyHint)
             } else {
                 Chart(data) { item in
-                    BarMark(
-                        x: .value("星期", item.label),
-                        y: .value("数值", animateIn ? item.value : 0)
-                    )
-                    // 今天用暖黄突出，其余用草绿
-                    .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
-                                     ? Color.themeYellow
-                                     : Color.themeGreen)
-                    .cornerRadius(4)
-                    // 点选后在该柱子上方弹气泡；首尾柱向内对齐，避免超出屏幕
-                    .annotation(position: .top,
-                                alignment: bubbleAlignment(for: item, in: data),
-                                spacing: 6) {
-                        if let selectedDate,
-                           Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
-                            valueBubble(text: bubbleText(item))
-                                .transition(.scale.combined(with: .opacity))
+                    if chartStyle == .line {
+                        LineMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        .foregroundStyle(Color.themeGreen)
+                        .interpolationMethod(.monotone)
+
+                        PointMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
+                                         ? Color.themeYellow
+                                         : Color.themeGreen)
+                        .symbolSize(64)
+                        .annotation(position: .top,
+                                    alignment: bubbleAlignment(for: item, in: data),
+                                    spacing: 6) {
+                            if let selectedDate,
+                               Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
+                                valueBubble(text: bubbleText(item))
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                    } else {
+                        BarMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        // 今天用暖黄突出，其余用草绿
+                        .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
+                                         ? Color.themeYellow
+                                         : Color.themeGreen)
+                        .cornerRadius(4)
+                        // 点选后在该柱子上方弹气泡；首尾柱向内对齐，避免超出屏幕
+                        .annotation(position: .top,
+                                    alignment: bubbleAlignment(for: item, in: data),
+                                    spacing: 6) {
+                            if let selectedDate,
+                               Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
+                                valueBubble(text: bubbleText(item))
+                                    .transition(.scale.combined(with: .opacity))
+                            }
                         }
                     }
                 }
