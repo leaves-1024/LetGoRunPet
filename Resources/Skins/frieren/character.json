@@ -1,0 +1,28 @@
+{
+  "id": "frieren",
+  "displayName": "芙莉莲",
+  "canvas": 320,
+  "source": "bundle",
+  "dir": "Skins/frieren",
+  "body": "body.png",
+  "headNormal": "head1.png",
+  "headPressed": "head2.png",
+  "tuning": {
+    "bodyScale": 1.0,
+    "bodyOffset": [
+      0,
+      0
+    ],
+    "headScale": 0.82,
+    "headOffset": [
+      0,
+      6
+    ],
+    "hitSize": 230,
+    "hitOffset": [
+      0,
+      -49
+    ]
+  },
+  "thumb": "thumb.png"
+}

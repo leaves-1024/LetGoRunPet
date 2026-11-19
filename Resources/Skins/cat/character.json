@@ -1,0 +1,27 @@
+{
+  "id": "cat",
+  "displayName": "橘猫",
+  "canvas": 230,
+  "source": "asset",
+  "body": "pet_cat_body",
+  "headNormal": "pet_cat_head_normal",
+  "headPressed": "pet_cat_head_click",
+  "tuning": {
+    "bodyScale": 1.0,
+    "bodyOffset": [
+      0,
+      55
+    ],
+    "headScale": 1.0,
+    "headOffset": [
+      0,
+      -81
+    ],
+    "hitSize": 210,
+    "hitOffset": [
+      0,
+      -81
+    ]
+  },
+  "thumb": "thumb.png"
+}
