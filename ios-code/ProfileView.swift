@@ -2,12 +2,8 @@
 //  ProfileView.swift
 //  LetGoRunPet
 //
-//  第 5 个 Tab：「我的」。
-//  以前这个位置只有一个统计图，现在合并成一张个人主页：
-//  档案 → 本周概览 → 统计（含周导航）→ 成长日志 → 设置。
-//
-//  所有数字都从 ExpStore 派生，页面本身不存任何统计值。
-//
+//  隨ｬ 5 荳ｪ Tab・壹梧・逧・阪・//  莉･蜑崎ｿ吩ｸｪ菴咲ｽｮ蜿ｪ譛我ｸ荳ｪ扈溯ｮ｡蝗ｾ・檎鴫蝨ｨ蜷亥ｹｶ謌蝉ｸ蠑荳ｪ莠ｺ荳ｻ鬘ｵ・・//  譯｣譯・竊・譛ｬ蜻ｨ讎りｧ・竊・扈溯ｮ｡・亥性蜻ｨ蟇ｼ闊ｪ・俄・ 謌宣柄譌･蠢・竊・隶ｾ鄂ｮ縲・//
+//  謇譛画焚蟄鈴・莉・ExpStore 豢ｾ逕滂ｼ碁｡ｵ髱｢譛ｬ霄ｫ荳榊ｭ倅ｻｻ菴慕ｻ溯ｮ｡蛟ｼ縲・//
 
 import SwiftUI
 import UIKit
@@ -19,6 +15,7 @@ struct ProfileView: View {
 
     @State private var showAccount = false
 
+    @State private var showSettings = false
     @State private var showGrowthLog = false
     @State private var showClearConfirm = false
     @State private var exportedURL: URL?
@@ -40,7 +37,7 @@ struct ProfileView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("我的")
+            .navigationTitle("謌醍噪")
             .navigationBarTitleDisplayMode(.large)
             .toolbarBackground(Color.themeBg, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -50,15 +47,18 @@ struct ProfileView: View {
             .sheet(isPresented: $showAccount) {
                 AccountView()
             }
-            .confirmationDialog("确定清除所有学习数据？",
+            .sheet(isPresented: $showSettings) {
+                AppSettingsView()
+            }
+            .confirmationDialog("遑ｮ螳壽ｸ・勁謇譛牙ｭｦ荵謨ｰ謐ｮ・・,
                                 isPresented: $showClearConfirm,
                                 titleVisibility: .visible) {
-                Button("清除数据", role: .destructive) {
+                Button("貂・勁謨ｰ謐ｮ", role: .destructive) {
                     exp.resetAll()
                 }
-                Button("取消", role: .cancel) { }
+                Button("蜿匁ｶ・, role: .cancel) { }
             } message: {
-                Text("专注记录、经验账本、成长日志都会清空，且无法恢复。错题本与目标不受影响。")
+                Text("荳捺ｳｨ隶ｰ蠖輔∫ｻ城ｪ瑚ｴｦ譛ｬ縲∵・髟ｿ譌･蠢鈴・莨壽ｸ・ｩｺ・御ｸ疲裏豕墓△螟阪る漠鬚俶悽荳守岼譬・ｸ榊女蠖ｱ蜩阪・)
             }
             .sheet(isPresented: $showShare) {
                 if let exportedURL {
@@ -68,7 +68,7 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 档案卡
+    // MARK: - 譯｣譯亥今
 
     private var profileCard: some View {
         HStack(spacing: 14) {
@@ -121,8 +121,7 @@ struct ProfileView: View {
         return min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp)))
     }
 
-    // MARK: - 本周概览
-
+    // MARK: - 譛ｬ蜻ｨ讎りｧ・
     private var overviewGrid: some View {
         let days = weekDays
         let minutes = days.reduce(0) { $0 + store.focusMinutes(on: $1) }
@@ -132,10 +131,10 @@ struct ProfileView: View {
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
                                    GridItem(.flexible(), spacing: 12)],
                          spacing: 12) {
-            tile(title: "专注", value: "\(minutes)", unit: "分钟")
-            tile(title: "完成目标", value: "\(goals)", unit: "个")
-            tile(title: "获得经验", value: "\(expGained)", unit: "exp")
-            tile(title: "连续天数", value: "\(streak)", unit: "天")
+            tile(title: "荳捺ｳｨ", value: "\(minutes)", unit: "蛻・帖")
+            tile(title: "螳梧・逶ｮ譬・, value: "\(goals)", unit: "荳ｪ")
+            tile(title: "闔ｷ蠕礼ｻ城ｪ・, value: "\(expGained)", unit: "exp")
+            tile(title: "霑樒ｻｭ螟ｩ謨ｰ", value: "\(streak)", unit: "螟ｩ")
         }
     }
 
@@ -147,7 +146,7 @@ struct ProfileView: View {
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     }
 
-    /// 连续天数：从今天（或昨天）往前数，连续有记录的天数
+    /// 霑樒ｻｭ螟ｩ謨ｰ・壻ｻ惹ｻ雁､ｩ・域・譏ｨ螟ｩ・牙ｾ蜑肴焚・瑚ｿ樒ｻｭ譛芽ｮｰ蠖慕噪螟ｩ謨ｰ
     private var streak: Int {
         let calendar = Calendar.current
         let daysWithEvents = Set(exp.database.ledger.map { calendar.startOfDay(for: $0.at) })
@@ -171,7 +170,7 @@ struct ProfileView: View {
 
     private func tile(title: String, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text(L10n.string(title))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
 
@@ -180,7 +179,7 @@ struct ProfileView: View {
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
-                Text(unit)
+                Text(L10n.string(unit))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
             }
@@ -195,35 +194,41 @@ struct ProfileView: View {
         )
     }
 
-    // MARK: - 设置
+    // MARK: - 隶ｾ鄂ｮ
 
     private var settingsCard: some View {
         VStack(spacing: 0) {
-            row(icon: "person.crop.circle", title: "账号", detail: account.identitySummary) {
+            row(icon: "person.crop.circle", title: "雍ｦ蜿ｷ", detail: account.identitySummary) {
                 showAccount = true
             }
 
             divider
 
-            row(icon: "leaf.fill", title: "成长日志", detail: "看经验从哪来") {
+            row(icon: "paintbrush.fill", title: "隸ｭ險荳主､冶ｧ・, detail: "荳ｻ鬚・/ English") {
+                showSettings = true
+            }
+
+            divider
+
+            row(icon: "leaf.fill", title: "謌宣柄譌･蠢・, detail: "逵狗ｻ城ｪ御ｻ主頭譚･") {
                 showGrowthLog = true
             }
 
             divider
 
-            row(icon: "square.and.arrow.up", title: "导出数据", detail: "JSON 备份") {
+            row(icon: "square.and.arrow.up", title: "蟇ｼ蜃ｺ謨ｰ謐ｮ", detail: "JSON 螟・ｻｽ") {
                 exportData()
             }
 
             divider
 
-            row(icon: "trash", title: "清除数据", detail: "不可恢复", danger: true) {
+            row(icon: "trash", title: "貂・勁謨ｰ謐ｮ", detail: "荳榊庄諱｢螟・, danger: true) {
                 showClearConfirm = true
             }
 
             divider
 
-            row(icon: "info.circle", title: "关于", detail: "LetGoRunPet · 课程项目", action: nil)
+            row(icon: "info.circle", title: "蜈ｳ莠・, detail: "LetGoRunPet ﾂｷ 隸ｾ遞矩｡ｹ逶ｮ", action: nil)
         }
         .background(Color.themeCard)
         .cornerRadius(22)
@@ -256,13 +261,13 @@ struct ProfileView: View {
                     .background(Color.themeBg)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
-                Text(title)
+                Text(L10n.string(title))
                     .font(.system(.subheadline, design: .rounded).weight(.medium))
                     .foregroundColor(danger ? .red : Color.themeText)
 
                 Spacer()
 
-                Text(detail)
+                Text(L10n.string(detail))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.45))
 
@@ -279,7 +284,7 @@ struct ProfileView: View {
         .disabled(action == nil)
     }
 
-    // MARK: - 导出
+    // MARK: - 蟇ｼ蜃ｺ
 
     private func exportData() {
         let encoder = JSONEncoder()
@@ -299,8 +304,7 @@ struct ProfileView: View {
     }
 }
 
-/// 系统分享面板（导出 JSON 用）
-struct ShareSheet: UIViewControllerRepresentable {
+/// 邉ｻ扈溷・莠ｫ髱｢譚ｿ・亥ｯｼ蜃ｺ JSON 逕ｨ・・struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
