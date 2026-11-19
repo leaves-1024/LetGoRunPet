@@ -155,6 +155,28 @@ struct PetView: View {
     /// 切皮肤时的入场缩放
     @State private var skinScale: CGFloat = 1.0
 
+    /// 开心表情的截止时间（连点 / 刚完成目标）
+    @State private var happyUntil: Date?
+    /// 是否正处在"被摸头"状态
+    @State private var isPetted = false
+    /// 连点计数（判断 3 连击）
+    @State private var bodyTapCount = 0
+    @State private var lastBodyTapAt: Date = .distantPast
+    /// 上一次的账本条数，用来感知"刚获得经验"
+    @State private var lastLedgerCount = 0
+
+    // MARK: 摸头手势（摩擦为主、长按兜底）
+    /// 本次按压累计的横向路程
+    @State private var rubDistance: CGFloat = 0
+    /// 方向反转次数
+    @State private var rubReversals = 0
+    /// 上一次的横向位移
+    @State private var lastRubX: CGFloat = 0
+    /// 当前摩擦方向：+1 右、-1 左、0 未定
+    @State private var rubDirection: CGFloat = 0
+    /// 长按兜底任务
+    @State private var longPressTask: DispatchWorkItem?
+
     @State private var bodyImage: UIImage?
     @State private var headNormalImage: UIImage?
     @State private var headClickImage: UIImage?
@@ -203,9 +225,17 @@ struct PetView: View {
             if customSkinEnabled { loadCustomImages() }
             syncSkinAssets()
             prepareAbsenceRecord()
+            lastLedgerCount = store.exp.database.ledger.count
         }
         .onChange(of: selectedSkinID) { _ in
             syncSkinAssets()
+        }
+        .onChange(of: store.exp.database.ledger.count) { newCount in
+            // 刚拿到经验（专注结算 / 完成目标 / 复习）→ 开心一下
+            if newCount > lastLedgerCount {
+                triggerHappy()
+            }
+            lastLedgerCount = newCount
         }
         .onChange(of: hasAnyCustomImage) { hasCustom in
             guard hasCustom else { return }
@@ -245,9 +275,9 @@ struct PetView: View {
                     SkinCharacter(
                         skin: currentSkin,
                         assets: skinAssets,
-                        pressed: isPressed,
-                        onHeadDown: handleHeadDown,
-                        onHeadUp: handleHeadUp,
+                        expression: currentExpression,
+                        onHeadDragChange: handleHeadDragChange,
+                        onHeadDragEnd: handleHeadDragEnd,
                         onBody: handleBodyTap
                     )
                     .id(currentSkin.id)
@@ -263,6 +293,21 @@ struct PetView: View {
             .scaleEffect(bodyBounce ? 1.05 : 1.0)
         }
         .frame(width: 300, height: 320)
+    }
+
+    /// 当前表情：按优先级抢占，同一时刻只有一个
+    private var currentExpression: PetExpression {
+        if isPetted { return .petted }
+        if isPressed { return .pressed }
+        if let happyUntil, happyUntil > Date() { return .happy }
+        if pendingAbsenceDays != nil { return .sad }
+        if isSleepyNow { return .sleepy }
+        return .idle
+    }
+
+    /// 困倦：今天还没专注，且已经到 23 点之后
+    private var isSleepyNow: Bool {
+        store.exp.todayRealMinutes == 0 && Calendar.current.component(.hour, from: Date()) >= 23
     }
 
     /// 当前皮肤（缺素材时回落到出厂默认）
@@ -519,6 +564,63 @@ struct PetView: View {
     // MARK: - 头部交互（只变脸，不碰身体弹跳）
 
     /// 头部按下：点击头淡入 + 播系统音效
+    // MARK: - 摸头手势（摩擦为主、长按兜底）
+
+    /// 手指在头上移动：优先判摩擦，判定成立就进入摸头
+    private func handleHeadDragChange(_ translation: CGSize) {
+        handleHeadDown()
+
+        // 纵向为主 → 视为滚动意图，放弃本次摩擦
+        if abs(translation.height) > 40 && abs(translation.width) < 20 {
+            rubDistance = 0
+            rubReversals = 0
+            return
+        }
+
+        let delta = translation.width - lastRubX
+        lastRubX = translation.width
+        guard abs(delta) > 2 else { return }
+
+        let direction: CGFloat = delta > 0 ? 1 : -1
+        if rubDirection != 0 && direction != rubDirection {
+            rubReversals += 1
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        rubDirection = direction
+        rubDistance += abs(delta)
+
+        if !isPetted, rubDistance >= 60, rubReversals >= 2 {
+            enterPetted()
+        }
+    }
+
+    private func handleHeadDragEnd(_ translation: CGSize) {
+        longPressTask?.cancel()
+        longPressTask = nil
+
+        if isPetted {
+            // 松手后保持 0.5 秒再回到常态
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isPetted = false
+                }
+            }
+        }
+
+        isHeadDown = false
+        withAnimation(.easeInOut(duration: 0.1)) {
+            isPressed = false
+        }
+    }
+
+    /// 进入摸头：换表情 + 气泡 + 轻震动
+    private func enterPetted() {
+        guard !isPetted else { return }
+        isPetted = true
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        presentBubble("好舒服～")
+    }
+
     private func handleHeadDown() {
         guard !isHeadDown else { return }
         isHeadDown = true
@@ -532,6 +634,21 @@ struct PetView: View {
         withAnimation(.easeInOut(duration: 0.1)) {
             isPressed = true
         }
+
+        // 重置本次摩擦
+        rubDistance = 0
+        rubReversals = 0
+        lastRubX = 0
+        rubDirection = 0
+
+        // 长按兜底：按住 1.5 秒没怎么动也算摸头
+        longPressTask?.cancel()
+        let task = DispatchWorkItem {
+            guard isHeadDown, !isPetted else { return }
+            enterPetted()
+        }
+        longPressTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: task)
     }
 
     /// 头部松开：气泡立刻出，点击头在 0.1s 后恢复常态头。
@@ -554,6 +671,20 @@ struct PetView: View {
     // MARK: - 身体交互（只弹跳，不碰头部变脸）
 
     private func handleBodyTap() {
+        // 3 连击（每次间隔 < 0.9s）→ 开心表情 1.2 秒
+        let now = Date()
+        if now.timeIntervalSince(lastBodyTapAt) < 0.9 {
+            bodyTapCount += 1
+        } else {
+            bodyTapCount = 1
+        }
+        lastBodyTapAt = now
+
+        if bodyTapCount >= 3 {
+            bodyTapCount = 0
+            triggerHappy()
+        }
+
         showNextBubble()
 
         withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) {
@@ -564,6 +695,16 @@ struct PetView: View {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.5)) {
                 bodyBounce = false
             }
+        }
+    }
+
+    /// 开心表情 1.2 秒
+    private func triggerHappy() {
+        withAnimation(.easeOut(duration: 0.15)) {
+            happyUntil = Date().addingTimeInterval(1.2)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
+            if let until = happyUntil, until <= Date() { happyUntil = nil }
         }
     }
 
