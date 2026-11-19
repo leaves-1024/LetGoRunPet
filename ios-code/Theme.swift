@@ -11,7 +11,7 @@ import SwiftUI
 // MARK: - Hex
 
 extension Color {
-    /// 謾ｯ謖・"#EFF7E6" 謌・"EFF7E6" 荳､遘榊・豕・
+/// 支持 "#EFF7E6" 或 "EFF7E6" 两种写法
     init(hex: String) {
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var value: UInt64 = 0
