@@ -95,7 +95,7 @@
 		AB0000000000000000000031 /* WhiteNoisePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhiteNoisePlayer.swift; sourceTree = "<group>"; };
 		AB0000000000000000000032 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000034 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
-		AB0000000000000000000035 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		AB0000000000000000000035 /* zhHant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zhHant; path = "zhHant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXVariantGroup section */
@@ -103,7 +103,7 @@
 			isa = PBXVariantGroup;
 			children = (
 				AB0000000000000000000034 /* en */,
-				AB0000000000000000000035 /* zh-Hant */,
+				AB0000000000000000000035 /* zhHant */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -244,7 +244,7 @@
 			knownRegions = (
 				en,
 				Base,
-				"zh-Hant",
+				zhHant,
 			);
 			mainGroup = 3F280D3E3093210600F9B9C5;
 			productRefGroup = 3F280D483093210600F9B9C5 /* Products */;
