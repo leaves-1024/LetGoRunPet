@@ -1,0 +1,310 @@
+//
+//  AccountView.swift
+//  LetGoRunPet
+//
+//  账号页：P1 本机档案 + P2 Google 身份绑定。
+//  文案立场必须诚实：这里的"注册"是**本机档案**，不联网、不能找回、不参与云同步；
+//  Google 只用来显示身份，学习数据始终留在这台设备上。
+//
+
+import SwiftUI
+
+struct AccountView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var account = AccountStore.shared
+
+    @State private var username: String = ""
+    @State private var email: String = ""
+    @State private var googleBusy = false
+    @State private var message: String?
+    @State private var showDeleteConfirm = false
+    @State private var didPrefill = false
+
+    private var isEditingExisting: Bool { account.profile != nil }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.themeBg.ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        identityCard
+                        localProfileCard
+                        googleCard
+                        disclaimer
+                        if isEditingExisting { deleteCard }
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("账号")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .tint(Color.themeGreen)
+                }
+            }
+            .onAppear(perform: prefill)
+            .alert("提示", isPresented: messageBinding) {
+                Button("好", role: .cancel) { message = nil }
+            } message: {
+                Text(message ?? "")
+            }
+            .confirmationDialog("删除本机档案？",
+                                isPresented: $showDeleteConfirm,
+                                titleVisibility: .visible) {
+                Button("删除档案", role: .destructive) {
+                    account.deleteProfile()
+                    username = ""
+                    email = ""
+                }
+                Button("取消", role: .cancel) { }
+            } message: {
+                Text("只会删除昵称与邮箱，学习数据请到「我的 → 清除数据」处理。")
+            }
+        }
+    }
+
+    private var messageBinding: Binding<Bool> {
+        Binding(get: { message != nil }, set: { if !$0 { message = nil } })
+    }
+
+    private func prefill() {
+        guard !didPrefill else { return }
+        didPrefill = true
+        username = account.profile?.username ?? ""
+        email = account.profile?.email ?? ""
+    }
+
+    // MARK: - 当前身份
+
+    private var identityCard: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Color.themeCard)
+                Circle().stroke(Color.themeBorder, lineWidth: 2)
+                Image(systemName: account.isSignedInWithGoogle ? "person.crop.circle.badge.checkmark" : "person.fill")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundColor(Color.themeGreen)
+            }
+            .frame(width: 58, height: 58)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(isEditingExisting ? (account.profile?.displayName ?? "本机档案") : "尚未创建档案")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Text(account.identitySummary)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.6))
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+    }
+
+    // MARK: - 本机档案
+
+    private var localProfileCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isEditingExisting ? "修改本机档案" : "创建本机档案")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeText)
+
+            field(title: "昵称", placeholder: "例如：小跑的主人", text: $username)
+            field(title: "邮箱（可留空）", placeholder: "name@example.com", text: $email, keyboard: .emailAddress)
+
+            Button {
+                save()
+            } label: {
+                Text(isEditingExisting ? "保存修改" : "创建档案")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeCard)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.themeGreen)
+                    .cornerRadius(12)
+            }
+            .buttonStyle(.plain)
+            .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+        }
+        .padding(16)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+    }
+
+    private func field(title: String,
+                       placeholder: String,
+                       text: Binding<String>,
+                       keyboard: UIKeyboardType = .default) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(.caption, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.6))
+
+            TextField(placeholder, text: text)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundColor(Color.themeText)
+                .keyboardType(keyboard)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(10)
+                .background(Color.themeBg)
+                .cornerRadius(10)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(Color.themeBorder.opacity(0.5), lineWidth: 1.5)
+                )
+        }
+    }
+
+    private func save() {
+        if account.saveProfile(username: username, email: email) {
+            message = isEditingExisting ? "已保存。" : "档案已创建，学习数据仍然只保存在这台设备上。"
+            prefill()
+        } else {
+            message = "昵称不能为空。"
+        }
+    }
+
+    // MARK: - Google
+
+    private var googleCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Google")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Spacer()
+
+                if account.isSignedInWithGoogle {
+                    Text("已绑定")
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeGreen)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.themeGreen.opacity(0.15))
+                        .cornerRadius(8)
+                }
+            }
+
+            Text(GoogleAuthService.shared.isConfigured
+                 ? "登录只用于绑定身份（头像、昵称、邮箱）；学习数据不会上传。"
+                 : "还没有配置 Google 客户端 ID，暂时只能使用本机档案。")
+                .font(.system(.caption, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.6))
+                .fixedSize(horizontal: false, vertical: true)
+
+            if account.isSignedInWithGoogle {
+                Button {
+                    account.unbindGoogle()
+                    message = "已解除绑定，本机档案仍然保留。"
+                } label: {
+                    googleButtonLabel("解除绑定", systemName: "link.badge.minus", filled: false)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    startGoogleSignIn()
+                } label: {
+                    googleButtonLabel(googleBusy ? "正在登录…" : "使用 Google 登录",
+                                      systemName: "globe",
+                                      filled: GoogleAuthService.shared.isConfigured)
+                }
+                .buttonStyle(.plain)
+                .disabled(googleBusy || !GoogleAuthService.shared.isConfigured)
+                .opacity(GoogleAuthService.shared.isConfigured ? 1 : 0.5)
+            }
+        }
+        .padding(16)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+    }
+
+    private func googleButtonLabel(_ title: String, systemName: String, filled: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .semibold))
+            Text(title)
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+        }
+        .foregroundColor(filled ? Color.themeCard : Color.themeText)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(filled ? Color.themeGreen : Color.themeBg)
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(filled ? Color.clear : Color.themeBorder, lineWidth: 1.5)
+        )
+    }
+
+    private func startGoogleSignIn() {
+        guard account.profile != nil else {
+            message = "先创建本机档案，再绑定 Google。"
+            return
+        }
+
+        googleBusy = true
+        Task { @MainActor in
+            defer { googleBusy = false }
+            do {
+                let identity = try await GoogleAuthService.shared.signIn()
+                account.bindGoogle(identity)
+                message = "已绑定 \(identity.email)。学习数据仍然只在这台设备上。"
+            } catch {
+                // 任何失败都降级到本机档案，不影响继续使用
+                message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: - 说明与删除
+
+    private var disclaimer: some View {
+        Text("说明：这是课程项目的「本机档案」，不联网注册、不可找回密码、也不跨设备同步。")
+            .font(.system(.caption2, design: .rounded))
+            .foregroundColor(Color.themeText.opacity(0.45))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+    }
+
+    private var deleteCard: some View {
+        Button {
+            showDeleteConfirm = true
+        } label: {
+            Text("删除本机档案")
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.themeCard)
+                .cornerRadius(20)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.themeBorder, lineWidth: 2)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
