@@ -74,5 +74,6 @@
       "blinkImage": "head-top-blink.png"
     }
   ],
-  "headBlink": "HEAD3.png"
+  "headBlink": "HEAD3.png",
+  "headPet": "HEAD4.png"
 }

@@ -104,6 +104,8 @@ struct SkinDefinition: Identifiable {
     let headPressedName: String
     /// 眨眼帧（可选）
     let headBlinkName: String?
+    /// 摸头 / 难过表情（可选，缺省时退回按压头）
+    let headPetName: String?
     let thumbName: String
     let tuning: SkinTuning
     /// 图层顺序（S2）。为空时退化成 S1 的三层结构。
@@ -115,6 +117,7 @@ struct SkinDefinition: Identifiable {
         case headNormalName = "headNormal"
         case headPressedName = "headPressed"
         case headBlinkName = "headBlink"
+        case headPetName = "headPet"
         case thumbName = "thumb"
         case tuning
         case layers
@@ -137,6 +140,8 @@ struct SkinAssets {
     let headPressed: UIImage
     /// 眨眼帧（没有则为 nil，待机不眨眼）
     let headBlink: UIImage?
+    /// 摸头 / 难过表情（没有则为 nil）
+    let headPet: UIImage?
     /// 按 z 升序排好（小的先画）
     let layers: [LoadedLayer]
 }
@@ -202,6 +207,7 @@ final class SkinCatalog: ObservableObject {
         headNormalName: "pet_cat_head_normal",
         headPressedName: "pet_cat_head_click",
         headBlinkName: nil,
+        headPetName: nil,
         thumbName: "",
         tuning: SkinTuning(fallback: true),
         layers: nil
@@ -303,11 +309,13 @@ final class SkinCatalog: ObservableObject {
         loaded.sort { ($0.layer?.z ?? 0) < ($1.layer?.z ?? 0) }
 
         let headBlink = skin.headBlinkName.flatMap { loadImage(skin, name: $0) }
+        let headPet = skin.headPetName.flatMap { loadImage(skin, name: $0) }
 
         return SkinAssets(body: body,
                           headNormal: headNormal,
                           headPressed: headPressed,
                           headBlink: headBlink,
+                          headPet: headPet,
                           layers: loaded)
     }
 
