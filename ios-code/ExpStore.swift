@@ -83,7 +83,14 @@ final class ExpStore: ObservableObject {
     /// 清空全部学习数据（事件表 + 账本）。错题本与目标不在这里，互不影响。
     func resetAll() {
         install(.empty)
-        persist()
+        // 不能走預設的 persist()：它會把「清除前的主檔」複製成 .bak，
+        // 之後主檔一壞掉 load() 就會把整份舊資料還原回來（跟「無法恢復」矛盾）。
+        persist(replacingPrimary: true)
+
+        let backup = backupURL
+        ioQueue.async {
+            try? FileManager.default.removeItem(at: backup)
+        }
     }
 
     // MARK: - 落盘
