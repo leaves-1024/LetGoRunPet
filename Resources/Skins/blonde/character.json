@@ -24,5 +24,54 @@
       -55
     ]
   },
-  "thumb": "thumb.png"
+  "thumb": "thumb.png",
+  "layers": [
+    {
+      "image": "BACK1.png",
+      "z": 0,
+      "motion": "none"
+    },
+    {
+      "image": "tail.png",
+      "z": 1,
+      "motion": "sway",
+      "pivot": [
+        0.5,
+        0.92
+      ],
+      "amplitude": 5
+    },
+    {
+      "image": "BODY.png",
+      "z": 2,
+      "motion": "breathe"
+    },
+    {
+      "image": "EAR.png",
+      "z": 3,
+      "motion": "twitch",
+      "pivot": [
+        0.5,
+        0.9
+      ],
+      "amplitude": 6,
+      "mirrored": true
+    },
+    {
+      "image": "HEAD1.png",
+      "z": 4,
+      "motion": "headFollow"
+    },
+    {
+      "image": "side1.png",
+      "z": 5,
+      "motion": "headFollow"
+    },
+    {
+      "image": "head-top.png",
+      "z": 6,
+      "motion": "bob",
+      "blinkImage": "head-top-blink.png"
+    }
+  ]
 }

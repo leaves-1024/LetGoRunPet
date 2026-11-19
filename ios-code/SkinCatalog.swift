@@ -44,6 +44,47 @@ struct SkinTuning: Decodable {
     }
 }
 
+// MARK: - 图层（S2）
+
+/// 一层图层。z 小的先画（在后面）。motion 决定待机时怎么动，S2a 先只做静态合成。
+struct SkinLayer: Decodable {
+    let image: String
+    let z: Int
+    /// none / breathe / sway / bob / twitch / headFollow
+    let motion: String?
+    /// 旋转锚点，归一化坐标（0…1），默认中心
+    let pivot: [CGFloat]?
+    /// 摆动幅度（度）
+    let amplitude: CGFloat?
+    /// 左右镜像（耳朵等单边素材）
+    let mirrored: Bool?
+    /// 眨眼帧（挂件用）
+    let blinkImage: String?
+
+    init(image: String,
+         z: Int,
+         motion: String? = nil,
+         pivot: [CGFloat]? = nil,
+         amplitude: CGFloat? = nil,
+         mirrored: Bool? = nil,
+         blinkImage: String? = nil) {
+        self.image = image
+        self.z = z
+        self.motion = motion
+        self.pivot = pivot
+        self.amplitude = amplitude
+        self.mirrored = mirrored
+        self.blinkImage = blinkImage
+    }
+
+    var motionKind: String { motion ?? "none" }
+    var pivotCG: UnitPoint {
+        guard let pivot, pivot.count >= 2 else { return .center }
+        return UnitPoint(x: pivot[0], y: pivot[1])
+    }
+    var amplitudeValue: CGFloat { amplitude ?? 5 }
+}
+
 // MARK: - 皮肤定义
 
 /// 一套皮肤的声明。字段与 Resources/Skins/<id>/character.json 一一对应。
@@ -63,6 +104,8 @@ struct SkinDefinition: Identifiable {
     let headPressedName: String
     let thumbName: String
     let tuning: SkinTuning
+    /// 图层顺序（S2）。为空时退化成 S1 的三层结构。
+    let layers: [SkinLayer]?
 
     enum CodingKeys: String, CodingKey {
         case id, displayName, canvas, source, dir
@@ -71,6 +114,7 @@ struct SkinDefinition: Identifiable {
         case headPressedName = "headPressed"
         case thumbName = "thumb"
         case tuning
+        case layers
     }
 }
 
@@ -78,10 +122,18 @@ extension SkinDefinition: Decodable {}
 
 // MARK: - 已加载的图片
 
+struct LoadedLayer {
+    let image: UIImage
+    let layer: SkinLayer?
+    let isHead: Bool
+}
+
 struct SkinAssets {
     let body: UIImage
     let headNormal: UIImage
     let headPressed: UIImage
+    /// 按 z 升序排好（小的先画）
+    let layers: [LoadedLayer]
 }
 
 // MARK: - 皮肤目录
@@ -143,7 +195,8 @@ final class SkinCatalog: ObservableObject {
         headNormalName: "pet_cat_head_normal",
         headPressedName: "pet_cat_head_click",
         thumbName: "",
-        tuning: SkinTuning(fallback: true)
+        tuning: SkinTuning(fallback: true),
+        layers: nil
     )
 
     func definition(id: String) -> SkinDefinition? {
@@ -207,7 +260,44 @@ final class SkinCatalog: ObservableObject {
               let headPressed = loadImage(skin, name: skin.headPressedName) else {
             return nil
         }
-        return SkinAssets(body: body, headNormal: headNormal, headPressed: headPressed)
+
+        var loaded: [LoadedLayer] = []
+        var hasHeadLayer = false
+
+        if let defs = skin.layers, !defs.isEmpty {
+            for def in defs {
+                let isHead = (def.image == skin.headNormalName || def.image == skin.headPressedName)
+                if isHead {
+                    // 头部不固定图片：渲染时按表情换 headNormal / headPressed / headBlink
+                    hasHeadLayer = true
+                    loaded.append(LoadedLayer(image: headNormal, layer: def, isHead: true))
+                } else if let image = loadImage(skin, name: def.image) {
+                    loaded.append(LoadedLayer(image: image, layer: def, isHead: false))
+                }
+            }
+        } else {
+            // S1 兜底：body → head
+            loaded = [
+                LoadedLayer(image: body, layer: SkinLayer(image: skin.bodyName, z: 0), isHead: false),
+                LoadedLayer(image: headNormal, layer: SkinLayer(image: skin.headNormalName, z: 1), isHead: true)
+            ]
+            hasHeadLayer = true
+        }
+
+        // 配置里忘了写头部时补一层，避免整只宠物没头
+        if !hasHeadLayer {
+            let z = (loaded.map { $0.layer?.z ?? 0 }.max() ?? 0) + 1
+            loaded.append(LoadedLayer(image: headNormal,
+                                      layer: SkinLayer(image: skin.headNormalName, z: z),
+                                      isHead: true))
+        }
+
+        loaded.sort { ($0.layer?.z ?? 0) < ($1.layer?.z ?? 0) }
+
+        return SkinAssets(body: body,
+                          headNormal: headNormal,
+                          headPressed: headPressed,
+                          layers: loaded)
     }
 
     private func loadImage(_ skin: SkinDefinition, name: String) -> UIImage? {

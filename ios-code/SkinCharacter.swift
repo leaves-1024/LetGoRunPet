@@ -2,10 +2,12 @@
 //  SkinCharacter.swift
 //  LetGoRunPet
 //
-//  唯一的内置皮肤渲染器。以前是 CatPetCharacter / DefaultPetCharacter 各写一份，
-//  现在统一走 SkinDefinition 的调参（每套皮肤自带 bodyScale / headOffset 等）。
+//  唯一的内置皮肤渲染器。
+//  S1：身体 + 常态头 + 按压头 三层写死。
+//  S2：改成按 character.json 的 layers[] 数据驱动（后发 / 尾巴 / 耳朵 / 侧发 / 头顶挂件），
+//      头部仍然特殊处理 —— 因为它要跟着表情换图，且必须是"常态头 + 按压头"双层淡入。
 //
-//  图层顺序：身体 → 常态头 → 按压头（只动透明度，不销毁重建）。
+//  图层顺序：z 小的先画。
 //  命中区：身体铺满，头部单独一个圆；点头只变脸，点身体只弹跳，互不触发。
 //
 
@@ -24,21 +26,9 @@ struct SkinCharacter: View {
         ZStack {
             // ---- 视觉层（点不到，动画只有 opacity / scale）----
             ZStack {
-                layer(assets.body)
-                    .scaleEffect(skin.tuning.bodyScale)
-                    .offset(skin.tuning.bodyOffsetCG)
-
-                // 底层：常态头，一直亮着
-                layer(assets.headNormal)
-                    .scaleEffect(skin.tuning.headScale)
-                    .offset(skin.tuning.headOffsetCG)
-
-                // 上层：按压头常驻，只切透明度，不会有销毁重建的空档
-                layer(assets.headPressed)
-                    .scaleEffect(skin.tuning.headScale)
-                    .offset(skin.tuning.headOffsetCG)
-                    .opacity(pressed ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.1), value: pressed)
+                ForEach(assets.layers.indices, id: \.self) { index in
+                    layerView(assets.layers[index])
+                }
             }
             .allowsHitTesting(false)
 
@@ -59,8 +49,35 @@ struct SkinCharacter: View {
         .frame(width: 320, height: 340)
     }
 
-    /// 一张素材按该皮肤的 canvas 边长等比铺开，再由外部 scale / offset 定位。
-    private func layer(_ image: UIImage) -> some View {
+    // MARK: - 单层渲染
+
+    @ViewBuilder
+    private func layerView(_ item: LoadedLayer) -> some View {
+        let isHead = item.isHead
+        let isBody = (item.layer?.image == skin.bodyName)
+
+        if isHead {
+            // 头部：常态 + 按压两层，只切透明度（和 S1 一致，避免闪白）
+            ZStack {
+                baseImage(assets.headNormal)
+                    .opacity(1)
+
+                baseImage(assets.headPressed)
+                    .opacity(pressed ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.1), value: pressed)
+            }
+            .scaleEffect(skin.tuning.headScale)
+            .offset(skin.tuning.headOffsetCG)
+        } else {
+            baseImage(item.image)
+                .scaleEffect(isBody ? skin.tuning.bodyScale : 1)
+                .offset(isBody ? skin.tuning.bodyOffsetCG : .zero)
+                .scaleEffect(x: (item.layer?.mirrored ?? false) ? -1 : 1, y: 1)
+        }
+    }
+
+    /// 一张素材按该皮肤的 canvas 边长等比铺开（定位全靠素材本身的留白）
+    private func baseImage(_ image: UIImage) -> some View {
         Image(uiImage: image)
             .resizable()
             .scaledToFit()
