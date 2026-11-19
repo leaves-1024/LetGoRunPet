@@ -171,13 +171,8 @@ struct BubbleTailShape: Shape {
 struct PetView: View {
     @EnvironmentObject var store: AppStore
 
-    /// 默认形象样式（切换这里即可）
-    private enum DefaultPetStyle {
-        case catImage   // 橘猫三图素材（当前启用）
-        case official   // BUG-Clicker 官方灰模
-    }
-
-    private let defaultPetStyle: DefaultPetStyle = .catImage
+    /// 默认皮肤：cat = 橘猫素材，official = BUG-Clicker 灰模
+    @AppStorage("selectedDefaultSkin") private var selectedSkin: String = "cat"
 
     // MARK: 三部件沙盒路径
     @AppStorage("customBodyPath") private var customBodyPath: String = ""
@@ -237,7 +232,7 @@ struct PetView: View {
                 .padding(.horizontal, 20)
             }
 
-            customizeButton
+            topButtons
         }
         .onAppear {
             loadCustomImages()
@@ -263,8 +258,9 @@ struct PetView: View {
     private var petStage: some View {
         ZStack {
             if !hasAnyCustomImage {
-                // 未选任何相册图片：按 defaultPetStyle 显示默认形象
+                // 未选任何相册图片：按 selectedSkin 显示默认皮肤
                 defaultPetView
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
             } else {
                 // 底层：身体
                 if let bodyImage {
@@ -292,14 +288,14 @@ struct PetView: View {
         bodyImage != nil || headNormalImage != nil || headClickImage != nil
     }
 
-    /// 默认形象（无任何自定义图片时）
+    /// 默认皮肤（无任何自定义图片时）
     @ViewBuilder
     private var defaultPetView: some View {
-        switch defaultPetStyle {
-        case .catImage:
-            CatPetCharacter(pressed: isPressed)
-        case .official:
+        switch selectedSkin {
+        case "official":
             DefaultPetCharacter(pressed: isPressed)
+        default:
+            CatPetCharacter(pressed: isPressed)
         }
     }
 
@@ -333,6 +329,38 @@ struct PetView: View {
             .clipShape(Circle())
     }
 
+    // MARK: - 顶部按钮
+
+    private var topButtons: some View {
+        HStack(spacing: 10) {
+            skinButton
+            customizeButton
+        }
+        .padding(.top, 10)
+        .padding(.trailing, 20)
+    }
+
+    /// 循环切换默认皮肤：cat → official → cat
+    private var skinButton: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                selectedSkin = (selectedSkin == "cat") ? "official" : "cat"
+            }
+        } label: {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(Color.themeText)
+                .frame(width: 44, height: 44)
+                .background(Color.themeCard)
+                .clipShape(Circle())
+                .overlay(
+                    Circle().stroke(Color.themeBorder, lineWidth: 2)
+                )
+                .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
+        }
+        .accessibilityLabel("切换默认皮肤")
+    }
+
     // MARK: - 自定义入口
 
     private var customizeButton: some View {
@@ -351,8 +379,6 @@ struct PetView: View {
                 .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
         }
         .accessibilityLabel("自定义宠物")
-        .padding(.top, 10)
-        .padding(.trailing, 20)
         .sheet(isPresented: $showCustomize) {
             PetCustomizeSheet { image, key in
                 saveImageToSandbox(image, key: key)
