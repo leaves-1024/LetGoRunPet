@@ -21,9 +21,8 @@ enum PetPart {
 
 // MARK: - 默认宠物（纯代码手绘的白团子）
 
-/// 不传照片时显示的默认形象：圆滚滚的米白身体 + 带表情的圆头。
-/// 全部用 Shape / Path 绘制，不使用图片与 SF Symbols。
-struct DefaultPlaceholderView: View {
+/// 手绘备用形象（官方素材缺失、或只自定义了部分部件时使用）。
+struct BlobPlaceholderView: View {
     let part: PetPart
 
     private let bodyColor = Color(hex: "#F5F1E8")
@@ -137,6 +136,71 @@ struct DefaultPlaceholderView: View {
                 .offset(y: 27)
         }
         .frame(width: 150, height: 150)
+    }
+}
+
+// MARK: - 官方灰模素材（Resources/DefaultPet）
+
+/// 从 App Bundle 的 DefaultPet 目录读取 BUG-Clicker 官方灰模
+enum PetDefaultAssets {
+    static let body = load("body")
+    static let head1 = load("head1")
+    static let head2 = load("head2")
+
+    private static func load(_ name: String) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: name,
+                                        withExtension: "png",
+                                        subdirectory: "DefaultPet") else {
+            return nil
+        }
+        return UIImage(contentsOfFile: url.path)
+    }
+}
+
+/// 出厂默认形象：官方灰模（身体 / 常态头 / 点击头）
+struct DefaultPlaceholderView: View {
+    let part: PetPart
+
+    var body: some View {
+        switch part {
+        case .body:
+            if let image = PetDefaultAssets.body {
+                official(image)
+            } else {
+                BlobPlaceholderView(part: .body)
+            }
+        case .headNormal:
+            if let image = PetDefaultAssets.head1 {
+                official(image)
+            } else {
+                BlobPlaceholderView(part: .headNormal)
+            }
+        case .headPressed:
+            if let image = PetDefaultAssets.head2 {
+                official(image)
+            } else {
+                BlobPlaceholderView(part: .headPressed)
+            }
+        }
+    }
+
+    private func official(_ image: UIImage) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+    }
+}
+
+/// 官方灰模的整体形象：两层素材共用同一张 800×800 画布，直接叠放即可对齐
+struct DefaultPetCharacter: View {
+    let pressed: Bool
+
+    var body: some View {
+        ZStack {
+            DefaultPlaceholderView(part: .body)
+            DefaultPlaceholderView(part: pressed ? .headPressed : .headNormal)
+        }
+        .frame(width: 320, height: 320)
     }
 }
 
@@ -294,23 +358,33 @@ struct PetView: View {
 
     private var petStage: some View {
         ZStack {
-            // 底层：身体
-            if let bodyImage {
-                Image(uiImage: bodyImage)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 250, height: 250)
+            if !hasAnyCustomImage {
+                // 未选任何相册图片：直接使用官方灰模分层素材
+                DefaultPetCharacter(pressed: isPressed)
             } else {
-                DefaultPlaceholderView(part: .body)
-            }
+                // 底层：身体
+                if let bodyImage {
+                    Image(uiImage: bodyImage)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 250, height: 250)
+                } else {
+                    BlobPlaceholderView(part: .body)
+                }
 
-            // 上层：头部
-            headView
-                .scaleEffect(1.0)          // ← 头部缩放初始值（微调这里）
-                .offset(y: -50)            // ← 头部位置初始值（微调这里）
+                // 上层：头部
+                headView
+                    .scaleEffect(1.0)          // ← 头部缩放初始值（微调这里）
+                    .offset(y: -50)            // ← 头部位置初始值（微调这里）
+            }
         }
         .frame(width: 300, height: 320)
         .contentShape(Rectangle())
+    }
+
+    /// 三个部件是否都还没选图
+    private var hasAnyCustomImage: Bool {
+        bodyImage != nil || headNormalImage != nil || headClickImage != nil
     }
 
     @ViewBuilder
@@ -322,13 +396,13 @@ struct PetView: View {
                 // 没配点击头时沿用常态头，避免按下瞬间闪白膜
                 headImage(headNormalImage)
             } else {
-                DefaultPlaceholderView(part: .headPressed)
+                BlobPlaceholderView(part: .headPressed)
             }
         } else {
             if let headNormalImage {
                 headImage(headNormalImage)
             } else {
-                DefaultPlaceholderView(part: .headNormal)
+                BlobPlaceholderView(part: .headNormal)
             }
         }
     }
