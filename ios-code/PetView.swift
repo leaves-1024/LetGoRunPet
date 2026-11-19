@@ -184,6 +184,10 @@ struct PetView: View {
 
     // MARK: 状态
     @State private var isPressed = false
+    /// 手指是否正按在宠物上（DragGesture 的按压态，抬起/被打断时自动复位）
+    @GestureState private var isPressing = false
+    /// 连点时作废上一次「延迟复位」任务用
+    @State private var pressToken = 0
     @State private var bubbleText: String?
     @State private var bubbleID = UUID()
     @State private var pendingAbsenceDays: Int?
@@ -207,7 +211,7 @@ struct PetView: View {
 
                     // 宠物展示：身体 + 头部
                     petStage
-                        .onTapGesture { handlePetTap() }
+                        .simultaneousGesture(petPressGesture)
 
                     // 名字 + 等级
                     VStack(spacing: 8) {
@@ -237,6 +241,13 @@ struct PetView: View {
         .onAppear {
             loadCustomImages()
             prepareAbsenceRecord()
+        }
+        .onChange(of: isPressing) { pressing in
+            if pressing {
+                handlePressDown()
+            } else {
+                handlePressUp()
+            }
         }
     }
 
@@ -460,21 +471,42 @@ struct PetView: View {
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
-    // MARK: - 点击交互
+    // MARK: - 按压交互（按住保持点击头，松手延迟 0.25s 复位）
 
-    private func handlePetTap() {
+    /// 用 DragGesture(minimumDistance: 0) 区分「按下」和「松开」；
+    /// @GestureState 在抬手/手势被打断时自动复位，不必自己兜底。
+    /// 用 simultaneousGesture 是为了不抢掉 ScrollView 的滚动。
+    private var petPressGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($isPressing) { _, state, _ in
+                state = true
+            }
+    }
+
+    /// 手指按下：立刻换点击头 + 播系统音效
+    private func handlePressDown() {
+        // 作废还没执行的复位任务，避免连点时被上一次的延时复位提前打断
+        pressToken &+= 1
+
         // 系统音效 1104
         AudioServicesPlaySystemSound(1104)
 
         withAnimation(.easeOut(duration: 0.08)) {
             isPressed = true
         }
+    }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            withAnimation(.easeOut(duration: 0.08)) {
+    /// 手指松开：气泡立刻出，头部停留 0.25s 再平滑变回常态头
+    private func handlePressUp() {
+        let token = pressToken
+
+        showNextBubble()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard token == pressToken else { return }
+            withAnimation(.easeInOut(duration: 0.15)) {
                 isPressed = false
             }
-            showNextBubble()
         }
     }
 
