@@ -30,6 +30,7 @@ struct ProfileView: View {
                     VStack(spacing: 16) {
                         profileCard
                         overviewGrid
+                        HeatmapView()
                         StatsView(embedded: true)
                         settingsCard
                     }
