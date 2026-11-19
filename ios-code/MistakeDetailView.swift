@@ -16,6 +16,9 @@ struct MistakeDetailView: View {
     let onEdit: () -> Void
 
     @State private var showDeleteConfirm = false
+    @State private var showImageViewer = false
+    @State private var linkedOpenTask = false
+    @State private var linkedEverCreatedTask = false
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -37,6 +40,7 @@ struct MistakeDetailView: View {
                     titleBlock
                     metaBlock
                     reviewCard
+                    taskBridgeCard
 
                     if !record.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         noteCard
@@ -51,6 +55,14 @@ struct MistakeDetailView: View {
         }
         .background(Color.themeBg)
         .tint(Color.themeGreen)
+        .onAppear {
+            refreshTaskLink()
+        }
+        .fullScreenCover(isPresented: $showImageViewer) {
+            if let image = store.image(for: record) {
+                MistakeImageViewer(image: image)
+            }
+        }
         .confirmationDialog("删除这道错题？",
                             isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
@@ -128,17 +140,38 @@ struct MistakeDetailView: View {
     // MARK: - 图片
 
     private func imageView(_ image: UIImage) -> some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFit()
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: 330)
-            .background(Color.themeCard)
+        Button {
+            showImageViewer = true
+        } label: {
+            ZStack(alignment: .bottomTrailing) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .frame(maxHeight: 330)
+                    .background(Color.themeCard)
+
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 9, weight: .bold))
+                    Text("轻点看大图")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                }
+                .foregroundColor(Color.themeCard)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color.themeText.opacity(0.55))
+                .cornerRadius(8)
+                .padding(10)
+            }
             .cornerRadius(16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(Color.themeBorder.opacity(0.4), lineWidth: 1)
             )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("查看大图")
     }
 
     // MARK: - 标题 / 标签
@@ -268,6 +301,93 @@ struct MistakeDetailView: View {
         return record.waitingDays == 0 ? "今天加入" : "已经放了 \(record.waitingDays) 天"
     }
 
+    // MARK: - 变成今天的任务（错题 → 任务建议）
+
+    private var mistakeID: String { record.id.uuidString }
+
+    private var reviewMinutes: Int { 15 }
+
+    private var taskBridgeCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Image(systemName: "checklist")
+                    .font(.system(size: 10, weight: .bold))
+                Text("今日任务")
+                    .font(.system(.caption, design: .rounded).weight(.bold))
+
+                Spacer(minLength: 0)
+
+                if linkedOpenTask {
+                    Text("\(reviewMinutes) 分钟 · 待完成")
+                        .font(.system(size: 10, design: .rounded))
+                }
+            }
+            .foregroundColor(Color.themeText.opacity(0.55))
+
+            Text(linkedOpenTask
+                 ? "已经在今天的清单里了。回到 Today 点 ▶ 就能直接开始复习。"
+                 : "把这道题放进今天的清单，\(reviewMinutes) 分钟就够；不用一次做完。")
+                .font(.system(.caption, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.68))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                addReviewTask()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: linkedOpenTask ? "checkmark.circle.fill" : "plus.circle.fill")
+                    Text(linkedOpenTask
+                         ? "已加入今天"
+                         : (linkedEverCreatedTask ? "再加入一次复习" : "让它成为今天的任务"))
+                }
+                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .foregroundColor(linkedOpenTask ? Color.themeGreen : Color.themeCard)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(linkedOpenTask ? Color.themeGreen.opacity(0.12) : Color.themeGreen)
+                .cornerRadius(10)
+            }
+            .buttonStyle(.plain)
+            .disabled(linkedOpenTask)
+
+            if linkedOpenTask {
+                Button {
+                    GoalStorage.removeOpenTask(forMistakeID: mistakeID)
+                    refreshTaskLink()
+                } label: {
+                    Text("从今天移除")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeText.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(13)
+        .background(Color.themeCard)
+        .cornerRadius(14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(linkedOpenTask ? Color.themeGreen.opacity(0.45) : Color.themeBorder.opacity(0.4),
+                        lineWidth: 1)
+        )
+    }
+
+    private func addReviewTask() {
+        GoalStorage.addReviewTask(forMistakeID: mistakeID,
+                                  title: record.title,
+                                  subject: record.displaySubject,
+                                  minutes: reviewMinutes,
+                                  priority: record.needsReview ? .high : .medium)
+        refreshTaskLink()
+    }
+
+    private func refreshTaskLink() {
+        linkedOpenTask = GoalStorage.openTask(forMistakeID: mistakeID) != nil
+        linkedEverCreatedTask = GoalStorage.hasEverCreatedTask(forMistakeID: mistakeID)
+    }
+
     // MARK: - 备注
 
     private var noteCard: some View {
@@ -316,5 +436,134 @@ struct MistakeDetailView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 大图查看（双指放大 / 双击缩放 / 下滑关闭）
+
+/// 错题照片常常是整张卷子，缩在详情页里看不清字，所以给一个全屏查看器。
+struct MistakeImageViewer: View {
+    let image: UIImage
+
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var scale: CGFloat = 1
+    @State private var lastScale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var lastOffset: CGSize = .zero
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black
+                .ignoresSafeArea()
+
+            GeometryReader { geo in
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .scaleEffect(scale)
+                    .offset(offset)
+                    .gesture(magnificationGesture)
+                    .simultaneousGesture(panGesture)
+                    .onTapGesture(count: 2) { toggleZoom() }
+            }
+            .ignoresSafeArea()
+
+            VStack(alignment: .trailing, spacing: 10) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Color.white.opacity(0.18))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭大图")
+
+                if scale > 1.01 {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { reset() }
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.white.opacity(0.18))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("还原大小")
+                }
+            }
+            .padding(.top, 18)
+            .padding(.trailing, 18)
+        }
+        .overlay(alignment: .bottom) {
+            if scale <= 1.01 {
+                Text("双指放大 · 双击缩放 · 下滑关闭")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundColor(.white.opacity(0.55))
+                    .padding(.bottom, 26)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private var magnificationGesture: some Gesture {
+        MagnificationGesture()
+            .onChanged { value in
+                scale = min(max(lastScale * value, 1), 6)
+            }
+            .onEnded { _ in
+                lastScale = scale
+                if scale <= 1.01 {
+                    withAnimation(.easeOut(duration: 0.2)) { reset() }
+                }
+            }
+    }
+
+    private var panGesture: some Gesture {
+        DragGesture()
+            .onChanged { value in
+                if scale > 1.01 {
+                    offset = CGSize(width: lastOffset.width + value.translation.width,
+                                    height: lastOffset.height + value.translation.height)
+                } else if value.translation.height > 0 {
+                    offset = CGSize(width: 0, height: value.translation.height)
+                }
+            }
+            .onEnded { value in
+                if scale > 1.01 {
+                    lastOffset = offset
+                } else {
+                    if value.translation.height > 120 {
+                        dismiss()
+                    } else {
+                        withAnimation(.easeOut(duration: 0.2)) { offset = .zero }
+                    }
+                }
+            }
+    }
+
+    private func toggleZoom() {
+        withAnimation(.easeInOut(duration: 0.22)) {
+            if scale > 1.01 {
+                reset()
+            } else {
+                scale = 2.5
+                lastScale = 2.5
+            }
+        }
+    }
+
+    private func reset() {
+        scale = 1
+        lastScale = 1
+        offset = .zero
+        lastOffset = .zero
     }
 }

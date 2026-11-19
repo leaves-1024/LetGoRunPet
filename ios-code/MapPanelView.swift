@@ -29,6 +29,13 @@ struct MapPanelView: View {
     let onRoute: (MapPlace) -> Void
     let onLocate: () -> Void
 
+    /// 竖屏：顶部给一个「收起列表 / 展开列表」的按钮，点一下切换地图大小。
+    /// 刻意不做拖拽 —— 面板高度每帧跟着手指变，背后的 MKMapView 就要每帧重新布局，
+    /// 在模拟器上会直接把主线程拖到卡死（画面冻结）。一次点击只重排一次，安全。
+    var showsPanelToggle: Bool = false
+    var isPanelCollapsed: Bool = false
+    var onTogglePanel: (() -> Void)?
+
     var body: some View {
         Group {
             if let place = selectedPlace {
@@ -73,6 +80,10 @@ struct MapPanelView: View {
     private var listContent: some View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
+                if showsPanelToggle {
+                    panelToggleRow
+                }
+
                 modePicker
 
                 if panelMode == .nearby {
@@ -86,10 +97,43 @@ struct MapPanelView: View {
             .padding(.horizontal, 14)
             .padding(.top, isSideBySide ? 12 : 2)
 
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 收起时整块列表都不渲染：面板只剩「分类 + 搜索 + 状态」这一条，
+            // 地图拿到最大空间；避免把空状态压成一条缝。
+            if !isPanelCollapsed {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .padding(.bottom, 6)
+    }
+
+    /// 顶部一行小按钮：点一下把列表收起来，地图变大；再点一下恢复。
+    private var panelToggleRow: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+
+            Button {
+                onTogglePanel?()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: isPanelCollapsed ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                    Text(isPanelCollapsed ? "展开列表" : "收起列表")
+                        .font(.system(size: 10, design: .rounded).weight(.semibold))
+                }
+                .foregroundColor(Color.themeText.opacity(0.45))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Color.themeCard.opacity(0.9))
+                .cornerRadius(8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color.themeBorder.opacity(0.35), lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isPanelCollapsed ? "展开地点列表" : "收起地点列表，放大地图")
+        }
     }
 
     private var modePicker: some View {
@@ -277,21 +321,28 @@ struct MapPanelView: View {
                 }
                 .fontWeight(.bold)
             } else if viewModel.hasSearched {
-                Text("\(viewModel.places.count) 个地点")
-                Text("· 按推荐排序")
-                    .foregroundColor(Color.themeText.opacity(0.45))
+                if viewModel.usedWholeHongKongFallback {
+                    Text("附近没有")
+                    Text("· 已扩大到全港 \(viewModel.places.count) 个")
+                        .foregroundColor(Color.themeGreen)
+                    Spacer(minLength: 2)
+                } else {
+                    Text("\(viewModel.places.count) 个地点")
+                    Text("· 按推荐排序")
+                        .foregroundColor(Color.themeText.opacity(0.45))
 
-                Spacer(minLength: 2)
+                    Spacer(minLength: 2)
 
-                if viewModel.isLoadingMore {
-                    ProgressView()
-                        .scaleEffect(0.6)
-                    Text("加载中")
-                } else if viewModel.canLoadMore {
-                    Button("加载更多") {
-                        viewModel.loadMore()
+                    if viewModel.isLoadingMore {
+                        ProgressView()
+                            .scaleEffect(0.6)
+                        Text("加载中")
+                    } else if viewModel.canLoadMore {
+                        Button("加载更多") {
+                            viewModel.loadMore()
+                        }
+                        .fontWeight(.bold)
                     }
-                    .fontWeight(.bold)
                 }
             } else {
                 Text("选择分类，或搜索这个区域")

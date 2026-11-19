@@ -1,331 +1,308 @@
-//
-//  FocusView.swift
-//  LetGoRunPet
-//
-//  Focus page（By Chin Ho Yin）
-//
-
 import SwiftUI
 import Combine
+import UIKit
 
 struct FocusView: View {
     var goal: Goal
-
-    /// 從「專注」Tab 直接進來時，用一個 25 分鐘的預設目標
-    init(goal: Goal = Goal(title: "專注計時",
-                           estimatedMinutes: 25,
-                           startTime: Date(),
-                           endTime: Date().addingTimeInterval(25 * 60),
-                           priority: .medium)) {
-        self.goal = goal
-    }
+    
     @State private var timeRemaining: Double = 0
     @State private var totalTime: Double = 0
     @State private var isRunning: Bool = false
     @State private var isPaused: Bool = false
-    @State private var selectedMinutes: Int = 0
+    @State private var selectedMinutes: Int = 25
     @State private var isBreak: Bool = false
     @State private var breakMinutes: Int = 5
     
-    // 用來儲存今日累計的秒數和日期
+    @AppStorage("lastFocusMinutes") private var lastFocusMinutes: Int = 25
+    
+    @State private var showCompletionOverlay = false
+    @State private var targetEndTime: Date? = nil
+    @State private var isInitialized: Bool = false
+    
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("todayFocusSeconds") private var todayFocusSeconds: Double = 0
     @AppStorage("lastFocusDate") private var lastFocusDate: String = ""
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
+    init(goal: Goal = Goal(title: "專注計時", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium)) {
+        self.goal = goal
+    }
+    
     var body: some View {
-        ZStack {
-            (isBreak ? Color(red: 0.90, green: 0.95, blue: 1.0) : Color.themeBg)
-                .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.5), value: isBreak)
+        GeometryReader { geo in
+            let isLandscape = geo.size.width > geo.size.height
+            
+            ZStack {
+                (isBreak ? Color(red: 0.90, green: 0.95, blue: 1.0) : Color.themeBg)
+                    .ignoresSafeArea()
+                    .animation(.easeInOut(duration: 0.5), value: isBreak)
 
-            VStack(spacing: 24) {
-                Text("Focus")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-
-                Spacer()
-
-                ZStack {
-                    Circle()
-                        .stroke(Color.themeBorder.opacity(0.35), lineWidth: 30)
-
-                    Circle()
-                        .trim(from: 0, to: CGFloat(timeRemaining / totalTime))
-                        .stroke(
-                            isBreak ? Color.blue.opacity(0.8) : Color.themeGreen,
-                            style: StrokeStyle(lineWidth: 30, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1), value: timeRemaining)
-
-                    VStack(spacing: 8) {
-                        Text(formatTime(timeRemaining))
-                            .font(.system(size: 52, weight: .bold, design: .rounded))
-                            .foregroundColor(isBreak ? Color(red: 0.2, green: 0.4, blue: 0.6) : Color.themeText)
-
-                        Text(isBreak ? "Break Time" : "Focus Time")
-                            .font(.system(.footnote, design: .rounded))
-                            .foregroundColor(Color.themeText.opacity(0.6))
-                    }
+                if isLandscape {
+                    HStack(spacing: 30) {
+                        clockView(size: min(geo.size.height * 0.8, 320)).frame(maxWidth: .infinity)
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 20) {
+                                headerText
+                                controlsView
+                                actionButtonsView
+                                statsView
+                            }.padding(.vertical, 20)
+                        }.frame(width: geo.size.width * 0.45)
+                    }.padding(.horizontal, 30)
+                } else {
+                    VStack(spacing: 24) {
+                        headerText
+                        Spacer()
+                        clockView(size: 270)
+                        Spacer()
+                        controlsView
+                        actionButtonsView
+                        statsView
+                    }.padding(.bottom, 28)
                 }
-                .frame(width: 270, height: 270)
-
-                Spacer()
-
-                VStack(spacing: 12) {
-                    HStack(spacing: 0) {
-                        Button(action: {
-                            isBreak = false
-                            updateTime()
-                        }) {
-                            Text("Focus")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(!isBreak ? Color.themeText : Color.themeText.opacity(0.4))
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 16)
-                                .background(!isBreak ? Color.white : Color.clear)
-                                .cornerRadius(15)
-                        }
-                        
-                        Button(action: {
-                            isBreak = true
-                            updateTime()
-                        }) {
-                            Text("Break")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(isBreak ? Color.themeText : Color.themeText.opacity(0.4))
-                                .padding(.vertical, 6)
-                                .padding(.horizontal, 16)
-                                .background(isBreak ? Color.white : Color.clear)
-                                .cornerRadius(15)
-                        }
+                
+                if showCompletionOverlay {
+                    Color.black.opacity(0.4).ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        Image(systemName: "star.circle.fill")
+                            .font(.system(size: 60))
+                            .foregroundColor(.yellow)
+                        Text("專注完成 +15 exp")
+                            .font(.title2.bold())
+                            .foregroundColor(.white)
                     }
-                    .padding(4)
-                    .background(Color.black.opacity(0.05))
+                    .padding(30)
+                    .background(.ultraThinMaterial)
                     .cornerRadius(20)
-                    
-                    HStack(spacing: 20) {
-                        Button(action: {
-                            if isBreak {
-                                if breakMinutes > 5 {
-                                    breakMinutes -= 5
-                                    updateTime()
-                                }
-                            } else {
-                                if selectedMinutes > 5 {
-                                    selectedMinutes -= 5
-                                    updateTime()
-                                }
-                            }
-                        }) {
-                            Image(systemName: "minus")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(Color.themeText)
-                                .frame(width: 36, height: 36)
-                                .background(Color.themeBorder.opacity(0.5))
-                                .clipShape(Circle())
-                        }
-                        
-                        Text("\(isBreak ? breakMinutes : selectedMinutes) Mins")
-                            .font(.system(.title3, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeText)
-                            .frame(width: 80)
-                            .animation(.none, value: isBreak)
-                        
-                        Button(action: {
-                            if isBreak {
-                                if breakMinutes < 60 {
-                                    breakMinutes += 5
-                                    updateTime()
-                                }
-                            } else {
-                                if selectedMinutes < 120 {
-                                    selectedMinutes += 5
-                                    updateTime()
-                                }
-                            }
-                        }) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(isBreak ? .white : Color.themeCard)
-                                .frame(width: 36, height: 36)
-                                .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen)
-                                .clipShape(Circle())
-                        }
-                    }
+                    .transition(.scale.combined(with: .opacity))
+                    .zIndex(1)
                 }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 20)
-                .background(Color(red: 0.96, green: 0.93, blue: 0.86))
-                .cornerRadius(30)
-                .opacity(isRunning || isPaused ? 0.5 : 1.0)
-                .disabled(isRunning || isPaused)
-                
-                HStack(spacing: 16) {
-                    if isRunning || isPaused {
-                        Button(action: {
-                            skipTimer()
-                        }) {
-                            Text("Skip")
-                                .font(.system(.headline, design: .rounded).weight(.bold))
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen)
-                                .cornerRadius(20)
-                                .animation(.easeInOut(duration: 0.3), value: isBreak)
-                        }
-                    } else {
-                        Button(action: {
-                            toggleTimer()
-                        }) {
-                            Text("Start")
-                                .font(.system(.headline, design: .rounded).weight(.bold))
-                                .foregroundColor(Color.themeCard)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(Color.themeGreen)
-                                .cornerRadius(20)
-                        }
-                    }
-
-                    Button(action: {
-                        endTimer()
-                    }) {
-                        Text("End")
-                            .font(.system(.headline, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeText)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(Color.themeCard)
-                            .cornerRadius(20)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20)
-                                    .stroke(Color.themeBorder, lineWidth: 2)
-                            )
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 28)
-                
-                // 👇 今日累計專注時間顯示在這裡 👇
-                Text("今日累計專注: \(Int(todayFocusSeconds / 60)) 分鐘")
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-                    .padding(.bottom, 20)
-                
             }
         }
         .onReceive(timer) { _ in
-            if isRunning && timeRemaining > 0 {
-                timeRemaining -= 1
-                // 👇 只有在「專注模式」時才累加時間 👇
-                if !isBreak {
-                    todayFocusSeconds += 1
-                }
-            } else if timeRemaining == 0 && isRunning {
-                if !isBreak {
-                    isBreak = true
-                    timeRemaining = TimeInterval(breakMinutes * 60)
-                    totalTime = TimeInterval(breakMinutes * 60)
+            if isRunning, let targetEndTime = targetEndTime {
+                let remaining = targetEndTime.timeIntervalSinceNow
+                if remaining > 0 {
+                    let elapsed = timeRemaining - remaining
+                    if elapsed > 0 && !isBreak { todayFocusSeconds += elapsed }
+                    timeRemaining = remaining
                 } else {
-                    isBreak = false
-                    updateTime()
-                    isRunning = false
+                    timeRemaining = 0
+                    handleTimerEnd()
                 }
             }
         }
+        .onChange(of: scenePhase) { newPhase in
+            if newPhase == .active, isRunning, let targetEndTime = targetEndTime {
+                let remaining = targetEndTime.timeIntervalSinceNow
+                if remaining > 0 { timeRemaining = remaining } else { timeRemaining = 0; handleTimerEnd() }
+            }
+        }
         .onAppear {
-            checkDailyReset() // 👈 檢查是否跨日
-            if goal.estimatedMinutes > 0 {
-                selectedMinutes = goal.estimatedMinutes
+            checkDailyReset()
+            if !isInitialized {
+                if goal.estimatedMinutes > 0 {
+                    selectedMinutes = goal.estimatedMinutes
+                } else {
+                    selectedMinutes = lastFocusMinutes
+                }
                 updateTime()
+                isInitialized = true
             }
         }
     }
     
-    // MARK: - Functions
+    private var headerText: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Focus")
+                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeText)
+            
+            Text("目標：\(goal.title) · 預計 \(goal.estimatedMinutes) 分鐘")
+                .font(.subheadline)
+                .foregroundColor(Color.themeText.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+    }
+    
+    private func clockView(size: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(Color.themeBorder.opacity(0.35), lineWidth: 30)
+            Circle()
+                .trim(from: 0, to: CGFloat(timeRemaining / totalTime))
+                .stroke(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen, style: StrokeStyle(lineWidth: 30, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(nil, value: timeRemaining)
+            VStack(spacing: 8) {
+                Text(formatTime(timeRemaining))
+                    .font(.system(size: 52, weight: .bold, design: .rounded))
+                    .foregroundColor(isBreak ? Color(red: 0.2, green: 0.4, blue: 0.6) : Color.themeText)
+                Text(isBreak ? "Break Time" : "Focus Time")
+                    .font(.system(.footnote, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.6))
+            }
+        }.frame(width: size, height: size)
+    }
+
+    private var controlsView: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ForEach([25, 45, 60], id: \.self) { min in
+                    Button(action: {
+                        selectedMinutes = min
+                        lastFocusMinutes = min
+                        updateTime()
+                    }) {
+                        Text("\(min)")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(selectedMinutes == min && !isBreak ? .white : Color.themeText)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .background(selectedMinutes == min && !isBreak ? Color.themeGreen : Color.white.opacity(0.5))
+                            .cornerRadius(15)
+                    }
+                }
+            }
+            .padding(.bottom, 4)
+            
+            HStack(spacing: 20) {
+                Button(action: {
+                    if isBreak {
+                        if breakMinutes > 5 { breakMinutes -= 5; updateTime() }
+                    } else {
+                        if selectedMinutes > 5 { selectedMinutes -= 5; lastFocusMinutes = selectedMinutes; updateTime() }
+                    }
+                }) {
+                    Image(systemName: "minus").font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color.themeText)
+                        .frame(width: 36, height: 36)
+                        .background(Color.themeBorder.opacity(0.5)).clipShape(Circle())
+                }
+                
+                Text("\(isBreak ? breakMinutes : selectedMinutes) Mins")
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText).frame(width: 80)
+                
+                Button(action: {
+                    if isBreak {
+                        if breakMinutes < 60 { breakMinutes += 5; updateTime() }
+                    } else {
+                        if selectedMinutes < 120 { selectedMinutes += 5; lastFocusMinutes = selectedMinutes; updateTime() }
+                    }
+                }) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                        .foregroundColor(isBreak ? .white : Color.themeCard)
+                        .frame(width: 36, height: 36)
+                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).clipShape(Circle())
+                }
+            }
+        }
+        .padding(.vertical, 12).padding(.horizontal, 20)
+        .background(Color(red: 0.96, green: 0.93, blue: 0.86)).cornerRadius(30)
+        .opacity(isRunning || isPaused ? 0.5 : 1.0).disabled(isRunning || isPaused)
+    }
+
+    private var actionButtonsView: some View {
+        HStack(spacing: 16) {
+            if isRunning || isPaused {
+                Button(action: { skipTimer() }) {
+                    Text("Skip").font(.system(.headline, design: .rounded).weight(.bold))
+                        .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
+                }
+            } else {
+                Button(action: { toggleTimer() }) {
+                    Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(Color.themeGreen).cornerRadius(20)
+                }
+            }
+            Button(action: { endTimer() }) {
+                Text("End").font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(Color.themeCard).cornerRadius(20)
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
+            }
+        }.padding(.horizontal, 20)
+    }
+
+    private var statsView: some View {
+        HStack(spacing: 12) {
+            Text("今日累計專注: \(Int(todayFocusSeconds / 60)) 分鐘")
+            Text("|").foregroundColor(Color.themeText.opacity(0.3))
+            Text("今日完成目標: \(todayCompletedGoals) 個")
+        }
+        .font(.system(size: 14, weight: .medium, design: .rounded))
+        .foregroundColor(Color.themeText.opacity(0.6)).padding(.bottom, 20)
+    }
+    
+    @AppStorage("todayCompletedGoals") private var todayCompletedGoals: Int = 0
     
     private func toggleTimer() {
         if isRunning {
-            isRunning = false
-            isPaused = true
+            isRunning = false; isPaused = true; targetEndTime = nil
         } else {
-            if timeRemaining == 0 {
-                timeRemaining = totalTime
+            if timeRemaining <= 0 { timeRemaining = totalTime }
+            isRunning = true; isPaused = false
+            targetEndTime = Date().addingTimeInterval(timeRemaining)
+        }
+    }
+    
+    private func handleTimerEnd() {
+        if !isBreak {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            withAnimation { showCompletionOverlay = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                withAnimation { showCompletionOverlay = false }
             }
-            isRunning = true
+            
+            isBreak = true
+            timeRemaining = TimeInterval(breakMinutes * 60)
+            totalTime = timeRemaining
+            targetEndTime = Date().addingTimeInterval(timeRemaining)
+        } else {
+            isBreak = false
+            updateTime()
+            isRunning = false
             isPaused = false
+            targetEndTime = nil
         }
     }
     
     private func skipTimer() {
         if !isBreak {
-            isBreak = true
-            timeRemaining = TimeInterval(breakMinutes * 60)
-            totalTime = TimeInterval(breakMinutes * 60)
-            if !isRunning && !isPaused {
-                isRunning = true
-            }
+            isBreak = true; timeRemaining = TimeInterval(breakMinutes * 60); totalTime = timeRemaining
+        } else {
+            isBreak = false; timeRemaining = TimeInterval(selectedMinutes * 60); totalTime = timeRemaining
         }
-        else {
-            isBreak = false
-            timeRemaining = TimeInterval(selectedMinutes * 60)
-            totalTime = TimeInterval(selectedMinutes * 60)
-            if !isRunning && !isPaused {
-                isRunning = true
-            }
-        }
+        if isRunning { targetEndTime = Date().addingTimeInterval(timeRemaining) }
     }
     
     private func endTimer() {
-        isRunning = false
-        isPaused = false
-        isBreak = false
-        updateTime()
+        isRunning = false; isPaused = false; isBreak = false; targetEndTime = nil; updateTime()
     }
     
     private func updateTime() {
         if !isBreak {
-            totalTime = TimeInterval(selectedMinutes * 60)
-            timeRemaining = totalTime
+            totalTime = TimeInterval(selectedMinutes * 60); timeRemaining = totalTime
         } else {
-            totalTime = TimeInterval(breakMinutes * 60)
-            timeRemaining = totalTime
+            totalTime = TimeInterval(breakMinutes * 60); timeRemaining = totalTime
         }
     }
     
     private func formatTime(_ time: TimeInterval) -> String {
-        let minutes = Int(time) / 60
-        let seconds = Int(time) % 60
+        let minutes = Int(time) / 60; let seconds = Int(time) % 60
         return String(format: "%02d:%02d", minutes, seconds)
     }
     
-    // 👇 新增：檢查跨日重置 👇
     private func checkDailyReset() {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
+        let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
         let todayString = formatter.string(from: Date())
-        
         if lastFocusDate != todayString {
-            todayFocusSeconds = 0
-            lastFocusDate = todayString
+            todayFocusSeconds = 0; lastFocusDate = todayString
         }
-    }
-}
-
-struct FocusView_Previews: PreviewProvider {
-    static var previews: some View {
-        FocusView(goal: Goal(
-            title: "測試目標",
-            estimatedMinutes: 25,
-            startTime: Date(),
-            endTime: Date().addingTimeInterval(1500),
-            priority: .medium
-        ))
     }
 }

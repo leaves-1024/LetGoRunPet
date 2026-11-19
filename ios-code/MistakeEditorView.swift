@@ -9,6 +9,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import AVFoundation
 
 struct MistakeEditorView: View {
     @Environment(\.dismiss) private var dismiss
@@ -28,7 +29,16 @@ struct MistakeEditorView: View {
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var isLoadingPhoto = false
     @State private var fullScreenMode: FullScreenMode?
-    @State private var alertMessage: String?
+    @State private var activeAlert: EditorAlert?
+    @State private var showDiscardConfirm = false
+
+    /// 一个 alert 只能有一个来源，所以把「普通提示」和「要去设置开相机」合并成同一个 item。
+    private struct EditorAlert: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+        var showsSettingsAction = false
+    }
 
     private enum FullScreenMode: Identifiable {
         case camera
@@ -108,13 +118,27 @@ struct MistakeEditorView: View {
                 )
             }
         }
-        .alert("提示", isPresented: alertBinding) {
-            Button("好", role: .cancel) {
-                alertMessage = nil
+        .alert(item: $activeAlert) { alert in
+            if alert.showsSettingsAction {
+                return Alert(title: Text(alert.title),
+                             message: Text(alert.message),
+                             primaryButton: .default(Text("去设置")) { openAppSettings() },
+                             secondaryButton: .cancel(Text("取消")))
             }
-        } message: {
-            Text(alertMessage ?? "")
+            return Alert(title: Text(alert.title),
+                         message: Text(alert.message),
+                         dismissButton: .default(Text("好")))
         }
+        .confirmationDialog("放弃这次的修改？",
+                            isPresented: $showDiscardConfirm,
+                            titleVisibility: .visible) {
+            Button("放弃修改", role: .destructive) { dismiss() }
+            Button("继续编辑", role: .cancel) { }
+        } message: {
+            Text("关掉之后，这次填的题目、备注和标签都不会保存。")
+        }
+        // 有未保存内容时，挡住下滑关闭，避免手滑丢数据。
+        .interactiveDismissDisabled(hasUnsavedChanges)
     }
 
     // MARK: - 顶部
@@ -122,7 +146,7 @@ struct MistakeEditorView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Button("取消") {
-                dismiss()
+                attemptCancel()
             }
             .font(.system(.subheadline, design: .rounded).weight(.semibold))
             .foregroundColor(Color.themeText.opacity(0.65))
@@ -437,22 +461,62 @@ struct MistakeEditorView: View {
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let existing = existing {
-            store.update(existing,
-                         title: trimmedTitle,
-                         subject: trimmedSubject,
-                         note: trimmedNote,
-                         tags: tags,
-                         image: newImage,
-                         removeImage: removeExistingImage)
+            let saved = store.update(existing,
+                                     title: trimmedTitle,
+                                     subject: trimmedSubject,
+                                     note: trimmedNote,
+                                     tags: tags,
+                                     image: newImage,
+                                     removeImage: removeExistingImage)
+            if saved {
+                dismiss()
+            } else {
+                showAlert("保存失败",
+                          store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
+            }
         } else {
-            store.add(title: trimmedTitle,
-                      subject: trimmedSubject,
-                      note: trimmedNote,
-                      tags: tags,
-                      image: newImage)
+            let newID = store.add(title: trimmedTitle,
+                                  subject: trimmedSubject,
+                                  note: trimmedNote,
+                                  tags: tags,
+                                  image: newImage)
+            if newID != nil {
+                dismiss()
+            } else {
+                showAlert("保存失败",
+                          store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
+            }
+        }
+    }
+
+    /// 有改动时不要直接关页，先问一句。
+    private var hasUnsavedChanges: Bool {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let existing = existing else {
+            return !trimmedTitle.isEmpty
+                || !trimmedSubject.isEmpty
+                || !trimmedNote.isEmpty
+                || !tags.isEmpty
+                || newImage != nil
         }
 
-        dismiss()
+        return trimmedTitle != existing.title
+            || trimmedSubject != existing.subject
+            || trimmedNote != existing.note
+            || tags != existing.tags
+            || newImage != nil
+            || removeExistingImage
+    }
+
+    private func attemptCancel() {
+        if hasUnsavedChanges {
+            showDiscardConfirm = true
+        } else {
+            dismiss()
+        }
     }
 
     private func addTag() {
@@ -465,10 +529,40 @@ struct MistakeEditorView: View {
     }
 
     private func openCamera() {
-        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            showAlert("模拟器没有相机",
+                      "请用「从相册选择」，或在真机上试。")
+            return
+        }
+
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
             fullScreenMode = .camera
-        } else {
-            alertMessage = "模拟器没有相机。请用「从相册选择」，或在真机上试。"
+
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        fullScreenMode = .camera
+                    } else {
+                        activeAlert = EditorAlert(
+                            title: "需要相机权限",
+                            message: "没有相机权限就拍不了错题。可以到设置里打开「相机」，或改用「从相册选择」。",
+                            showsSettingsAction: true
+                        )
+                    }
+                }
+            }
+
+        case .denied, .restricted:
+            activeAlert = EditorAlert(
+                title: "相机权限被关闭了",
+                message: "可以到设置里重新打开「相机」，或者直接用「从相册选择」加图。",
+                showsSettingsAction: true
+            )
+
+        @unknown default:
+            fullScreenMode = .camera
         }
     }
 
@@ -476,7 +570,7 @@ struct MistakeEditorView: View {
         if let image = displayedImage {
             fullScreenMode = .crop(image)
         } else {
-            alertMessage = "先选一张图片，再裁剪。"
+            showAlert("还没有图片", "先选一张图片，再裁剪。")
         }
     }
 
@@ -492,11 +586,20 @@ struct MistakeEditorView: View {
                     newImage = image
                     removeExistingImage = false
                 } else {
-                    alertMessage = "读取照片失败，请换一张图试试。"
+                    showAlert("读取照片失败", "请换一张图试试。")
                 }
                 selectedPhotoItem = nil
             }
         }
+    }
+
+    private func showAlert(_ title: String, _ message: String) {
+        activeAlert = EditorAlert(title: title, message: message)
+    }
+
+    private func openAppSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
     }
 
     // MARK: - 小工具
@@ -530,17 +633,6 @@ struct MistakeEditorView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 9)
                 .stroke(Color.themeBorder.opacity(0.45), lineWidth: 1)
-        )
-    }
-
-    private var alertBinding: Binding<Bool> {
-        Binding(
-            get: { alertMessage != nil },
-            set: { newValue in
-                if !newValue {
-                    alertMessage = nil
-                }
-            }
         )
     }
 }
