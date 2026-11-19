@@ -31,6 +31,7 @@
 		AC0000000000000000000016 /* PlaceSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000016 /* PlaceSearchService.swift */; };
 		AC0000000000000000000017 /* PlaceNoteEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000017 /* PlaceNoteEditor.swift */; };
 		AC0000000000000000000018 /* MistakeCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000018 /* MistakeCropView.swift */; };
+		AC0000000000000000000019 /* DefaultPet in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000019 /* DefaultPet */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -59,6 +60,7 @@
 		AB0000000000000000000016 /* PlaceSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceSearchService.swift; sourceTree = "<group>"; };
 		AB0000000000000000000017 /* PlaceNoteEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceNoteEditor.swift; sourceTree = "<group>"; };
 		AB0000000000000000000018 /* MistakeCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeCropView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000019 /* DefaultPet */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/DefaultPet; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -78,6 +80,7 @@
 				AD0000000000000000000001 /* ios-code */,
 				3F280D493093210600F9B9C5 /* LetGoRunPet */,
 				3F280D483093210600F9B9C5 /* Products */,
+				AB0000000000000000000019 /* DefaultPet */,
 			);
 			sourceTree = "<group>";
 		};
@@ -195,6 +198,7 @@
 			files = (
 				3F280D523093210700F9B9C5 /* Preview Assets.xcassets in Resources */,
 				3F280D4F3093210700F9B9C5 /* Assets.xcassets in Resources */,
+				AC0000000000000000000019 /* DefaultPet in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
