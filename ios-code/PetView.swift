@@ -15,42 +15,154 @@ import PhotosUI
 
 enum PetPart {
     case body
-    case head
+    case headNormal
+    case headPressed
 }
 
-// MARK: - 白膜占位
+// MARK: - 默认宠物（纯代码手绘的白团子）
 
-/// 默认白膜：身体用大号圆角矩形，头部用小号圆形
+/// 不传照片时显示的默认形象：圆滚滚的米白身体 + 带表情的圆头。
+/// 全部用 Shape / Path 绘制，不使用图片与 SF Symbols。
 struct DefaultPlaceholderView: View {
     let part: PetPart
+
+    private let bodyColor = Color(hex: "#F5F1E8")
+    private let headColor = Color(hex: "#FFFAF2")
+    private let outlineColor = Color(hex: "#E6DECD")
+    private let inkColor = Color(hex: "#4B3F36")
+    private let blushColor = Color(hex: "#F3C4BF")
 
     var body: some View {
         switch part {
         case .body:
-            RoundedRectangle(cornerRadius: 40, style: .continuous)
-                .fill(Color.gray.opacity(0.20))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 40, style: .continuous)
-                        .stroke(Color.gray.opacity(0.45), lineWidth: 2)
+            bodyPlaceholder
+        case .headNormal:
+            headPlaceholder(pressed: false)
+        case .headPressed:
+            headPlaceholder(pressed: true)
+        }
+    }
+
+    // MARK: 身体：圆滚滚的团子
+
+    private var bodyPlaceholder: some View {
+        ZStack {
+            // 地面上的软阴影，让团子有立体感
+            Ellipse()
+                .fill(inkColor.opacity(0.08))
+                .frame(width: 180, height: 24)
+                .blur(radius: 9)
+                .offset(y: 118)
+
+            Ellipse()
+                .fill(
+                    LinearGradient(
+                        colors: [bodyColor, bodyColor.opacity(0.94)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
                 .frame(width: 230, height: 250)
                 .overlay(
-                    Image(systemName: "figure.stand")
-                        .font(.system(size: 62))
-                        .foregroundColor(.gray.opacity(0.45))
+                    // 左上柔光
+                    Ellipse()
+                        .fill(Color.white.opacity(0.45))
+                        .frame(width: 92, height: 58)
+                        .blur(radius: 12)
+                        .offset(x: -44, y: -72)
                 )
-
-        case .head:
-            Circle()
-                .fill(Color.gray.opacity(0.26))
-                .overlay(Circle().stroke(Color.gray.opacity(0.45), lineWidth: 2))
-                .frame(width: 150, height: 150)
+                .clipShape(Ellipse())
                 .overlay(
-                    Image(systemName: "face.smiling")
-                        .font(.system(size: 42))
-                        .foregroundColor(.gray.opacity(0.5))
+                    Ellipse().stroke(outlineColor, lineWidth: 2)
                 )
+                .shadow(color: inkColor.opacity(0.12), radius: 16, y: 12)
         }
+        .frame(width: 230, height: 250)
+    }
+
+    // MARK: 头部：普通 / 按下两种表情
+
+    private func headPlaceholder(pressed: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(headColor)
+                .overlay(
+                    Circle().stroke(outlineColor, lineWidth: 2)
+                )
+                .frame(width: 150, height: 150)
+                .shadow(color: inkColor.opacity(0.10), radius: 12, y: 8)
+
+            // 眼睛：常态是两点，按下变成 > <
+            if pressed {
+                HStack(spacing: 26) {
+                    SqueezeEyeShape()
+                        .stroke(inkColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                        .frame(width: 14, height: 11)
+
+                    SqueezeEyeShape()
+                        .stroke(inkColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                        .frame(width: 14, height: 11)
+                        .rotationEffect(.degrees(180))
+                }
+                .offset(y: -8)
+            } else {
+                HStack(spacing: 36) {
+                    Circle()
+                        .fill(inkColor)
+                        .frame(width: 10, height: 10)
+
+                    Circle()
+                        .fill(inkColor)
+                        .frame(width: 10, height: 10)
+                }
+                .offset(y: -8)
+            }
+
+            // 腮红
+            HStack(spacing: 58) {
+                Ellipse()
+                    .fill(blushColor.opacity(0.55))
+                    .frame(width: 20, height: 12)
+
+                Ellipse()
+                    .fill(blushColor.opacity(0.55))
+                    .frame(width: 20, height: 12)
+            }
+            .offset(y: 20)
+
+            // 嘴巴：半圆弧
+            SmileShape()
+                .stroke(inkColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .frame(width: 26, height: 9)
+                .offset(y: 27)
+        }
+        .frame(width: 150, height: 150)
+    }
+}
+
+// MARK: - 手绘形状
+
+/// 半圆形的笑嘴
+struct SmileShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY),
+            control: CGPoint(x: rect.midX, y: rect.maxY * 2)
+        )
+        return path
+    }
+}
+
+/// 眯眼 ">" 形状（旋转 180° 就是 "<"）
+struct SqueezeEyeShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        return path
     }
 }
 
@@ -70,7 +182,7 @@ struct BubbleView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
                         .fill(Color.black.opacity(0.78))
                 )
 
@@ -210,13 +322,13 @@ struct PetView: View {
                 // 没配点击头时沿用常态头，避免按下瞬间闪白膜
                 headImage(headNormalImage)
             } else {
-                DefaultPlaceholderView(part: .head)
+                DefaultPlaceholderView(part: .headPressed)
             }
         } else {
             if let headNormalImage {
                 headImage(headNormalImage)
             } else {
-                DefaultPlaceholderView(part: .head)
+                DefaultPlaceholderView(part: .headNormal)
             }
         }
     }
