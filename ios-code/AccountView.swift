@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
