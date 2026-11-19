@@ -54,7 +54,10 @@ struct MistakeBookView: View {
                 selectedID = nil
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .mistakesDidChange)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .mistakesDidChange)) { note in
+            // 只有「別的 store 實例」寫盤才需要重讀；自己存檔再 reload 等於
+            // 在 view update 中改 @Published，會噴 runtime 警告且白做一次 IO。
+            if let sender = note.object as? MistakeStore, sender === store { return }
             store.reload()
         }
     }
