@@ -8,6 +8,7 @@ struct FocusView: View {
     var goalID: UUID?
 
     @EnvironmentObject var store: AppStore
+    @StateObject private var noise = WhiteNoisePlayer()
 
     /// 当前这场专注是否已经开过（防止重复结算）
     @State private var sessionOpen = false
@@ -117,15 +118,34 @@ struct FocusView: View {
                 isInitialized = true
             }
         }
+        .onDisappear {
+            noise.stop()
+        }
     }
     
     private var headerText: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Focus")
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
-            
-            Text("目標：\(goal.title) · 預計 \(goal.estimatedMinutes) 分鐘")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Focus")
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Spacer(minLength: 0)
+
+                Button(action: { noise.toggle() }) {
+                    Image(systemName: noise.isPlaying ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color.themeText.opacity(0.7))
+                        .frame(width: 36, height: 36)
+                        .background(Color.themeCard)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(noise.isPlaying ? "Turn off white noise" : "Turn on white noise")
+            }
+
+            Text(L10n.format("目標：%@ · 預計 %lld 分鐘", goal.title, goal.estimatedMinutes))
                 .font(.subheadline)
                 .foregroundColor(Color.themeText.opacity(0.6))
         }
@@ -212,34 +232,45 @@ struct FocusView: View {
     }
 
     private var actionButtonsView: some View {
-        HStack(spacing: 16) {
-            if isRunning || isPaused {
-                Button(action: { skipTimer() }) {
-                    Text("Skip").font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
+                if isRunning || isPaused {
+                    Button(action: { toggleTimer() }) {
+                        Text(isPaused ? "Resume" : "Pause")
+                            .font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
+                    }
+                } else {
+                    Button(action: { toggleTimer() }) {
+                        Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .background(Color.themeGreen).cornerRadius(20)
+                    }
                 }
-            } else {
-                Button(action: { toggleTimer() }) {
-                    Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(Color.themeGreen).cornerRadius(20)
+                Button(action: { endTimer() }) {
+                    Text("End").font(.system(.headline, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(Color.themeCard).cornerRadius(20)
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
                 }
             }
-            Button(action: { endTimer() }) {
-                Text("End").font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(Color.themeCard).cornerRadius(20)
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
+
+            if isRunning || isPaused {
+                Button(action: { skipTimer() }) {
+                    Text("Skip")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeText.opacity(0.55))
+                }
             }
         }.padding(.horizontal, 20)
     }
 
     private var statsView: some View {
         HStack(spacing: 12) {
-            Text("今日累計專注: \(store.exp.todayRealMinutes) 分鐘")
+            Text(L10n.format("今日累計專注: %lld 分鐘", store.exp.todayRealMinutes))
             Text("|").foregroundColor(Color.themeText.opacity(0.3))
-            Text("今日完成目標: \(todayCompletedGoals) 個")
+            Text(L10n.format("今日完成目標: %lld 個", todayCompletedGoals))
         }
         .font(.system(size: 14, weight: .medium, design: .rounded))
         .foregroundColor(Color.themeText.opacity(0.6)).padding(.bottom, 20)
@@ -286,6 +317,8 @@ struct FocusView: View {
             isBreak = true; timeRemaining = TimeInterval(breakMinutes * 60); totalTime = timeRemaining
         } else {
             isBreak = false; timeRemaining = TimeInterval(selectedMinutes * 60); totalTime = timeRemaining
+            // 跳過休息 → 新的專注 segment 必須重新開 session，否則整段不結算。
+            if isRunning { sessionOpen = true }
         }
         if isRunning { targetEndTime = Date().addingTimeInterval(timeRemaining) }
     }
