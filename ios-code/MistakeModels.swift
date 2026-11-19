@@ -205,32 +205,52 @@ final class MistakeStore: ObservableObject {
 
     // MARK: 写入
 
+    /// 新增一条错题。
+    /// - Returns: 新记录的 id；返回 nil 表示写盘失败（图片或 JSON），此时不会插入任何记录，
+    ///   失败原因写在 `lastError`，调用方必须提示用户并留在编辑页，不能直接关闭。
     @discardableResult
     func add(title: String,
              subject: String,
              note: String,
              tags: [String],
-             image: UIImage?) -> UUID {
+             image: UIImage?) -> UUID? {
         var record = MistakeRecord(title: title,
                                    subject: subject,
                                    note: note,
                                    tags: cleanedTags(tags))
+
         if let image = image {
-            record.imageFileName = saveImage(image)
+            guard let fileName = saveImage(image) else { return nil }
+            record.imageFileName = fileName
         }
+
         mistakes.insert(record, at: 0)
-        save()
+
+        guard save() else {
+            // 回滚：内存里也不留这条，避免「界面上有、重启后消失」。
+            mistakes.removeAll(where: { $0.id == record.id })
+            if let fileName = record.imageFileName {
+                deleteImage(named: fileName)
+            }
+            return nil
+        }
         return record.id
     }
 
+    /// 更新一条错题。
+    /// - Returns: true 表示已写入磁盘；false 表示写入失败（`lastError` 有原因），此时内存数据已回滚。
+    @discardableResult
     func update(_ record: MistakeRecord,
                 title: String,
                 subject: String,
                 note: String,
                 tags: [String],
                 image: UIImage?,
-                removeImage: Bool) {
-        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+                removeImage: Bool) -> Bool {
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else {
+            lastError = "这条错题已经不在列表里了，请返回后重试。"
+            return false
+        }
 
         var updated = mistakes[index]
         updated.title = title
@@ -238,24 +258,35 @@ final class MistakeStore: ObservableObject {
         updated.note = note
         updated.tags = cleanedTags(tags)
 
+        // 旧图先不删：等 JSON 真正写盘成功之后再删，避免写盘失败却把旧图弄丢。
+        var oldFileNameToDelete: String?
+
         if let image = image {
-            if let newFileName = saveImage(image) {
-                let oldFileName = updated.imageFileName
-                updated.imageFileName = newFileName
-                if let oldFileName = oldFileName {
-                    deleteImage(named: oldFileName)
-                }
-            }
-            // 如果新图保存失败，保留旧图，不要连旧图一起删掉。
+            guard let newFileName = saveImage(image) else { return false }
+            oldFileNameToDelete = updated.imageFileName
+            updated.imageFileName = newFileName
         } else if removeImage {
-            if let oldFileName = updated.imageFileName {
-                deleteImage(named: oldFileName)
-            }
+            oldFileNameToDelete = updated.imageFileName
             updated.imageFileName = nil
         }
 
+        let previous = mistakes[index]
         mistakes[index] = updated
-        save()
+
+        guard save() else {
+            mistakes[index] = previous
+            if let newFileName = updated.imageFileName,
+               newFileName != previous.imageFileName {
+                deleteImage(named: newFileName)
+            }
+            return false
+        }
+
+        if let oldFileName = oldFileNameToDelete,
+           oldFileName != updated.imageFileName {
+            deleteImage(named: oldFileName)
+        }
+        return true
     }
 
     func markReviewed(_ record: MistakeRecord) {
@@ -344,7 +375,8 @@ final class MistakeStore: ObservableObject {
         }
     }
 
-    private func save() {
+    @discardableResult
+    private func save() -> Bool {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -353,8 +385,10 @@ final class MistakeStore: ObservableObject {
             let data = try encoder.encode(mistakes)
             try data.write(to: fileURL, options: .atomic)
             lastError = nil
+            return true
         } catch {
             lastError = "保存错题本失败：\(error.localizedDescription)"
+            return false
         }
     }
 }

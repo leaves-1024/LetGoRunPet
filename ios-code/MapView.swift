@@ -100,7 +100,6 @@ struct MapView: View {
     @State private var panelMode: MapPanelMode = .nearby
     @State private var routePlace: MapPlace?
     @State private var mapFraction: CGFloat = 0.44
-    @State private var dragStartFraction: CGFloat?
     @State private var hasCenteredOnUser = false
     @State private var pendingCenterOnUser = false
     @State private var showLocationAlert = false
@@ -124,7 +123,6 @@ struct MapView: View {
                     VStack(spacing: 0) {
                         mapArea
                             .frame(height: mapHeight(for: geo.size))
-                        panelHandle(availableHeight: geo.size.height)
                         panel(isSideBySide: false)
                     }
                 }
@@ -141,6 +139,7 @@ struct MapView: View {
         }
         .onDisappear {
             locationService.stop()
+            viewModel.cancelInFlightRequests()
         }
         .onReceive(locationService.$coordinate) { coordinate in
             guard let coordinate = coordinate else { return }
@@ -245,44 +244,19 @@ struct MapView: View {
                      },
                      onLocate: {
                          centerOnUser()
+                     },
+                     // 竖屏：一个「收起列表」按钮，点一下地图变大；不做拖拽（会卡死主线程）
+                     showsPanelToggle: !isSideBySide,
+                     isPanelCollapsed: mapFraction > 0.55,
+                     onTogglePanel: {
+                         togglePanel()
                      })
     }
 
-    private func panelHandle(availableHeight: CGFloat) -> some View {
-        ZStack {
-            Color.themeBg
-            Capsule()
-                .fill(Color.themeBorder.opacity(0.45))
-                .frame(width: 40, height: 5)
-        }
-        .frame(height: 22)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 1)
-                .onChanged { value in
-                    if dragStartFraction == nil {
-                        dragStartFraction = mapFraction
-                    }
-                    let start = dragStartFraction ?? mapFraction
-                    let delta = value.translation.height / max(availableHeight, 1)
-                    mapFraction = min(max(start + delta, 0.28), 0.68)
-                }
-                .onEnded { _ in
-                    dragStartFraction = nil
-                    let snapPoints: [CGFloat] = [0.34, 0.44, 0.60]
-                    let nearest = snapPoints.min {
-                        abs($0 - mapFraction) < abs($1 - mapFraction)
-                    } ?? mapFraction
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        mapFraction = nearest
-                    }
-                }
-        )
-        .onTapGesture {
-            withAnimation(.easeOut(duration: 0.2)) {
-                mapFraction = mapFraction > 0.5 ? 0.36 : 0.60
-            }
-        }
+    /// 竖屏「收起列表」：0.44（默认，列表够看）⇄ 0.78（只留一条工具条，地图最大）。
+    /// 只重排一次，且不做动画 —— 让 MKMapView 每帧改尺寸会卡死。
+    private func togglePanel() {
+        mapFraction = mapFraction > 0.55 ? 0.44 : 0.78
     }
 
     // MARK: - 地图浮层
@@ -436,7 +410,8 @@ struct MapView: View {
 
     private func mapHeight(for size: CGSize) -> CGFloat {
         let proposed = size.height * mapFraction
-        return min(max(180, proposed), max(180, size.height - 260))
+        // 面板最少留 210pt：够放下「收起按钮 + 分类 + 搜索 + 状态行」。
+        return min(max(180, proposed), max(180, size.height - 210))
     }
 
     // MARK: - 交互
