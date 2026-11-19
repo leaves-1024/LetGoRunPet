@@ -19,6 +19,8 @@ struct LetGoRunPetApp: App {
 
 /// App-wide preferences: language + visual theme.
 struct RootView: View {
+    /// 空字串＝跟隨系統；L10n.languageCode 會在空字串時回傳系統語言，
+    /// 不要在 onAppear 把系統語言寫進來，否則之後改系統語言就不會跟隨了。
     @AppStorage("appLanguage") private var appLanguage = ""
     @AppStorage("appTheme") private var appTheme = AppTheme.garden.rawValue
 
@@ -27,7 +29,6 @@ struct RootView: View {
             .environment(\.locale, Locale(identifier: L10n.languageCode))
             .id("\(appLanguage)-\(appTheme)")
             .onAppear {
-                if appLanguage.isEmpty { appLanguage = L10n.systemLanguageCode }
                 ThemeManager.shared.apply(appTheme)
             }
             .onChange(of: appTheme) { newValue in
