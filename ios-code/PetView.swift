@@ -73,25 +73,56 @@ struct DefaultPlaceholderView: View {
 
 /// 官方灰模的整体形象：两层素材共用同一张 800×800 画布，直接叠放即可对齐。
 /// 常态头一直铺在底层，点击头常驻上层只动透明度，避免图片销毁重建导致闪烁。
+/// 头 / 身各自有独立命中区：点头只变脸，点身体只弹跳，互不触发。
 struct DefaultPetCharacter: View {
     let pressed: Bool
     /// 松手回弹的额外位移（正数下移）
     var dip: CGFloat = 0
 
+    var onHeadDown: () -> Void = {}
+    var onHeadUp: () -> Void = {}
+    var onBody: () -> Void = {}
+
+    /// 头部命中圆的直径 / 圆心纵向偏移（调参用）
+    private let headHitSize: CGFloat = 230
+    private let headHitOffsetY: CGFloat = -55
+
     var body: some View {
         ZStack {
-            DefaultPlaceholderView(part: .body)
+            // ---- 视觉层（整块 GPU 合批，点不到）----
+            ZStack {
+                DefaultPlaceholderView(part: .body)
 
-            // 底层：常态头
-            DefaultPlaceholderView(part: .headNormal)
+                // 底层：常态头
+                DefaultPlaceholderView(part: .headNormal)
 
-            // 上层：点击头，只改透明度
-            DefaultPlaceholderView(part: .headPressed)
-                .opacity(pressed ? 1 : 0)
+                // 上层：点击头，只改透明度，同一皮肤内的柔和过渡
+                DefaultPlaceholderView(part: .headPressed)
+                    .opacity(pressed ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.1), value: pressed)
+            }
+            .allowsHitTesting(false)
+            .drawingGroup()
+
+            // ---- 交互层：身体铺底，头部圆形盖在上面 ----
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(TapGesture().onEnded { onBody() })
+
+            Color.clear
+                .frame(width: headHitSize, height: headHitSize)
+                .contentShape(Circle())
+                .offset(y: headHitOffsetY)
+                .gesture(headGesture)
         }
         .frame(width: 320, height: 320)
         .offset(y: dip)
-        .drawingGroup()
+    }
+
+    private var headGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in onHeadDown() }
+            .onEnded { _ in onHeadUp() }
     }
 }
 
@@ -119,26 +150,54 @@ struct CatPetCharacter: View {
 
     // ==========================
 
+    var onHeadDown: () -> Void = {}
+    var onHeadUp: () -> Void = {}
+    var onBody: () -> Void = {}
+
+    /// 头部命中圆的直径（头部图片 230pt 画布，角色本体约 200pt）
+    private let headHitSize: CGFloat = 210
+
     var body: some View {
         ZStack {
-            Image("pet_cat_body")
-                .resizable()
-                .scaledToFit()
-                .frame(width: canvasSize, height: canvasSize)
-                .scaleEffect(bodyScale)
-                .offset(bodyOffset)
+            // ---- 视觉层 ----
+            ZStack {
+                Image("pet_cat_body")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: canvasSize, height: canvasSize)
+                    .scaleEffect(bodyScale)
+                    .offset(bodyOffset)
 
-            // 头部的两张图常驻，只切透明度：
-            // 底层常态头一直亮着，上层点击头 0→1 淡入，不会有销毁重建的空档
-            headImage("pet_cat_head_normal")
-                .opacity(1)
+                // 头部的两张图常驻，只切透明度：
+                // 底层常态头一直亮着，上层点击头 0→1 淡入，不会有销毁重建的空档
+                headImage("pet_cat_head_normal")
 
-            headImage("pet_cat_head_click")
-                .opacity(pressed ? 1 : 0)
+                headImage("pet_cat_head_click")
+                    .opacity(pressed ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.1), value: pressed)
+            }
+            .allowsHitTesting(false)
+            .drawingGroup()
+
+            // ---- 交互层 ----
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(TapGesture().onEnded { onBody() })
+
+            Color.clear
+                .frame(width: headHitSize, height: headHitSize)
+                .contentShape(Circle())
+                .offset(y: headOffset.height)
+                .gesture(headGesture)
         }
         .frame(width: 300, height: 340)
         .offset(y: dip)
-        .drawingGroup()
+    }
+
+    private var headGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in onHeadDown() }
+            .onEnded { _ in onHeadUp() }
     }
 
     private func headImage(_ name: String) -> some View {
@@ -208,13 +267,18 @@ struct PetView: View {
     @AppStorage("lastOpenDate") private var lastOpenDate: Double = 0
 
     // MARK: 状态
+    /// 头部变脸（只在头被按下时为 true）
     @State private var isPressed = false
-    /// 手指是否正按在宠物上（DragGesture 的按压态，抬起/被打断时自动复位）
-    @GestureState private var isPressing = false
+    /// 头部当前是否有手指按着（防止 onChanged 重复触发）
+    @State private var isHeadDown = false
     /// 连点/回弹时作废上一轮延时任务用
     @State private var pressToken = 0
     /// 松手回弹的头部位移（0 = 原位）
     @State private var headDip: CGFloat = 0
+    /// 身体点击缩放弹跳
+    @State private var bodyBounce = false
+    /// 自定义图片入场缩放（0.9 → 1.0）
+    @State private var customScale: CGFloat = 1.0
     @State private var bubbleText: String?
     @State private var bubbleID = UUID()
     @State private var pendingAbsenceDays: Int?
@@ -238,7 +302,6 @@ struct PetView: View {
 
                     // 宠物展示：身体 + 头部
                     petStage
-                        .simultaneousGesture(petPressGesture)
 
                     // 名字 + 等级
                     VStack(spacing: 8) {
@@ -269,11 +332,14 @@ struct PetView: View {
             loadCustomImages()
             prepareAbsenceRecord()
         }
-        .onChange(of: isPressing) { pressing in
-            if pressing {
-                handlePressDown()
-            } else {
-                handlePressUp()
+        .onChange(of: hasAnyCustomImage) { hasCustom in
+            guard hasCustom else { return }
+            // 自定义图片入场：先缩到 0.9，再用弹簧“啵”地回到 1.0
+            customScale = 0.9
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.62)) {
+                    customScale = 1.0
+                }
             }
         }
     }
@@ -291,22 +357,54 @@ struct PetView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - 宠物展示（ZStack：身体在底、头部在上）
+    // MARK: - 宠物展示（身体在底、头部在上；头/身交互区各自独立）
 
-    /// 所有图层都常驻，切换时只改 opacity（瞬时切、无动画）：
-    /// - 图片一直在内存/视图树里，不做销毁重建，所以不会出现白屏或撕裂
-    /// - 同一时刻只有一层是可见的，两套皮肤不会叠在一起
+    /// 视觉层与交互层分离：
+    /// - 皮肤切换：旧皮肤瞬隐，新皮肤从 0.9 弹簧放大 + 淡入（不做交叉淡变，不叠影）
+    /// - 头 / 身：命中区各自绑定手势，点头只变脸，点身体只弹跳
     private var petStage: some View {
         ZStack {
-            defaultPetView
+            ZStack {
+                // 内置皮肤：两套常驻，靠 opacity + scale 切换
+                DefaultPetCharacter(
+                    pressed: isPressed,
+                    dip: headDip,
+                    onHeadDown: handleHeadDown,
+                    onHeadUp: handleHeadUp,
+                    onBody: handleBodyTap
+                )
+                .opacity(selectedSkin == "cat" ? 0 : 1)
+                .scaleEffect(selectedSkin == "cat" ? 0.9 : 1.0)
+                .animation(selectedSkin == "cat" ? nil : skinSpring, value: selectedSkin)
                 .opacity(hasAnyCustomImage ? 0 : 1)
+                .allowsHitTesting(!hasAnyCustomImage && selectedSkin != "cat")
 
-            customPetView
-                .opacity(hasAnyCustomImage ? 1 : 0)
-                .allowsHitTesting(false)
+                CatPetCharacter(
+                    pressed: isPressed,
+                    dip: headDip,
+                    onHeadDown: handleHeadDown,
+                    onHeadUp: handleHeadUp,
+                    onBody: handleBodyTap
+                )
+                .opacity(selectedSkin == "cat" ? 1 : 0)
+                .scaleEffect(selectedSkin == "cat" ? 1.0 : 0.9)
+                .animation(selectedSkin == "cat" ? skinSpring : nil, value: selectedSkin)
+                .opacity(hasAnyCustomImage ? 0 : 1)
+                .allowsHitTesting(!hasAnyCustomImage && selectedSkin == "cat")
+
+                // 自定义部件：选完图后从 0.9 弹簧入场
+                customPetView
+                    .opacity(hasAnyCustomImage ? 1 : 0)
+                    .scaleEffect(customScale)
+                    .allowsHitTesting(hasAnyCustomImage)
+            }
+            .scaleEffect(bodyBounce ? 1.05 : 1.0)
         }
         .frame(width: 300, height: 320)
-        .contentShape(Rectangle())
+    }
+
+    private var skinSpring: Animation {
+        .spring(response: 0.35, dampingFraction: 0.8)
     }
 
     /// 三个部件是否至少选了一张图
@@ -314,47 +412,54 @@ struct PetView: View {
         bodyImage != nil || headNormalImage != nil || headClickImage != nil
     }
 
-    /// 内置皮肤：两套形象都常驻图层，但同一时刻只有一套 opacity = 1，
-    /// 另一套为 0。切皮肤就是一次 opacity 切换，没有交叉淡变，所以不会叠影。
-    private var defaultPetView: some View {
-        ZStack {
-            DefaultPetCharacter(pressed: isPressed, dip: headDip)
-                .opacity(selectedSkin == "cat" ? 0 : 1)
-
-            CatPetCharacter(pressed: isPressed, dip: headDip)
-                .opacity(selectedSkin == "cat" ? 1 : 0)
-        }
-    }
-
-    /// 自定义部件：身体 + 双层头部（常态在底、点击头在上，只切透明度）
+    /// 自定义部件：身体 + 双层头部，头 / 身命中区同样独立
     private var customPetView: some View {
         ZStack {
-            if let bodyImage {
-                Image(uiImage: bodyImage)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 250, height: 250)
-            } else {
-                DefaultPlaceholderView(part: .body)
-                    .frame(width: 230, height: 250)
-            }
-
+            // 视觉层
             ZStack {
-                if let headNormalImage {
-                    headImage(headNormalImage)
+                if let bodyImage {
+                    Image(uiImage: bodyImage)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 250, height: 250)
                 } else {
-                    DefaultPlaceholderView(part: .headNormal)
-                        .frame(width: 150, height: 150)
+                    DefaultPlaceholderView(part: .body)
+                        .frame(width: 230, height: 250)
                 }
 
-                // 没配点击头时沿用常态头，按下不会闪白膜
-                if let clickImage = headClickImage ?? headNormalImage {
-                    headImage(clickImage)
-                        .opacity(isPressed ? 1 : 0)
+                ZStack {
+                    if let headNormalImage {
+                        headImage(headNormalImage)
+                    } else {
+                        DefaultPlaceholderView(part: .headNormal)
+                            .frame(width: 150, height: 150)
+                    }
+
+                    // 没配点击头时沿用常态头，按下不会闪白膜
+                    if let clickImage = headClickImage ?? headNormalImage {
+                        headImage(clickImage)
+                            .opacity(isPressed ? 1 : 0)
+                            .animation(.easeInOut(duration: 0.1), value: isPressed)
+                    }
                 }
+                .offset(y: -50 + headDip)      // ← 头部位置初始值（微调这里）
             }
-            .scaleEffect(1.0)              // ← 头部缩放初始值（微调这里）
-            .offset(y: -50 + headDip)      // ← 头部位置初始值（微调这里）
+            .allowsHitTesting(false)
+
+            // 交互层：身体铺底，头部圆形盖在上面
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(TapGesture().onEnded { handleBodyTap() })
+
+            Color.clear
+                .frame(width: 150, height: 150)
+                .contentShape(Circle())
+                .offset(y: -50)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { _ in handleHeadDown() }
+                        .onEnded { _ in handleHeadUp() }
+                )
         }
     }
 
@@ -496,40 +601,40 @@ struct PetView: View {
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
-    // MARK: - 按压交互（按住保持点击头，松手弹性回弹）
+    // MARK: - 头部交互（只变脸，不碰身体弹跳）
 
-    /// 用 DragGesture(minimumDistance: 0) 区分「按下」和「松开」；
-    /// @GestureState 在抬手/手势被打断时自动复位，不必自己兜底。
-    /// 用 simultaneousGesture 是为了不抢掉 ScrollView 的滚动。
-    private var petPressGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($isPressing) { _, state, _ in
-                state = true
-            }
-    }
+    /// 头部按下：点击头淡入 + 播系统音效
+    private func handleHeadDown() {
+        guard !isHeadDown else { return }
+        isHeadDown = true
 
-    /// 手指按下：点击头淡入 + 播系统音效
-    private func handlePressDown() {
-        // 作废还没弹完的回弹任务，避免连点时被上一轮打断
+        // 作废还没弹完的回弹任务，避免连点被上一轮打断
         pressToken &+= 1
 
         // 系统音效 1104
         AudioServicesPlaySystemSound(1104)
 
-        // 瞬时换脸：两层图都常驻，只切 opacity，不会重建也不会叠影
-        isPressed = true
+        withAnimation(.easeInOut(duration: 0.1)) {
+            isPressed = true
+        }
     }
 
-    /// 手指松开：点击头淡回常态头；头部先向下沉一点做「惯性」，再用 spring 弹回。
-    private func handlePressUp() {
-        let token = pressToken
+    /// 头部松开：气泡立刻出，点击头在 0.1s 后恢复常态头；头部先沉一下再弹簧回位
+    private func handleHeadUp() {
+        guard isHeadDown else { return }
+        isHeadDown = false
 
+        let token = pressToken
         showNextBubble()
 
-        // 瞬时切回常态头（图常驻，不重建）
-        isPressed = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            guard token == pressToken else { return }
+            withAnimation(.easeInOut(duration: 0.1)) {
+                isPressed = false
+            }
+        }
 
-        // 回弹：先下沉，再由弹簧送回原位（spring 自带的过冲就是那下「弹」）
+        // 头部惯性：先下沉，再由弹簧送回原位
         withAnimation(.easeOut(duration: 0.08)) {
             headDip = 9
         }
@@ -538,6 +643,22 @@ struct PetView: View {
             guard token == pressToken else { return }
             withAnimation(.interpolatingSpring(stiffness: 240, damping: 12)) {
                 headDip = 0
+            }
+        }
+    }
+
+    // MARK: - 身体交互（只弹跳，不碰头部变脸）
+
+    private func handleBodyTap() {
+        showNextBubble()
+
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) {
+            bodyBounce = true
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.5)) {
+                bodyBounce = false
             }
         }
     }
