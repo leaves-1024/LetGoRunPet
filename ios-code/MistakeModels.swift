@@ -296,6 +296,22 @@ final class MistakeStore: ObservableObject {
         save()
     }
 
+    /// Today 的复习任务完成时调用。
+    /// 同一天已在错题详情标记过就跳过，避免「取消勾选再勾选」重复推进轮次。
+    /// 返回 (mistakeID, round)，让调用方接着发复习经验。
+    static func completeReviewTask(mistakeID: String) -> (UUID, Int)? {
+        guard let uuid = UUID(uuidString: mistakeID) else { return nil }
+        let store = MistakeStore()
+        guard let record = store.mistakes.first(where: { $0.id == uuid }) else { return nil }
+        if let reviewedAt = record.reviewedAt,
+           Calendar.current.isDateInToday(reviewedAt) {
+            return nil
+        }
+        let round = (record.reviewCount ?? 0) + 1
+        store.markReviewed(record)
+        return (record.id, round)
+    }
+
     /// 重新加入待复习：只清掉排期，**不回退轮次**。
     /// 轮次归零会让「复习 → 重新加入 → 复习」无限刷经验，所以轮次必须只增不减。
     func markNeedsReview(_ record: MistakeRecord) {
