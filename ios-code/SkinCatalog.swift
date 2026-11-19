@@ -102,6 +102,8 @@ struct SkinDefinition: Identifiable {
     let bodyName: String
     let headNormalName: String
     let headPressedName: String
+    /// 眨眼帧（可选）
+    let headBlinkName: String?
     let thumbName: String
     let tuning: SkinTuning
     /// 图层顺序（S2）。为空时退化成 S1 的三层结构。
@@ -112,6 +114,7 @@ struct SkinDefinition: Identifiable {
         case bodyName = "body"
         case headNormalName = "headNormal"
         case headPressedName = "headPressed"
+        case headBlinkName = "headBlink"
         case thumbName = "thumb"
         case tuning
         case layers
@@ -132,6 +135,8 @@ struct SkinAssets {
     let body: UIImage
     let headNormal: UIImage
     let headPressed: UIImage
+    /// 眨眼帧（没有则为 nil，待机不眨眼）
+    let headBlink: UIImage?
     /// 按 z 升序排好（小的先画）
     let layers: [LoadedLayer]
 }
@@ -155,6 +160,8 @@ final class SkinCatalog: ObservableObject {
     private var currentID: String?
     private var currentAssets: SkinAssets?
     private var thumbnailCache: [String: UIImage] = [:]
+    /// 图层附加帧（挂件眨眼等）的缓存
+    private var layerImageCache: [String: UIImage] = [:]
 
     private init() {
         loadDefinitions()
@@ -194,6 +201,7 @@ final class SkinCatalog: ObservableObject {
         bodyName: "pet_cat_body",
         headNormalName: "pet_cat_head_normal",
         headPressedName: "pet_cat_head_click",
+        headBlinkName: nil,
         thumbName: "",
         tuning: SkinTuning(fallback: true),
         layers: nil
@@ -294,9 +302,12 @@ final class SkinCatalog: ObservableObject {
 
         loaded.sort { ($0.layer?.z ?? 0) < ($1.layer?.z ?? 0) }
 
+        let headBlink = skin.headBlinkName.flatMap { loadImage(skin, name: $0) }
+
         return SkinAssets(body: body,
                           headNormal: headNormal,
                           headPressed: headPressed,
+                          headBlink: headBlink,
                           layers: loaded)
     }
 
@@ -319,6 +330,17 @@ final class SkinCatalog: ObservableObject {
         guard currentID != id else { return }
         currentAssets = nil
         currentID = nil
+    }
+
+    // MARK: 附加帧
+
+    /// 读某套皮肤目录下的任意一张图（如图层眨眼帧），带缓存
+    func image(named name: String, in skin: SkinDefinition) -> UIImage? {
+        let key = "\(skin.id)|\(name)"
+        if let cached = layerImageCache[key] { return cached }
+        guard let image = loadImage(skin, name: name) else { return nil }
+        layerImageCache[key] = image
+        return image
     }
 
     // MARK: 缩略图
