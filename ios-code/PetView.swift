@@ -91,7 +91,6 @@ struct DefaultPetCharacter: View {
         }
         .frame(width: 320, height: 320)
         .offset(y: dip)
-        .animation(.easeInOut(duration: 0.10), value: pressed)
         .drawingGroup()
     }
 }
@@ -139,7 +138,6 @@ struct CatPetCharacter: View {
         }
         .frame(width: 300, height: 340)
         .offset(y: dip)
-        .animation(.easeInOut(duration: 0.10), value: pressed)
         .drawingGroup()
     }
 
@@ -295,9 +293,9 @@ struct PetView: View {
 
     // MARK: - 宠物展示（ZStack：身体在底、头部在上）
 
-    /// 所有图层都常驻，只改透明度做切换，避免销毁重建导致的白屏/撕裂：
-    /// - 内置皮肤：橘猫 / 灰模两层叠放，淡入淡出
-    /// - 自定义部件：相册选了图才淡入，没选就淡出
+    /// 所有图层都常驻，切换时只改 opacity（瞬时切、无动画）：
+    /// - 图片一直在内存/视图树里，不做销毁重建，所以不会出现白屏或撕裂
+    /// - 同一时刻只有一层是可见的，两套皮肤不会叠在一起
     private var petStage: some View {
         ZStack {
             defaultPetView
@@ -307,8 +305,6 @@ struct PetView: View {
                 .opacity(hasAnyCustomImage ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .animation(.easeInOut(duration: 0.20), value: selectedSkin)
-        .animation(.easeInOut(duration: 0.20), value: hasAnyCustomImage)
         .frame(width: 300, height: 320)
         .contentShape(Rectangle())
     }
@@ -318,18 +314,15 @@ struct PetView: View {
         bodyImage != nil || headNormalImage != nil || headClickImage != nil
     }
 
-    /// 内置皮肤：两套形象常驻叠放，靠透明度切换（不再用 if/else 拆视图）。
-    /// 两层都用 easeOut 淡入淡出：开头变化快、结尾慢，两层重叠期更“实”，
-    /// 中间几乎不会透出背景色（线性曲线会在中点发白）。
+    /// 内置皮肤：两套形象都常驻图层，但同一时刻只有一套 opacity = 1，
+    /// 另一套为 0。切皮肤就是一次 opacity 切换，没有交叉淡变，所以不会叠影。
     private var defaultPetView: some View {
         ZStack {
             DefaultPetCharacter(pressed: isPressed, dip: headDip)
                 .opacity(selectedSkin == "cat" ? 0 : 1)
-                .animation(.easeOut(duration: 0.20), value: selectedSkin)
 
             CatPetCharacter(pressed: isPressed, dip: headDip)
                 .opacity(selectedSkin == "cat" ? 1 : 0)
-                .animation(.easeOut(duration: 0.20), value: selectedSkin)
         }
     }
 
@@ -362,7 +355,6 @@ struct PetView: View {
             }
             .scaleEffect(1.0)              // ← 头部缩放初始值（微调这里）
             .offset(y: -50 + headDip)      // ← 头部位置初始值（微调这里）
-            .animation(.easeInOut(duration: 0.10), value: isPressed)
         }
     }
 
@@ -386,7 +378,7 @@ struct PetView: View {
     }
 
     /// 循环切换默认皮肤：cat → official → cat
-    /// 动画交给 petStage 上的 .animation(value: selectedSkin)，这里直接改状态即可
+    /// 直接改状态：切换是瞬时的（不做淡入淡出，避免两套形象叠在一起）
     private var skinButton: some View {
         Button {
             selectedSkin = (selectedSkin == "cat") ? "official" : "cat"
@@ -524,9 +516,8 @@ struct PetView: View {
         // 系统音效 1104
         AudioServicesPlaySystemSound(1104)
 
-        withAnimation(.easeOut(duration: 0.08)) {
-            isPressed = true
-        }
+        // 瞬时换脸：两层图都常驻，只切 opacity，不会重建也不会叠影
+        isPressed = true
     }
 
     /// 手指松开：点击头淡回常态头；头部先向下沉一点做「惯性」，再用 spring 弹回。
@@ -535,10 +526,8 @@ struct PetView: View {
 
         showNextBubble()
 
-        // 变脸：两层图常驻，只走透明度，0.1s 交叉淡出，不存在重建空档
-        withAnimation(.easeInOut(duration: 0.10)) {
-            isPressed = false
-        }
+        // 瞬时切回常态头（图常驻，不重建）
+        isPressed = false
 
         // 回弹：先下沉，再由弹簧送回原位（spring 自带的过冲就是那下「弹」）
         withAnimation(.easeOut(duration: 0.08)) {
