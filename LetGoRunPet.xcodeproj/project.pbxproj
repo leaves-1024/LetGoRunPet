@@ -38,6 +38,7 @@
 		AC000000000000000000001D /* EventModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001D /* EventModels.swift */; };
 		AC000000000000000000001E /* ExpRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001E /* ExpRules.swift */; };
 		AC000000000000000000001F /* Skins in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001F /* Skins */; };
+		AC0000000000000000000020 /* ExpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000020 /* ExpStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -73,6 +74,7 @@
 		AB000000000000000000001D /* EventModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventModels.swift; sourceTree = "<group>"; };
 		AB000000000000000000001E /* ExpRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpRules.swift; sourceTree = "<group>"; };
 		AB000000000000000000001F /* Skins */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Skins; sourceTree = "<group>"; };
+		AB0000000000000000000020 /* ExpStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -148,6 +150,7 @@
 				AB0000000000000000000007 /* StatsView.swift */,
 				AB000000000000000000001D /* EventModels.swift */,
 				AB000000000000000000001E /* ExpRules.swift */,
+				AB0000000000000000000020 /* ExpStore.swift */,
 				AB000000000000000000001A /* SkinCatalog.swift */,
 				AB000000000000000000001B /* SkinCharacter.swift */,
 				AB000000000000000000001C /* SkinPickerView.swift */,
@@ -252,6 +255,7 @@
 				AC0000000000000000000008 /* Theme.swift in Sources */,
 				AC000000000000000000001D /* EventModels.swift in Sources */,
 				AC000000000000000000001E /* ExpRules.swift in Sources */,
+				AC0000000000000000000020 /* ExpStore.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
