@@ -39,7 +39,7 @@
         0.5,
         0.92
       ],
-      "amplitude": 5
+      "amplitude": 3
     },
     {
       "image": "BODY.png",
@@ -54,7 +54,7 @@
         0.5,
         0.9
       ],
-      "amplitude": 6,
+      "amplitude": 4,
       "mirrored": true
     },
     {
@@ -73,5 +73,6 @@
       "motion": "bob",
       "blinkImage": "head-top-blink.png"
     }
-  ]
+  ],
+  "headBlink": "HEAD3.png"
 }

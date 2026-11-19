@@ -39,7 +39,7 @@
         0.5,
         0.92
       ],
-      "amplitude": 5
+      "amplitude": 3
     },
     {
       "image": "body.png",
@@ -54,12 +54,13 @@
         0.5,
         0.9
       ],
-      "amplitude": 6
+      "amplitude": 4
     },
     {
       "image": "head1.png",
       "z": 4,
       "motion": "headFollow"
     }
-  ]
+  ],
+  "headBlink": "head3.png"
 }
