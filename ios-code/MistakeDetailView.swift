@@ -10,6 +10,8 @@ import SwiftUI
 import UIKit
 
 struct MistakeDetailView: View {
+    @EnvironmentObject var appStore: AppStore
+
     @ObservedObject var store: MistakeStore
     let record: MistakeRecord
     let onBack: () -> Void
@@ -257,7 +259,10 @@ struct MistakeDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Button {
+                // 先算这一轮是第几次，再标记：轮次单调递增，经验按轮次幂等发放
+                let nextRound = (record.reviewCount ?? 0) + 1
                 store.markReviewed(record)
+                _ = appStore.exp.review(mistakeID: record.id, round: nextRound)
             } label: {
                 Text(record.needsReview ? "标记为已复习" : "提前复习")
                     .font(.system(.footnote, design: .rounded).weight(.bold))

@@ -296,10 +296,11 @@ final class MistakeStore: ObservableObject {
         save()
     }
 
+    /// 重新加入待复习：只清掉排期，**不回退轮次**。
+    /// 轮次归零会让「复习 → 重新加入 → 复习」无限刷经验，所以轮次必须只增不减。
     func markNeedsReview(_ record: MistakeRecord) {
         guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
         mistakes[index].reviewedAt = nil
-        mistakes[index].reviewCount = 0
         save()
     }
 
