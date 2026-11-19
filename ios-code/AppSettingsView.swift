@@ -9,7 +9,7 @@ import SwiftUI
 
 struct AppSettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("appLanguage") private var appLanguage = "zh-Hant"
+    @AppStorage("appLanguage") private var appLanguage = ""
     @AppStorage("appTheme") private var appTheme = AppTheme.garden.rawValue
 
     var body: some View {
