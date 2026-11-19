@@ -24,5 +24,42 @@
       -49
     ]
   },
-  "thumb": "thumb.png"
+  "thumb": "thumb.png",
+  "layers": [
+    {
+      "image": "back.png",
+      "z": 0,
+      "motion": "none"
+    },
+    {
+      "image": "tail.png",
+      "z": 1,
+      "motion": "sway",
+      "pivot": [
+        0.5,
+        0.92
+      ],
+      "amplitude": 5
+    },
+    {
+      "image": "body.png",
+      "z": 2,
+      "motion": "breathe"
+    },
+    {
+      "image": "ear2.png",
+      "z": 3,
+      "motion": "twitch",
+      "pivot": [
+        0.5,
+        0.9
+      ],
+      "amplitude": 6
+    },
+    {
+      "image": "head1.png",
+      "z": 4,
+      "motion": "headFollow"
+    }
+  ]
 }
