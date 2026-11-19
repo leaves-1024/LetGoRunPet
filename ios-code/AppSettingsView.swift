@@ -98,13 +98,22 @@ struct AppSettingsView: View {
                 .font(.display(22))
                 .foregroundColor(.themeText)
 
+            // 空字串＝跟隨系統（L10n.languageCode 會回退到系統語言）。
+            // 四個選項用 segmented 會擠爆，所以改成 menu。
             Picker(selection: $appLanguage) {
-                Text("English").tag("en")
+                Text("跟隨系統").tag("")
                 Text("繁體中文").tag("zh-Hant")
+                Text("简体中文").tag("zh-Hans")
+                Text("English").tag("en")
             } label: {
                 Text(L10n.string("Language"))
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
+            .tint(.themeGreen)
+
+            Text("跟隨系統會使用手機的語言設定；手動選擇後會記住，可在這裡改回跟隨系統。")
+                .font(.caption)
+                .foregroundColor(.themeText.opacity(0.55))
         }
     }
 }
