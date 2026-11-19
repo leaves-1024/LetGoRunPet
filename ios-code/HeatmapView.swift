@@ -73,12 +73,11 @@ struct HeatmapView: View {
         func level(for minutes: Int) -> Int {
             guard minutes > 0 else { return 0 }
             guard sortedNonZero.count >= 5 else {
-                switch minutes {
-                case ..<16: return 1
-                case ..<46: return 2
-                case ..<91: return 3
-                default: return 4
-                }
+                // 样本太少时分位数没有意义，改用绝对阈值（避免 20 分钟就判成最深色）
+                if minutes < 16 { return 1 }
+                if minutes < 46 { return 2 }
+                if minutes < 91 { return 3 }
+                return 4
             }
             func percentile(_ p: Double) -> Double {
                 let index = Int((Double(sortedNonZero.count - 1) * p).rounded())

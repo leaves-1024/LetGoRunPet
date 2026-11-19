@@ -607,6 +607,11 @@ struct PetView: View {
             }
         }
 
+        // 普通点按：松手时出气泡（摸头的气泡已经在 enterPetted 里出过，不覆盖）
+        if !isPetted {
+            showNextBubble()
+        }
+
         isHeadDown = false
         withAnimation(.easeInOut(duration: 0.1)) {
             isPressed = false

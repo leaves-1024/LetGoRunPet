@@ -106,9 +106,11 @@ final class GoogleAuthService: NSObject {
             session.prefersEphemeralWebBrowserSession = true
             self.session = session
 
-            // ASWebAuthenticationSession 必须在主线程启动
+            // ASWebAuthenticationSession 必须在主线程启动；启动失败要立刻抛错，否则界面会一直转圈
             DispatchQueue.main.async {
-                session.start()
+                if !session.start() {
+                    continuation.resume(throwing: GoogleAuthError.badResponse)
+                }
             }
         }
 
