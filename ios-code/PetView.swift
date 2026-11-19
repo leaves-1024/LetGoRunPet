@@ -71,16 +71,28 @@ struct DefaultPlaceholderView: View {
     }
 }
 
-/// 官方灰模的整体形象：两层素材共用同一张 800×800 画布，直接叠放即可对齐
+/// 官方灰模的整体形象：两层素材共用同一张 800×800 画布，直接叠放即可对齐。
+/// 常态头一直铺在底层，点击头常驻上层只动透明度，避免图片销毁重建导致闪烁。
 struct DefaultPetCharacter: View {
     let pressed: Bool
+    /// 松手回弹的额外位移（正数下移）
+    var dip: CGFloat = 0
 
     var body: some View {
         ZStack {
             DefaultPlaceholderView(part: .body)
-            DefaultPlaceholderView(part: pressed ? .headPressed : .headNormal)
+
+            // 底层：常态头
+            DefaultPlaceholderView(part: .headNormal)
+
+            // 上层：点击头，只改透明度
+            DefaultPlaceholderView(part: .headPressed)
+                .opacity(pressed ? 1 : 0)
         }
         .frame(width: 320, height: 320)
+        .offset(y: dip)
+        .animation(.easeInOut(duration: 0.10), value: pressed)
+        .drawingGroup()
     }
 }
 
@@ -90,6 +102,8 @@ struct DefaultPetCharacter: View {
 /// AI 素材在画布里不一定完全对齐，微调下面「调参区」即可。
 struct CatPetCharacter: View {
     let pressed: Bool
+    /// 松手回弹的额外位移（正数下移）
+    var dip: CGFloat = 0
 
     // ===== 调参区（改这里）=====
 
@@ -115,14 +129,27 @@ struct CatPetCharacter: View {
                 .scaleEffect(bodyScale)
                 .offset(bodyOffset)
 
-            Image(pressed ? "pet_cat_head_click" : "pet_cat_head_normal")
-                .resizable()
-                .scaledToFit()
-                .frame(width: canvasSize, height: canvasSize)
-                .scaleEffect(headScale)
-                .offset(headOffset)
+            // 头部的两张图常驻，只切透明度：
+            // 底层常态头一直亮着，上层点击头 0→1 淡入，不会有销毁重建的空档
+            headImage("pet_cat_head_normal")
+                .opacity(1)
+
+            headImage("pet_cat_head_click")
+                .opacity(pressed ? 1 : 0)
         }
         .frame(width: 300, height: 340)
+        .offset(y: dip)
+        .animation(.easeInOut(duration: 0.10), value: pressed)
+        .drawingGroup()
+    }
+
+    private func headImage(_ name: String) -> some View {
+        Image(name)
+            .resizable()
+            .scaledToFit()
+            .frame(width: canvasSize, height: canvasSize)
+            .scaleEffect(headScale)
+            .offset(headOffset)
     }
 }
 
@@ -186,8 +213,10 @@ struct PetView: View {
     @State private var isPressed = false
     /// 手指是否正按在宠物上（DragGesture 的按压态，抬起/被打断时自动复位）
     @GestureState private var isPressing = false
-    /// 连点时作废上一次「延迟复位」任务用
+    /// 连点/回弹时作废上一轮延时任务用
     @State private var pressToken = 0
+    /// 松手回弹的头部位移（0 = 原位）
+    @State private var headDip: CGFloat = 0
     @State private var bubbleText: String?
     @State private var bubbleID = UUID()
     @State private var pendingAbsenceDays: Int?
@@ -266,69 +295,74 @@ struct PetView: View {
 
     // MARK: - 宠物展示（ZStack：身体在底、头部在上）
 
+    /// 所有图层都常驻，只改透明度做切换，避免销毁重建导致的白屏/撕裂：
+    /// - 内置皮肤：橘猫 / 灰模两层叠放，淡入淡出
+    /// - 自定义部件：相册选了图才淡入，没选就淡出
     private var petStage: some View {
         ZStack {
-            if !hasAnyCustomImage {
-                // 未选任何相册图片：按 selectedSkin 显示默认皮肤
-                defaultPetView
-                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
-            } else {
-                // 底层：身体
-                if let bodyImage {
-                    Image(uiImage: bodyImage)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 250, height: 250)
-                } else {
-                    DefaultPlaceholderView(part: .body)
-                        .frame(width: 230, height: 250)
-                }
+            defaultPetView
+                .opacity(hasAnyCustomImage ? 0 : 1)
 
-                // 上层：头部
-                headView
-                    .scaleEffect(1.0)          // ← 头部缩放初始值（微调这里）
-                    .offset(y: -50)            // ← 头部位置初始值（微调这里）
-            }
+            customPetView
+                .opacity(hasAnyCustomImage ? 1 : 0)
+                .allowsHitTesting(false)
         }
+        .animation(.easeInOut(duration: 0.20), value: selectedSkin)
+        .animation(.easeInOut(duration: 0.20), value: hasAnyCustomImage)
         .frame(width: 300, height: 320)
         .contentShape(Rectangle())
     }
 
-    /// 三个部件是否都还没选图
+    /// 三个部件是否至少选了一张图
     private var hasAnyCustomImage: Bool {
         bodyImage != nil || headNormalImage != nil || headClickImage != nil
     }
 
-    /// 默认皮肤（无任何自定义图片时）
-    @ViewBuilder
+    /// 内置皮肤：两套形象常驻叠放，靠透明度切换（不再用 if/else 拆视图）。
+    /// 两层都用 easeOut 淡入淡出：开头变化快、结尾慢，两层重叠期更“实”，
+    /// 中间几乎不会透出背景色（线性曲线会在中点发白）。
     private var defaultPetView: some View {
-        switch selectedSkin {
-        case "official":
-            DefaultPetCharacter(pressed: isPressed)
-        default:
-            CatPetCharacter(pressed: isPressed)
+        ZStack {
+            DefaultPetCharacter(pressed: isPressed, dip: headDip)
+                .opacity(selectedSkin == "cat" ? 0 : 1)
+                .animation(.easeOut(duration: 0.20), value: selectedSkin)
+
+            CatPetCharacter(pressed: isPressed, dip: headDip)
+                .opacity(selectedSkin == "cat" ? 1 : 0)
+                .animation(.easeOut(duration: 0.20), value: selectedSkin)
         }
     }
 
-    @ViewBuilder
-    private var headView: some View {
-        if isPressed {
-            if let headClickImage {
-                headImage(headClickImage)
-            } else if let headNormalImage {
-                // 没配点击头时沿用常态头，避免按下瞬间闪白膜
-                headImage(headNormalImage)
+    /// 自定义部件：身体 + 双层头部（常态在底、点击头在上，只切透明度）
+    private var customPetView: some View {
+        ZStack {
+            if let bodyImage {
+                Image(uiImage: bodyImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 250, height: 250)
             } else {
-                DefaultPlaceholderView(part: .headPressed)
-                    .frame(width: 150, height: 150)
+                DefaultPlaceholderView(part: .body)
+                    .frame(width: 230, height: 250)
             }
-        } else {
-            if let headNormalImage {
-                headImage(headNormalImage)
-            } else {
-                DefaultPlaceholderView(part: .headNormal)
-                    .frame(width: 150, height: 150)
+
+            ZStack {
+                if let headNormalImage {
+                    headImage(headNormalImage)
+                } else {
+                    DefaultPlaceholderView(part: .headNormal)
+                        .frame(width: 150, height: 150)
+                }
+
+                // 没配点击头时沿用常态头，按下不会闪白膜
+                if let clickImage = headClickImage ?? headNormalImage {
+                    headImage(clickImage)
+                        .opacity(isPressed ? 1 : 0)
+                }
             }
+            .scaleEffect(1.0)              // ← 头部缩放初始值（微调这里）
+            .offset(y: -50 + headDip)      // ← 头部位置初始值（微调这里）
+            .animation(.easeInOut(duration: 0.10), value: isPressed)
         }
     }
 
@@ -352,11 +386,10 @@ struct PetView: View {
     }
 
     /// 循环切换默认皮肤：cat → official → cat
+    /// 动画交给 petStage 上的 .animation(value: selectedSkin)，这里直接改状态即可
     private var skinButton: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                selectedSkin = (selectedSkin == "cat") ? "official" : "cat"
-            }
+            selectedSkin = (selectedSkin == "cat") ? "official" : "cat"
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath")
                 .font(.system(size: 17, weight: .semibold))
@@ -471,7 +504,7 @@ struct PetView: View {
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
-    // MARK: - 按压交互（按住保持点击头，松手延迟 0.25s 复位）
+    // MARK: - 按压交互（按住保持点击头，松手弹性回弹）
 
     /// 用 DragGesture(minimumDistance: 0) 区分「按下」和「松开」；
     /// @GestureState 在抬手/手势被打断时自动复位，不必自己兜底。
@@ -483,9 +516,9 @@ struct PetView: View {
             }
     }
 
-    /// 手指按下：立刻换点击头 + 播系统音效
+    /// 手指按下：点击头淡入 + 播系统音效
     private func handlePressDown() {
-        // 作废还没执行的复位任务，避免连点时被上一次的延时复位提前打断
+        // 作废还没弹完的回弹任务，避免连点时被上一轮打断
         pressToken &+= 1
 
         // 系统音效 1104
@@ -496,16 +529,26 @@ struct PetView: View {
         }
     }
 
-    /// 手指松开：气泡立刻出，头部停留 0.25s 再平滑变回常态头
+    /// 手指松开：点击头淡回常态头；头部先向下沉一点做「惯性」，再用 spring 弹回。
     private func handlePressUp() {
         let token = pressToken
 
         showNextBubble()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        // 变脸：两层图常驻，只走透明度，0.1s 交叉淡出，不存在重建空档
+        withAnimation(.easeInOut(duration: 0.10)) {
+            isPressed = false
+        }
+
+        // 回弹：先下沉，再由弹簧送回原位（spring 自带的过冲就是那下「弹」）
+        withAnimation(.easeOut(duration: 0.08)) {
+            headDip = 9
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
             guard token == pressToken else { return }
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isPressed = false
+            withAnimation(.interpolatingSpring(stiffness: 240, damping: 12)) {
+                headDip = 0
             }
         }
     }
