@@ -2,7 +2,7 @@
 //  CalendarView.swift
 //  LetGoRunPet
 //
-//  Scope: Today upgrade from the redesign PDF 窶・a month calendar plus a 24-hour
+//  Scope: Today upgrade from the redesign PDF — a month calendar plus a 24-hour
 //  timeline for the selected day, presented as a sheet. Read-only over
 //  GoalStorage: no new persistence, no model changes, no asset changes.
 //  Tapping a timeline block pushes the existing FocusView.
@@ -576,14 +576,14 @@ struct CalendarHubView: View {
     private func subtitle(for goal: Goal) -> String {
         let range = timeRangeText(for: goal)
         let subject = goal.subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        return subject.isEmpty ? range : "\(subject) ﾂｷ \(range)"
+        return subject.isEmpty ? range : "\(subject) · \(range)"
     }
 
     private func timeRangeText(for goal: Goal) -> String {
         let end = goal.startTime.addingTimeInterval(TimeInterval(max(goal.estimatedMinutes, 5) * 60))
         let start = CalendarHubView.timeFormatter.string(from: goal.startTime)
         let finish = CalendarHubView.timeFormatter.string(from: end)
-        return "\(start) 窶・\(finish)"
+        return "\(start) – \(finish)"
     }
 
     private func accessibilityText(for slot: Slot) -> String {
@@ -672,7 +672,7 @@ struct CalendarHubView: View {
     }
 
     private static var weekdaySymbols: [String] {
-        L10n.isChinese ? ["荳", "莠・, "荳・, "蝗・, "莠・, "蜈ｭ", "譌･"]
+        L10n.isChinese ? ["一", "二", "三", "四", "五", "六", "日"]
                        : ["M", "T", "W", "T", "F", "S", "S"]
     }
 

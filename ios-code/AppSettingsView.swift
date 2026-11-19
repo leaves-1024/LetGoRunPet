@@ -100,7 +100,7 @@ struct AppSettingsView: View {
 
             Picker(selection: $appLanguage) {
                 Text("English").tag("en")
-                Text("郢・ｫ比ｸｭ譁・).tag("zh-Hant")
+                Text("繁體中文").tag("zh-Hant")
             } label: {
                 Text(L10n.string("Language"))
             }
