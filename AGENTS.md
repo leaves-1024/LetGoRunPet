@@ -10,10 +10,27 @@
 ## 0. 铁律（最高优先级）
 
 1. **只在 Leaves 指定的分支工作**，不许直接改 `main`（除非 Leaves 明确说「在 main 上提交」）。
-2. **禁区文件无明确指令不许碰**：`Theme.swift`、`MockData.swift`、`ContentView.swift`、`.xcodeproj` 工程设置、`.gitignore`。
+2. **共享底层 = 只许追加，不许修改**（见 0.1 的三档表）：改已有内容必须 Leaves 点名授权。
 3. **一次只改一个文件**（新建文件除外），改完验证再下一个。
 4. **合并由 Leaves 独占**：Agent 不许自己 `git merge`，不许 `git push` 到 `main`（除非 Leaves 明确授权）。
 5. **改崩了先停下**，不许在烂摊子上继续叠代码。
+6. **推之前必 pull**：`git pull --rebase origin 测试`；**禁止 `git push -f`**（会冲掉别人的提交）。
+7. **新文件必须登记进 `project.pbxproj`**，否则等于没参与编译（已在 `测试` 上踩过：三个 Swift 文件只躺在磁盘里）。
+8. **文件编码统一 UTF-8**。Windows 下务必确认编辑器不会把中文存成 Big5/CP950，
+   否则会出现「字符串未闭合 + 乱码」这种必挂编译的提交。
+
+---
+
+## 0.1 三档文件权限（替代原来的"禁区"一刀切）
+
+| 档位 | 文件 | 规则 |
+|---|---|---|
+| **A 共享底层** | `Theme.swift`、`MockData.swift`、`ContentView.swift` | **可以追加**（append-only，如新增一个 enum、一处入口）；**不许改已有内容**；改已有内容要先在群里说一声 |
+| **B 工程配置** | `.xcodeproj/project.pbxproj`、`.gitignore` | 只有 Leaves 改；其他人要加文件，把改动和说明发给 Leaves |
+| **C 个人文件** | 各人负责的 View（Yin：Focus/Today；Hang：Map；Pun：错题本） | 自由改，推前先 `pull --rebase` |
+
+**当前例外**：`L10n` 已从 `Theme.swift` 迁到独立的 `ios-code/L10n.swift`（commit `cf7ff7b`），
+今后语言/文案相关改动请改 `L10n.swift`，不要再往 `Theme.swift` 里塞。
 
 ---
 
