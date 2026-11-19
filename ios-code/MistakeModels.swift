@@ -412,7 +412,9 @@ final class MistakeStore: ObservableObject {
             let data = try encoder.encode(mistakes)
             try data.write(to: fileURL, options: .atomic)
             lastError = nil
-            NotificationCenter.default.post(name: .mistakesDidChange, object: nil)
+            // 帶上 self，讓監聽端可以忽略「自己存檔」造成的 reload，
+            // 否則會在 SwiftUI 的 view update 中改 @Published、出現 runtime 警告。
+            NotificationCenter.default.post(name: .mistakesDidChange, object: self)
             return true
         } catch {
             lastError = "保存错题本失败：\(error.localizedDescription)"
