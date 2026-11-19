@@ -71,8 +71,13 @@ struct MistakeDetailView: View {
                             isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
             Button("删除", role: .destructive) {
-                store.delete(record)
-                onBack()
+                // 刪檔失敗就不要離開這一頁，否則使用者以為刪掉了、其實還在。
+                if store.delete(record) {
+                    onBack()
+                } else {
+                    planMessage = store.lastError ?? "删除失败，请稍后再试。"
+                    showPlanAlert = true
+                }
             }
             Button("取消", role: .cancel) { }
         } message: {
