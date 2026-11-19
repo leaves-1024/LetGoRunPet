@@ -32,6 +32,12 @@
 		AC0000000000000000000017 /* PlaceNoteEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000017 /* PlaceNoteEditor.swift */; };
 		AC0000000000000000000018 /* MistakeCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000018 /* MistakeCropView.swift */; };
 		AC0000000000000000000019 /* DefaultPet in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000019 /* DefaultPet */; };
+		AC000000000000000000001A /* SkinCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001A /* SkinCatalog.swift */; };
+		AC000000000000000000001B /* SkinCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001B /* SkinCharacter.swift */; };
+		AC000000000000000000001C /* SkinPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001C /* SkinPickerView.swift */; };
+		AC000000000000000000001D /* EventModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001D /* EventModels.swift */; };
+		AC000000000000000000001E /* ExpRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001E /* ExpRules.swift */; };
+		AC000000000000000000001F /* Skins in Resources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001F /* Skins */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -61,6 +67,12 @@
 		AB0000000000000000000017 /* PlaceNoteEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceNoteEditor.swift; sourceTree = "<group>"; };
 		AB0000000000000000000018 /* MistakeCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeCropView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000019 /* DefaultPet */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/DefaultPet; sourceTree = "<group>"; };
+		AB000000000000000000001A /* SkinCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinCatalog.swift; sourceTree = "<group>"; };
+		AB000000000000000000001B /* SkinCharacter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinCharacter.swift; sourceTree = "<group>"; };
+		AB000000000000000000001C /* SkinPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinPickerView.swift; sourceTree = "<group>"; };
+		AB000000000000000000001D /* EventModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventModels.swift; sourceTree = "<group>"; };
+		AB000000000000000000001E /* ExpRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpRules.swift; sourceTree = "<group>"; };
+		AB000000000000000000001F /* Skins */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Skins; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +93,7 @@
 				3F280D493093210600F9B9C5 /* LetGoRunPet */,
 				3F280D483093210600F9B9C5 /* Products */,
 				AB0000000000000000000019 /* DefaultPet */,
+				AB000000000000000000001F /* Skins */,
 			);
 			sourceTree = "<group>";
 		};
@@ -133,6 +146,11 @@
 				AB0000000000000000000015 /* PlaceRouteView.swift */,
 				AB0000000000000000000016 /* PlaceSearchService.swift */,
 				AB0000000000000000000007 /* StatsView.swift */,
+				AB000000000000000000001D /* EventModels.swift */,
+				AB000000000000000000001E /* ExpRules.swift */,
+				AB000000000000000000001A /* SkinCatalog.swift */,
+				AB000000000000000000001B /* SkinCharacter.swift */,
+				AB000000000000000000001C /* SkinPickerView.swift */,
 				AB0000000000000000000008 /* Theme.swift */,
 			);
 			path = "ios-code";
@@ -199,6 +217,7 @@
 				3F280D523093210700F9B9C5 /* Preview Assets.xcassets in Resources */,
 				3F280D4F3093210700F9B9C5 /* Assets.xcassets in Resources */,
 				AC0000000000000000000019 /* DefaultPet in Resources */,
+				AC000000000000000000001F /* Skins in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,6 +250,11 @@
 				AC0000000000000000000016 /* PlaceSearchService.swift in Sources */,
 				AC0000000000000000000007 /* StatsView.swift in Sources */,
 				AC0000000000000000000008 /* Theme.swift in Sources */,
+				AC000000000000000000001D /* EventModels.swift in Sources */,
+				AC000000000000000000001E /* ExpRules.swift in Sources */,
+				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
+				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
+				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

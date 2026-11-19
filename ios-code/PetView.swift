@@ -71,142 +71,6 @@ struct DefaultPlaceholderView: View {
     }
 }
 
-/// 官方灰模的整体形象：两层素材共用同一张 800×800 画布，直接叠放即可对齐。
-/// 常态头一直铺在底层，点击头常驻上层只动透明度，避免图片销毁重建导致闪烁。
-/// 头 / 身各自有独立命中区：点头只变脸，点身体只弹跳，互不触发。
-struct DefaultPetCharacter: View {
-    let pressed: Bool
-    var onHeadDown: () -> Void = {}
-    var onHeadUp: () -> Void = {}
-    var onBody: () -> Void = {}
-
-    /// 头部命中圆的直径 / 圆心纵向偏移（调参用）
-    private let headHitSize: CGFloat = 230
-    private let headHitOffsetY: CGFloat = -55
-
-    var body: some View {
-        ZStack {
-            // ---- 视觉层（点不到，合批在外层做）----
-            ZStack {
-                DefaultPlaceholderView(part: .body)
-
-                // 底层：常态头
-                DefaultPlaceholderView(part: .headNormal)
-
-                // 上层：点击头，只改透明度，同一皮肤内的柔和过渡
-                DefaultPlaceholderView(part: .headPressed)
-                    .opacity(pressed ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.1), value: pressed)
-            }
-            .allowsHitTesting(false)
-
-            // ---- 交互层：身体铺底，头部圆形盖在上面 ----
-            Color.clear
-                .contentShape(Rectangle())
-                .gesture(TapGesture().onEnded { onBody() })
-
-            Color.clear
-                .frame(width: headHitSize, height: headHitSize)
-                .contentShape(Circle())
-                .offset(y: headHitOffsetY)
-                .gesture(headGesture)
-        }
-        .frame(width: 320, height: 320)
-        // 注意：这里不要再加 .drawingGroup()。
-        // 它按「布局尺寸」开离屏缓冲区，而本角色的头部/身体是靠 offset 画到边界外的，
-        // 一加就会被裁掉（橘猫耳朵、爪子被切就是这么来的）。
-        // 这里的动画只是 opacity / scale，SwiftUI 本身就用 GPU 合成，不需要合批。
-    }
-
-    private var headGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { _ in onHeadDown() }
-            .onEnded { _ in onHeadUp() }
-    }
-}
-
-// MARK: - 橘猫素材（Assets.xcassets）
-
-/// 三张 500×500 素材拼合的橘猫。
-/// AI 素材在画布里不一定完全对齐，微调下面「调参区」即可。
-struct CatPetCharacter: View {
-    let pressed: Bool
-    // ===== 调参区（改这里）=====
-
-    /// 每张图渲染的边长（500×500 画布等比缩放）
-    private let canvasSize: CGFloat = 230
-
-    /// 身体：缩放 + 位移
-    private let bodyScale: CGFloat = 1.0
-    private let bodyOffset = CGSize(width: 0, height: 55)
-
-    /// 头部：缩放 + 位移（主要微调这两项）
-    private let headScale: CGFloat = 1.0
-    private let headOffset = CGSize(width: 0, height: -81)
-
-    // ==========================
-
-    var onHeadDown: () -> Void = {}
-    var onHeadUp: () -> Void = {}
-    var onBody: () -> Void = {}
-
-    /// 头部命中圆的直径（头部图片 230pt 画布，角色本体约 200pt）
-    private let headHitSize: CGFloat = 210
-
-    var body: some View {
-        ZStack {
-            // ---- 视觉层 ----
-            ZStack {
-                Image("pet_cat_body")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: canvasSize, height: canvasSize)
-                    .scaleEffect(bodyScale)
-                    .offset(bodyOffset)
-
-                // 头部的两张图常驻，只切透明度：
-                // 底层常态头一直亮着，上层点击头 0→1 淡入，不会有销毁重建的空档
-                headImage("pet_cat_head_normal")
-
-                headImage("pet_cat_head_click")
-                    .opacity(pressed ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.1), value: pressed)
-            }
-            .allowsHitTesting(false)
-
-            // ---- 交互层 ----
-            Color.clear
-                .contentShape(Rectangle())
-                .gesture(TapGesture().onEnded { onBody() })
-
-            Color.clear
-                .frame(width: headHitSize, height: headHitSize)
-                .contentShape(Circle())
-                .offset(y: headOffset.height)
-                .gesture(headGesture)
-        }
-        .frame(width: 300, height: 340)
-        // 注意：这里不要再加 .drawingGroup()。
-        // 内容高度实际约 366pt（头 -81 / 身 +55 的 offset），大于 340 的 frame，
-        // 一旦开离屏缓冲区就会被裁掉上下各 13pt。动画只有 opacity/scale，不需要合批。
-    }
-
-    private var headGesture: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { _ in onHeadDown() }
-            .onEnded { _ in onHeadUp() }
-    }
-
-    private func headImage(_ name: String) -> some View {
-        Image(name)
-            .resizable()
-            .scaledToFit()
-            .frame(width: canvasSize, height: canvasSize)
-            .scaleEffect(headScale)
-            .offset(headOffset)
-    }
-}
-
 // MARK: - 应用内气泡
 
 /// 深色半透明圆角气泡 + 小尾巴 + 白字
@@ -252,8 +116,13 @@ struct BubbleTailShape: Shape {
 struct PetView: View {
     @EnvironmentObject var store: AppStore
 
-    /// 默认皮肤：cat = 橘猫素材，official = BUG-Clicker 灰模
+    /// 当前皮肤 id（新键）
+    @AppStorage("selectedSkinID") private var selectedSkinID: String = ""
+    /// 旧键：只读，用于把老用户的选择迁移过来（cat / official）
     @AppStorage("selectedDefaultSkin") private var selectedSkin: String = "cat"
+
+    /// 自定义图片功能开关：方案 B —— 暂时关闭，代码保留，随时可开
+    private let customSkinEnabled = false
 
     // MARK: 三部件沙盒路径
     @AppStorage("customBodyPath") private var customBodyPath: String = ""
@@ -278,6 +147,12 @@ struct PetView: View {
     @State private var bubbleID = UUID()
     @State private var pendingAbsenceDays: Int?
     @State private var showCustomize = false
+    @State private var showSkinPicker = false
+
+    /// 当前皮肤的三张图（只常驻一套，切换时由 SkinCatalog 释放旧的）
+    @State private var skinAssets: SkinAssets?
+    /// 切皮肤时的入场缩放
+    @State private var skinScale: CGFloat = 1.0
 
     @State private var bodyImage: UIImage?
     @State private var headNormalImage: UIImage?
@@ -324,8 +199,12 @@ struct PetView: View {
             topButtons
         }
         .onAppear {
-            loadCustomImages()
+            if customSkinEnabled { loadCustomImages() }
+            syncSkinAssets()
             prepareAbsenceRecord()
+        }
+        .onChange(of: selectedSkinID) { _ in
+            syncSkinAssets()
         }
         .onChange(of: hasAnyCustomImage) { hasCustom in
             guard hasCustom else { return }
@@ -355,54 +234,73 @@ struct PetView: View {
     // MARK: - 宠物展示（身体在底、头部在上；头/身交互区各自独立）
 
     /// 视觉层与交互层分离：
-    /// - 皮肤切换：旧皮肤瞬隐，新皮肤从 0.9 弹簧放大 + 淡入（不做交叉淡变，不叠影）
+    /// - 皮肤切换：旧皮肤瞬隐（靠 .id 重建），新皮肤从 0.9 弹簧放大（不做交叉淡变，不叠影）
     /// - 头 / 身：命中区各自绑定手势，点头只变脸，点身体只弹跳
     private var petStage: some View {
         ZStack {
             ZStack {
-                // 内置皮肤：两套常驻，靠 opacity + scale 切换
-                DefaultPetCharacter(
-                    pressed: isPressed,
-                    onHeadDown: handleHeadDown,
-                    onHeadUp: handleHeadUp,
-                    onBody: handleBodyTap
-                )
-                .opacity(selectedSkin == "cat" ? 0 : 1)
-                .scaleEffect(selectedSkin == "cat" ? 0.9 : 1.0)
-                .animation(selectedSkin == "cat" ? nil : skinSpring, value: selectedSkin)
-                .opacity(hasAnyCustomImage ? 0 : 1)
-                .allowsHitTesting(!hasAnyCustomImage && selectedSkin != "cat")
+                // 统一渲染：所有内置皮肤都走 SkinCharacter + SkinDefinition 的调参
+                if let skinAssets {
+                    SkinCharacter(
+                        skin: currentSkin,
+                        assets: skinAssets,
+                        pressed: isPressed,
+                        onHeadDown: handleHeadDown,
+                        onHeadUp: handleHeadUp,
+                        onBody: handleBodyTap
+                    )
+                    .id(currentSkin.id)
+                    .scaleEffect(skinScale)
+                }
 
-                CatPetCharacter(
-                    pressed: isPressed,
-                    onHeadDown: handleHeadDown,
-                    onHeadUp: handleHeadUp,
-                    onBody: handleBodyTap
-                )
-                .opacity(selectedSkin == "cat" ? 1 : 0)
-                .scaleEffect(selectedSkin == "cat" ? 1.0 : 0.9)
-                .animation(selectedSkin == "cat" ? skinSpring : nil, value: selectedSkin)
-                .opacity(hasAnyCustomImage ? 0 : 1)
-                .allowsHitTesting(!hasAnyCustomImage && selectedSkin == "cat")
-
-                // 自定义部件：选完图后从 0.9 弹簧入场
-                customPetView
-                    .opacity(hasAnyCustomImage ? 1 : 0)
-                    .scaleEffect(customScale)
-                    .allowsHitTesting(hasAnyCustomImage)
+                // 自定义部件（功能暂时关闭，见 customSkinEnabled）
+                if customSkinEnabled && hasAnyCustomImage {
+                    customPetView
+                        .scaleEffect(customScale)
+                }
             }
             .scaleEffect(bodyBounce ? 1.05 : 1.0)
         }
         .frame(width: 300, height: 320)
     }
 
-    private var skinSpring: Animation {
-        .spring(response: 0.35, dampingFraction: 0.8)
+    /// 当前皮肤（缺素材时回落到出厂默认）
+    private var currentSkin: SkinDefinition {
+        SkinCatalog.shared.definition(id: resolvedSkinID) ?? SkinCatalog.shared.defaultDefinition
     }
 
-    /// 三个部件是否至少选了一张图
+    /// 新键优先；没有就沿用旧键（cat / official），保证老用户的选择不被重置
+    private var resolvedSkinID: String {
+        if !selectedSkinID.isEmpty { return selectedSkinID }
+        return selectedSkin.isEmpty ? SkinCatalog.defaultID : selectedSkin
+    }
+
+    /// 同步当前皮肤的图片：装了就加载，没装就回落到默认皮肤并提示一次
+    private func syncSkinAssets() {
+        let catalog = SkinCatalog.shared
+        let skin = currentSkin
+
+        if catalog.isInstalled(skin), let assets = catalog.assets(for: skin) {
+            skinAssets = assets
+            if selectedSkinID != skin.id { selectedSkinID = skin.id }
+        } else {
+            let fallback = catalog.defaultDefinition
+            skinAssets = catalog.assets(for: fallback)
+            if selectedSkinID != fallback.id { selectedSkinID = fallback.id }
+        }
+
+        // 入场：0.9 → 1.0 弹簧
+        skinScale = 0.9
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                skinScale = 1.0
+            }
+        }
+    }
+
+    /// 三个部件是否至少选了一张图（功能关闭时恒为 false，整套自定义分支不参与布局）
     private var hasAnyCustomImage: Bool {
-        bodyImage != nil || headNormalImage != nil || headClickImage != nil
+        customSkinEnabled && (bodyImage != nil || headNormalImage != nil || headClickImage != nil)
     }
 
     /// 自定义部件：身体 + 双层头部，头 / 身命中区同样独立
@@ -475,13 +373,12 @@ struct PetView: View {
         .padding(.trailing, 20)
     }
 
-    /// 循环切换默认皮肤：cat → official → cat
-    /// 直接改状态：切换是瞬时的（不做淡入淡出，避免两套形象叠在一起）
+    /// 打开皮肤选择器（4 套内置皮肤，缺素材的显示为「未安装」）
     private var skinButton: some View {
         Button {
-            selectedSkin = (selectedSkin == "cat") ? "official" : "cat"
+            showSkinPicker = true
         } label: {
-            Image(systemName: "arrow.triangle.2.circlepath")
+            Image(systemName: "paintpalette.fill")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(Color.themeText)
                 .frame(width: 44, height: 44)
@@ -492,30 +389,36 @@ struct PetView: View {
                 )
                 .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
         }
-        .accessibilityLabel("切换默认皮肤")
+        .accessibilityLabel("选择皮肤")
+        .sheet(isPresented: $showSkinPicker) {
+            SkinPickerView(selectedID: $selectedSkinID)
+        }
     }
 
-    // MARK: - 自定义入口
+    // MARK: - 自定义入口（方案 B：暂时关闭，保留代码）
 
+    @ViewBuilder
     private var customizeButton: some View {
-        Button {
-            showCustomize = true
-        } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(Color.themeText)
-                .frame(width: 44, height: 44)
-                .background(Color.themeCard)
-                .clipShape(Circle())
-                .overlay(
-                    Circle().stroke(Color.themeBorder, lineWidth: 2)
-                )
-                .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
-        }
-        .accessibilityLabel("自定义宠物")
-        .sheet(isPresented: $showCustomize) {
-            PetCustomizeSheet { image, key in
-                saveImageToSandbox(image, key: key)
+        if customSkinEnabled {
+            Button {
+                showCustomize = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(Color.themeText)
+                    .frame(width: 44, height: 44)
+                    .background(Color.themeCard)
+                    .clipShape(Circle())
+                    .overlay(
+                        Circle().stroke(Color.themeBorder, lineWidth: 2)
+                    )
+                    .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
+            }
+            .accessibilityLabel("自定义宠物")
+            .sheet(isPresented: $showCustomize) {
+                PetCustomizeSheet { image, key in
+                    saveImageToSandbox(image, key: key)
+                }
             }
         }
     }

@@ -1,0 +1,28 @@
+{
+  "id": "official",
+  "displayName": "灰模",
+  "canvas": 320,
+  "source": "bundle",
+  "dir": "DefaultPet",
+  "body": "body.png",
+  "headNormal": "head1.png",
+  "headPressed": "head2.png",
+  "tuning": {
+    "bodyScale": 1.0,
+    "bodyOffset": [
+      0,
+      0
+    ],
+    "headScale": 1.0,
+    "headOffset": [
+      0,
+      0
+    ],
+    "hitSize": 230,
+    "hitOffset": [
+      0,
+      -55
+    ]
+  },
+  "thumb": "thumb.png"
+}
