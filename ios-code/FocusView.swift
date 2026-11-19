@@ -4,15 +4,14 @@ import UIKit
 
 struct FocusView: View {
     var goal: Goal
-    /// 从目标行发起的专注会带上目标 id，用于「兑现」统计；Tab 里的默认专注为 nil
+    /// 莉守岼譬・｡悟書襍ｷ逧・ｸ捺ｳｨ莨壼ｸｦ荳顔岼譬・id・檎畑莠弱悟・邇ｰ縲咲ｻ溯ｮ｡・婬ab 驥檎噪鮟倩ｮ､荳捺ｳｨ荳ｺ nil
     var goalID: UUID?
 
     @EnvironmentObject var store: AppStore
+    @StateObject private var noise = WhiteNoisePlayer()
 
-    /// 当前这场专注是否已经开过（防止重复结算）
-    @State private var sessionOpen = false
-    /// 本场实际获得的经验（完成弹窗显示用）
-    @State private var lastAwardedExp = 0
+    /// 蠖灘燕霑吝惻荳捺ｳｨ譏ｯ蜷ｦ蟾ｲ扈丞ｼ霑・ｼ磯亟豁｢驥榊､咲ｻ鍋ｮ暦ｼ・    @State private var sessionOpen = false
+    /// 譛ｬ蝨ｺ螳樣刔闔ｷ蠕礼噪扈城ｪ鯉ｼ亥ｮ梧・蠑ｹ遯玲仞遉ｺ逕ｨ・・    @State private var lastAwardedExp = 0
     
     @State private var timeRemaining: Double = 0
     @State private var totalTime: Double = 0
@@ -32,7 +31,7 @@ struct FocusView: View {
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
-    init(goal: Goal = Goal(title: "專注計時", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium),
+    init(goal: Goal = Goal(title: "蟆域ｳｨ險域凾", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium),
          goalID: UUID? = nil) {
         self.goal = goal
         self.goalID = goalID
@@ -77,7 +76,7 @@ struct FocusView: View {
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 60))
                             .foregroundColor(.yellow)
-                        Text(lastAwardedExp > 0 ? "專注完成 +\(lastAwardedExp) exp" : "專注完成（不足 6 分鐘，不計經驗）")
+                        Text(lastAwardedExp > 0 ? "蟆域ｳｨ螳梧・ +\(lastAwardedExp) exp" : "蟆域ｳｨ螳梧・・井ｸ崎ｶｳ 6 蛻・据・御ｸ崎ｨ育ｶ馴ｩ暦ｼ・)
                             .font(.title2.bold())
                             .foregroundColor(.white)
                     }
@@ -117,15 +116,34 @@ struct FocusView: View {
                 isInitialized = true
             }
         }
+        .onDisappear {
+            noise.stop()
+        }
     }
     
     private var headerText: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Focus")
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
-            
-            Text("目標：\(goal.title) · 預計 \(goal.estimatedMinutes) 分鐘")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Focus")
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Spacer(minLength: 0)
+
+                Button(action: { noise.toggle() }) {
+                    Image(systemName: noise.isPlaying ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color.themeText.opacity(0.7))
+                        .frame(width: 36, height: 36)
+                        .background(Color.themeCard)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(noise.isPlaying ? "Turn off white noise" : "Turn on white noise")
+            }
+
+            Text(L10n.format("逶ｮ讓呻ｼ・@ ﾂｷ 鬆占ｨ・%lld 蛻・据", goal.title, goal.estimatedMinutes))
                 .font(.subheadline)
                 .foregroundColor(Color.themeText.opacity(0.6))
         }
@@ -212,34 +230,45 @@ struct FocusView: View {
     }
 
     private var actionButtonsView: some View {
-        HStack(spacing: 16) {
-            if isRunning || isPaused {
-                Button(action: { skipTimer() }) {
-                    Text("Skip").font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
+                if isRunning || isPaused {
+                    Button(action: { toggleTimer() }) {
+                        Text(isPaused ? "Resume" : "Pause")
+                            .font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
+                    }
+                } else {
+                    Button(action: { toggleTimer() }) {
+                        Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .background(Color.themeGreen).cornerRadius(20)
+                    }
                 }
-            } else {
-                Button(action: { toggleTimer() }) {
-                    Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(Color.themeGreen).cornerRadius(20)
+                Button(action: { endTimer() }) {
+                    Text("End").font(.system(.headline, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(Color.themeCard).cornerRadius(20)
+                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
                 }
             }
-            Button(action: { endTimer() }) {
-                Text("End").font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(Color.themeCard).cornerRadius(20)
-                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
+
+            if isRunning || isPaused {
+                Button(action: { skipTimer() }) {
+                    Text("Skip")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeText.opacity(0.55))
+                }
             }
         }.padding(.horizontal, 20)
     }
 
     private var statsView: some View {
         HStack(spacing: 12) {
-            Text("今日累計專注: \(store.exp.todayRealMinutes) 分鐘")
+            Text(L10n.format("莉頑律邏ｯ險亥ｰ域ｳｨ: %lld 蛻・据", store.exp.todayRealMinutes))
             Text("|").foregroundColor(Color.themeText.opacity(0.3))
-            Text("今日完成目標: \(todayCompletedGoals) 個")
+            Text(L10n.format("莉頑律螳梧・逶ｮ讓・ %lld 蛟・, todayCompletedGoals))
         }
         .font(.system(size: 14, weight: .medium, design: .rounded))
         .foregroundColor(Color.themeText.opacity(0.6)).padding(.bottom, 20)
@@ -286,6 +315,7 @@ struct FocusView: View {
             isBreak = true; timeRemaining = TimeInterval(breakMinutes * 60); totalTime = timeRemaining
         } else {
             isBreak = false; timeRemaining = TimeInterval(selectedMinutes * 60); totalTime = timeRemaining
+            // 霍ｳ驕惹ｼ第・ 竊・譁ｰ逧・ｰ域ｳｨ segment 蠢・磯㍾譁ｰ髢・session・悟凄蜑・紛谿ｵ荳咲ｵ千ｮ励・            if isRunning { sessionOpen = true }
         }
         if isRunning { targetEndTime = Date().addingTimeInterval(timeRemaining) }
     }
@@ -295,9 +325,7 @@ struct FocusView: View {
         isRunning = false; isPaused = false; isBreak = false; targetEndTime = nil; updateTime()
     }
     
-    /// 结算是按「倒计时实际走过的秒数」算真实时长（暂停不累计），
-    /// 所以后台挂起、锁屏、来回切 App 都不会丢时长，也不会多算。
-    private func settleSession(reason: EndReason) {
+    /// 扈鍋ｮ玲弍謖峨悟定ｮ｡譌ｶ螳樣刔襍ｰ霑・噪遘呈焚縲咲ｮ礼悄螳樊慮髟ｿ・域嘯蛛應ｸ咲ｴｯ隶｡・会ｼ・    /// 謇莉･蜷主床謖りｵｷ縲・煤螻上∵擂蝗槫・ App 驛ｽ荳堺ｼ壻ｸ｢譌ｶ髟ｿ・御ｹ滉ｸ堺ｼ壼､夂ｮ励・    private func settleSession(reason: EndReason) {
         guard sessionOpen, !isBreak else { sessionOpen = false; return }
         let elapsed = max(0, totalTime - timeRemaining)
         sessionOpen = false
