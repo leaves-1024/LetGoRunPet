@@ -441,3 +441,85 @@ extension UIImage {
         }
     }
 }
+
+// MARK: - 複習任務的「今日」橋接
+//
+// 依 AGENTS.md 0.1：ContentView.swift 是 A 檔（只許追加、不改既有內容），
+// 所以原本 `GoalStorage.openTask` / `removeOpenTask` 不分日期的問題不在 ContentView 裡改，
+// 改成在 C 檔（錯題本）用 extension 追加「今日」版本，呼叫端也只改 C 檔。
+//
+// 修的 bug：
+// 1. 排了 1/3/7/14 天複習後，詳情頁誤判「已加入今天」，按「從今天移除」會把整份計畫刪掉。
+// 2. 同上原因，`addReviewTask` 永遠回 false，「再加入一次」按不動。
+// 3. 連按「安排複習」會多排一組（日期往前移）。
+
+extension GoalStorage {
+
+    /// 只找「今天」的未完成複習任務（未來排程不算「已在今天」）。
+    static func todayReviewTask(forMistakeID mistakeID: String) -> Goal? {
+        load().first {
+            $0.sourceMistakeID == mistakeID
+            && !$0.isCompleted
+            && Calendar.current.isDateInToday($0.startTime)
+        }
+    }
+
+    /// 只移除「今天」那一筆；未來排定的複習任務一律保留。
+    static func removeTodayReviewTask(forMistakeID mistakeID: String) {
+        var all = load()
+        let before = all.count
+        all.removeAll {
+            $0.sourceMistakeID == mistakeID
+            && !$0.isCompleted
+            && Calendar.current.isDateInToday($0.startTime)
+        }
+        guard all.count != before else { return }
+        save(all)
+        // `save` 本身不會發通知（要改它就是改 A 檔），所以在這裡補發。
+        NotificationCenter.default.post(name: .goalsDidChange, object: nil)
+    }
+
+    /// 加入今天的複習任務。
+    /// 原本的 `addReviewTask` 用不分日期的 `openTask` 判斷，排過計畫之後永遠回 false；
+    /// 這裡自己建一筆，不動原本的函式。
+    @discardableResult
+    static func addTodayReviewTask(forMistakeID mistakeID: String,
+                                   title: String,
+                                   subject: String,
+                                   minutes: Int,
+                                   priority: Priority) -> Bool {
+        guard todayReviewTask(forMistakeID: mistakeID) == nil else { return false }
+
+        let now = Date()
+        var all = load()
+        all.append(Goal(title: title,
+                        estimatedMinutes: minutes,
+                        startTime: now,
+                        endTime: now.addingTimeInterval(TimeInterval(minutes * 60)),
+                        priority: priority,
+                        sortIndex: (all.map { $0.sortIndex }.max() ?? 0) + 1,
+                        subject: subject,
+                        sourceMistakeID: mistakeID))
+        save(all)
+        NotificationCenter.default.post(name: .goalsDidChange, object: nil)
+        return true
+    }
+
+    /// 已經有「未來、未完成」的複習任務就不要再排一組。
+    @discardableResult
+    static func scheduleReviewPlanOnce(forMistakeID mistakeID: String,
+                                       title: String,
+                                       subject: String,
+                                       minutes: Int,
+                                       priority: Priority) -> Int {
+        let hasFuture = load().contains {
+            $0.sourceMistakeID == mistakeID && !$0.isCompleted && $0.startTime > Date()
+        }
+        guard !hasFuture else { return 0 }
+        return scheduleReviewPlan(forMistakeID: mistakeID,
+                                  title: title,
+                                  subject: subject,
+                                  minutes: minutes,
+                                  priority: priority)
+    }
+}
