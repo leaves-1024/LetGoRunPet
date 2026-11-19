@@ -62,5 +62,6 @@
       "motion": "headFollow"
     }
   ],
-  "headBlink": "head3.png"
+  "headBlink": "head3.png",
+  "headPet": "head5.png"
 }

@@ -13,13 +13,31 @@
 
 import SwiftUI
 
+/// 宠物的表情状态（S2d）。同一时刻只有一个，由 PetView 按优先级算出来。
+enum PetExpression: Equatable {
+    /// 常态
+    case idle
+    /// 手指按住
+    case pressed
+    /// 摸头（摩擦 / 长按）
+    case petted
+    /// 开心（连点、刚完成目标）
+    case happy
+    /// 难过（断签回归）
+    case sad
+    /// 困倦（当天没专注且已到深夜）
+    case sleepy
+}
+
 struct SkinCharacter: View {
     let skin: SkinDefinition
     let assets: SkinAssets
-    let pressed: Bool
+    let expression: PetExpression
 
-    var onHeadDown: () -> Void = {}
-    var onHeadUp: () -> Void = {}
+    /// 手指在头上移动（translation 是相对按下点的累计位移）
+    var onHeadDragChange: (CGSize) -> Void = { _ in }
+    /// 手指离开头部
+    var onHeadDragEnd: (CGSize) -> Void = { _ in }
     var onBody: () -> Void = {}
 
     // MARK: 待机动画状态
@@ -88,6 +106,7 @@ struct SkinCharacter: View {
     /// 每 3–7 秒眨一次眼，持续 120ms；有眨眼帧才会播
     private func runBlinkLoop() async {
         guard assets.headBlink != nil else { return }
+        // 只在常态下眨眼；其他表情期间不眨眼
         while !Task.isCancelled {
             let wait = UInt64(Double.random(in: 3...7) * 1_000_000_000)
             try? await Task.sleep(nanoseconds: wait)
@@ -109,27 +128,52 @@ struct SkinCharacter: View {
     }
 
     private var headLayer: some View {
-        // 常态 / 按压 / 眨眼三层常驻，只切透明度（避免图片销毁重建导致闪白）
-        return ZStack {
+        // 四层常驻，只切透明度，避免图片销毁重建导致闪白
+        ZStack {
             baseImage(assets.headNormal)
-                .opacity(expressionIsNormal ? 1 : 0)
+                .opacity(opacity(for: .normal))
 
             baseImage(assets.headPressed)
-                .opacity(pressed ? 1 : 0)
+                .opacity(opacity(for: .pressed))
+
+            if let pet = assets.headPet {
+                baseImage(pet)
+                    .opacity(opacity(for: .pet))
+            }
 
             if let blink = assets.headBlink {
                 baseImage(blink)
-                    .opacity(isBlinking && !pressed ? 1 : 0)
+                    .opacity(opacity(for: .blink))
             }
         }
-        .animation(.easeInOut(duration: 0.1), value: pressed)
+        .animation(.easeInOut(duration: 0.12), value: expression)
         .animation(.easeInOut(duration: 0.08), value: isBlinking)
         .scaleEffect(skin.tuning.headScale)
         .offset(skin.tuning.headOffsetCG)
     }
 
-    private var expressionIsNormal: Bool {
-        !pressed && !isBlinking
+    private enum HeadSlot { case normal, pressed, pet, blink }
+
+    /// 每张头部图当前该不该亮
+    private func opacity(for slot: HeadSlot) -> Double {
+        switch expression {
+        case .idle:
+            if isBlinking, assets.headBlink != nil {
+                return slot == .blink ? 1 : 0
+            }
+            return slot == .normal ? 1 : 0
+
+        case .pressed, .happy:
+            return slot == .pressed ? 1 : 0
+
+        case .petted, .sad:
+            if assets.headPet != nil { return slot == .pet ? 1 : 0 }
+            return slot == .pressed ? 1 : 0
+
+        case .sleepy:
+            if assets.headBlink != nil { return slot == .blink ? 1 : 0 }
+            return slot == .normal ? 1 : 0
+        }
     }
 
     private func accessoryLayer(_ item: LoadedLayer) -> some View {
@@ -184,7 +228,7 @@ struct SkinCharacter: View {
 
     private var headGesture: some Gesture {
         DragGesture(minimumDistance: 0)
-            .onChanged { _ in onHeadDown() }
-            .onEnded { _ in onHeadUp() }
+            .onChanged { value in onHeadDragChange(value.translation) }
+            .onEnded { value in onHeadDragEnd(value.translation) }
     }
 }
