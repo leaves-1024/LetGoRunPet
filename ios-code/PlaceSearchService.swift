@@ -75,9 +75,30 @@ final class PlaceSearchService {
     private let maxConcurrentRequests = 5
 
     private let batchQueue = DispatchQueue(label: "letgorunpet.map.search.batches")
+    /// 所有可變狀態（世代）都由這個串行佇列保護，避免兩把鎖的鎖序問題。
+    private let syncQueue = DispatchQueue(label: "letgorunpet.map.search.sync")
 
     private let registryLock = NSLock()
     private var activeSearches: [MKLocalSearch] = []
+
+    /// 取消世代：cancelAll() 之後 +1；還在跑的舊批次看到世代變了就停，
+    /// 不要繼續把剩下的批次發出去（否則換地區／離開頁面後還會白燒 Apple 配額）。
+    private var generation: Int = 0
+
+    private func nextGeneration() -> Int {
+        syncQueue.sync {
+            generation += 1
+            return generation
+        }
+    }
+
+    private func currentGeneration() -> Int {
+        syncQueue.sync { generation }
+    }
+
+    private func isCurrent(_ value: Int) -> Bool {
+        syncQueue.sync { generation == value }
+    }
 
     /// 正在跑的请求数（调试 / 测试用）。
     var activeRequestCount: Int {
@@ -87,7 +108,10 @@ final class PlaceSearchService {
     }
 
     /// 换搜索、换地区、离开页面时调用，把还没回来的请求全部取消，避免旧结果／配额浪费。
+    /// 同时让世代 +1，正在分批推进的 execute() 会在下一批前停下来。
     func cancelAll() {
+        _ = nextGeneration()
+
         registryLock.lock()
         let searches = activeSearches
         activeSearches.removeAll()
@@ -99,6 +123,13 @@ final class PlaceSearchService {
     private func register(_ search: MKLocalSearch) {
         registryLock.lock()
         activeSearches.append(search)
+        registryLock.unlock()
+    }
+
+    /// 请求结束（成功、失败或取消）就从注册表移除，否则 MKLocalSearch 会一直累积。
+    private func unregister(_ search: MKLocalSearch) {
+        registryLock.lock()
+        activeSearches.removeAll { $0 === search }
         registryLock.unlock()
     }
 
@@ -386,13 +417,15 @@ private extension PlaceSearchService {
         }
 
         let collector = SearchCollector(existing: existing)
+        let runGeneration = currentGeneration()
 
         // 整段放进后台串行队列：分批推进，同时最多 maxConcurrentRequests 个请求在路上。
         batchQueue.async { [weak self] in
             self?.execute(items: items,
                           from: 0,
                           collector: collector,
-                          query: query) {
+                          query: query,
+                          generation: runGeneration) {
                 let allPlaces = collector.places
 
                 if allPlaces.isEmpty && collector.failureCount == items.count {
@@ -419,7 +452,14 @@ private extension PlaceSearchService {
                          from index: Int,
                          collector: SearchCollector,
                          query: PlaceSearchQuery,
+                         generation: Int,
                          completion: @escaping () -> Void) {
+        // cancelAll() 之後（換地區／換關鍵字／離開頁面）就不要再把剩下的批次發出去。
+        guard isCurrent(generation) else {
+            completion()
+            return
+        }
+
         guard index < items.count else {
             completion()
             return
@@ -431,8 +471,9 @@ private extension PlaceSearchService {
         for item in items[index..<end] {
             group.enter()
             register(item.search)
-            item.search.start { response, _ in
+            item.search.start { [weak self] response, _ in
                 collector.consume(response: response, item: item, query: query)
+                self?.unregister(item.search)
                 group.leave()
             }
         }
@@ -442,6 +483,7 @@ private extension PlaceSearchService {
                           from: end,
                           collector: collector,
                           query: query,
+                          generation: generation,
                           completion: completion)
         }
     }
