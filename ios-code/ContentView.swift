@@ -513,7 +513,11 @@ struct GoalsPageView: View {
     }
 
     func moveGoal(from source: IndexSet, to destination: Int) {
-        guard sortOption == .manual else { return }
+        // 拖動排序只可以在「完整、未篩選、未搜尋」的清單進行。
+        // displayedGoals 可能是 todayGoals / filter / search 的子集，
+        // 直接拿它的 index 去 goals.move 會搬錯目標。
+        guard sortOption == .manual,
+              displayedGoals.map(\.id) == goals.map(\.id) else { return }
         goals.move(fromOffsets: source, toOffset: destination)
         for index in goals.indices {
             goals[index].sortIndex = index
