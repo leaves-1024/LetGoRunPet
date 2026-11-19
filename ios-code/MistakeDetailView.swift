@@ -65,6 +65,22 @@ struct MistakeDetailView: View {
         .fullScreenCover(isPresented: $showImageViewer) {
             if let image = store.image(for: record) {
                 MistakeImageViewer(image: image)
+            } else {
+                // 圖檔遺失時不要推一個空白全螢幕（沒有下滑關閉，等於卡死）
+                ZStack {
+                    Color.themeBg.ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        Image(systemName: "photo")
+                            .font(.system(size: 34, weight: .semibold))
+                            .foregroundColor(Color.themeText.opacity(0.35))
+                        Text("这张图已经不存在了")
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundColor(Color.themeText.opacity(0.6))
+                        Button("关闭") { showImageViewer = false }
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .foregroundColor(Color.themeGreen)
+                    }
+                }
             }
         }
         .confirmationDialog("删除这道错题？",
