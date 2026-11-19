@@ -61,7 +61,9 @@ struct CalendarHubView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Goal.self) { goal in
-                FocusView(goal: goal)
+                // 一定要帶 goalID：Focus 結算會把它寫進 FocusSessionRecord，
+                // 少了它，從行事曆開始的專注就不會掛到目標上。
+                FocusView(goal: goal, goalID: goal.id)
             }
         }
         .onAppear(perform: reload)
@@ -113,7 +115,9 @@ struct CalendarHubView: View {
     private func monthSection(containerWidth: CGFloat) -> some View {
         let counts = goalCountsByDay
         let spacing: CGFloat = 6
-        let cellHeight = min(max((containerWidth - spacing * 6) / 7 * 0.92, 30), 44)
+        // 格子實際可用寬度 = 容器扣掉內層 10+10 的水平 padding，否則算出來的高會偏大。
+        let gridWidth = max(containerWidth - 20, 160)
+        let cellHeight = min(max((gridWidth - spacing * 6) / 7, 30), 44)
 
         return VStack(alignment: .leading, spacing: 12) {
             monthHeader
@@ -149,13 +153,13 @@ struct CalendarHubView: View {
 
             Spacer(minLength: 4)
 
-            monthStepButton(systemName: "chevron.left", label: "Previous month", delta: -1)
-            monthStepButton(systemName: "chevron.right", label: "Next month", delta: 1)
+            monthStepButton(systemName: "chevron.left", label: t("上個月", "Previous month"), delta: -1)
+            monthStepButton(systemName: "chevron.right", label: t("下個月", "Next month"), delta: 1)
 
             Button {
                 dismiss()
             } label: {
-                Text("Done")
+                Text(t("完成", "Done"))
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundColor(.themeGreen)
                     .padding(.horizontal, 12)
@@ -164,7 +168,7 @@ struct CalendarHubView: View {
                     .cornerRadius(9)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Close calendar"))
+            .accessibilityLabel(Text(t("關閉行事曆", "Close calendar")))
         }
     }
 
@@ -278,7 +282,7 @@ struct CalendarHubView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 10, weight: .bold))
 
-            Text("\(count) schedule clashes")
+            Text(t("\(count) 個時段衝突", "\(count) schedule clashes"))
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
         }
         .foregroundColor(.themeCoral)
@@ -297,11 +301,11 @@ struct CalendarHubView: View {
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundColor(.themeGreen.opacity(0.45))
 
-            Text("Nothing planned")
+            Text(t("今天沒有安排", "Nothing planned"))
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundColor(.themeText.opacity(0.55))
 
-            Text("Tap a day with a dot.")
+            Text(t("點一下有圓點的日子", "Tap a day with a dot."))
                 .font(.system(size: 11.5, design: .rounded))
                 .foregroundColor(.themeText.opacity(0.38))
         }
@@ -331,6 +335,8 @@ struct CalendarHubView: View {
             }
         }
         .frame(width: width, height: Metrics.totalHeight, alignment: .topLeading)
+        // 最短方塊 26pt、23:45 開始的任務會超出畫布，裁掉才不會壓到下方內容。
+        .clipped()
     }
 
     private func hourRows(width: CGFloat) -> some View {
@@ -355,7 +361,8 @@ struct CalendarHubView: View {
 
     private func blockView(slot: Slot, trackWidth: CGFloat) -> some View {
         let laneWidth = trackWidth / CGFloat(max(slot.laneCount, 1))
-        let width = max(laneWidth - 5, 34)
+        // 不再用 34pt 當下限：3 欄以上時下限會比車道還寬，方塊會互相蓋住。
+        let width = max(laneWidth - 5, 12)
         let height = max(CGFloat(slot.endMinute - slot.startMinute) / 60 * Metrics.hourHeight - 3, 26)
         let showsSubtitle = height >= 42
         let tint = CalendarHubView.tint(for: slot.goal.subject)
@@ -364,7 +371,7 @@ struct CalendarHubView: View {
         return NavigationLink(value: slot.goal) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
-                    Text(slot.goal.title.isEmpty ? "Task" : slot.goal.title)
+                    Text(slot.goal.title.isEmpty ? t("任務", "Task") : slot.goal.title)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .strikethrough(completed)
                         .foregroundColor(completed ? Color.themeText.opacity(0.45) : Color.themeText)
@@ -502,19 +509,22 @@ struct CalendarHubView: View {
 
         for goal in items {
             let start = min(max(CalendarHubView.minutesFromMidnight(goal.startTime), 0), 1439)
-            let duration = max(goal.estimatedMinutes, 5)
-            ranges.append((goal, start, min(start + duration, 1440)))
+            // 用使用者真正設定的結束時間算長度；endTime 不合理（早於/等於開始）才退回 estimatedMinutes。
+            // 跨午夜的任務畫到 24:00 為止，避免被縮成幾分鐘。
+            let endMinute = CalendarHubView.minutesFromMidnight(goal.endTime)
+            let sameDay = CalendarHubView.mondayFirst.isDate(goal.endTime,
+                                                             inSameDayAs: goal.startTime)
+            let end = sameDay ? min(max(endMinute, start + 5), 1440) : 1440
+            ranges.append((goal, start, end))
         }
 
         // Overlapping pairs for the selected day.
-        var conflictCount = 0
         var conflictingIDs = Set<UUID>()
 
         if ranges.count > 1 {
             for i in 0..<(ranges.count - 1) {
                 for j in (i + 1)..<ranges.count {
                     if ranges[i].start < ranges[j].end && ranges[j].start < ranges[i].end {
-                        conflictCount += 1
                         conflictingIDs.insert(ranges[i].goal.id)
                         conflictingIDs.insert(ranges[j].goal.id)
                     }
@@ -568,7 +578,7 @@ struct CalendarHubView: View {
             )
         }
 
-        return DayLayout(slots: slots, conflictCount: conflictCount)
+        return DayLayout(slots: slots, conflictCount: conflictingIDs.count)
     }
 
     // MARK: - Copy
@@ -580,14 +590,14 @@ struct CalendarHubView: View {
     }
 
     private func timeRangeText(for goal: Goal) -> String {
-        let end = goal.startTime.addingTimeInterval(TimeInterval(max(goal.estimatedMinutes, 5) * 60))
+        // 顯示真正設定的結束時間（不是 estimatedMinutes 推算）。
         let start = CalendarHubView.timeFormatter.string(from: goal.startTime)
-        let finish = CalendarHubView.timeFormatter.string(from: end)
+        let finish = CalendarHubView.timeFormatter.string(from: goal.endTime)
         return "\(start) – \(finish)"
     }
 
     private func accessibilityText(for slot: Slot) -> String {
-        var parts: [String] = [slot.goal.title.isEmpty ? "Task" : slot.goal.title]
+        var parts: [String] = [slot.goal.title.isEmpty ? t("任務", "Task") : slot.goal.title]
 
         let subject = slot.goal.subject.trimmingCharacters(in: .whitespacesAndNewlines)
         if !subject.isEmpty {
@@ -595,36 +605,41 @@ struct CalendarHubView: View {
         }
 
         parts.append(timeRangeText(for: slot.goal))
-        parts.append("\(slot.goal.priority.title) priority")
+        parts.append(t("\(slot.goal.priority.title) 優先", "\(slot.goal.priority.title) priority"))
 
         if slot.goal.isCompleted {
-            parts.append("Completed")
+            parts.append(t("已完成", "Completed"))
         }
         if slot.isConflicting {
-            parts.append("Clashes with another task")
+            parts.append(t("與其他任務時間衝突", "Clashes with another task"))
         }
 
-        return parts.joined(separator: ", ")
+        return parts.joined(separator: t("，", ", "))
     }
 
     private func dayAccessibilityLabel(_ day: Date, goalCount: Int) -> String {
         var parts: [String] = []
 
         if CalendarHubView.mondayFirst.isDateInToday(day) {
-            parts.append("Today")
+            parts.append(t("今天", "Today"))
         }
 
-        parts.append(CalendarHubView.accessibilityDayFormatter.string(from: day))
+        parts.append(CalendarHubView.accessibilityDayLabel(for: day))
 
         if goalCount == 0 {
-            parts.append("No tasks")
+            parts.append(t("沒有任務", "No tasks"))
         } else if goalCount == 1 {
-            parts.append("1 task")
+            parts.append(t("1 個任務", "1 task"))
         } else {
-            parts.append("\(goalCount) tasks")
+            parts.append(t("\(goalCount) 個任務", "\(goalCount) tasks"))
         }
 
-        return parts.joined(separator: ", ")
+        return parts.joined(separator: t("，", ", "))
+    }
+
+    /// 這個畫面原本是英文優先；中文模式下走中文，英文模式保留英文。
+    private func t(_ zh: String, _ en: String) -> String {
+        L10n.isChinese ? zh : en
     }
 
     // MARK: - Helpers
@@ -676,12 +691,13 @@ struct CalendarHubView: View {
                        : ["M", "T", "W", "T", "F", "S", "S"]
     }
 
-    private static let accessibilityDayFormatter: DateFormatter = {
+    /// VoiceOver 的日期要跟介面語言一致（中文不該唸英文）。
+    private static func accessibilityDayLabel(for day: Date) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEEE d MMMM"
-        return formatter
-    }()
+        formatter.locale = Locale(identifier: L10n.isChinese ? "zh_Hant" : "en_US")
+        formatter.setLocalizedDateFormatFromTemplate("MMMMdEEEE")
+        return formatter.string(from: day)
+    }
 
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
