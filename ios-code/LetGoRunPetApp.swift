@@ -2,8 +2,6 @@
 //  LetGoRunPetApp.swift
 //  LetGoRunPet
 //
-//  Created by student on 29/10/2026.
-//
 
 import SwiftUI
 
@@ -13,8 +11,26 @@ struct LetGoRunPetApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(store)
         }
+    }
+}
+
+/// App-wide preferences: language + visual theme.
+struct RootView: View {
+    @AppStorage("appLanguage") private var appLanguage = "zh-Hant"
+    @AppStorage("appTheme") private var appTheme = AppTheme.garden.rawValue
+
+    var body: some View {
+        ContentView()
+            .environment(\.locale, Locale(identifier: appLanguage))
+            .id("\(appLanguage)-\(appTheme)")
+            .onAppear {
+                ThemeManager.shared.apply(appTheme)
+            }
+            .onChange(of: appTheme) { newValue in
+                ThemeManager.shared.apply(newValue)
+            }
     }
 }

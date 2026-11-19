@@ -19,6 +19,7 @@ struct ProfileView: View {
 
     @State private var showAccount = false
 
+    @State private var showSettings = false
     @State private var showGrowthLog = false
     @State private var showClearConfirm = false
     @State private var exportedURL: URL?
@@ -49,6 +50,9 @@ struct ProfileView: View {
             }
             .sheet(isPresented: $showAccount) {
                 AccountView()
+            }
+            .sheet(isPresented: $showSettings) {
+                AppSettingsView()
             }
             .confirmationDialog("确定清除所有学习数据？",
                                 isPresented: $showClearConfirm,
@@ -171,7 +175,7 @@ struct ProfileView: View {
 
     private func tile(title: String, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text(L10n.string(title))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
 
@@ -180,7 +184,7 @@ struct ProfileView: View {
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
-                Text(unit)
+                Text(L10n.string(unit))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
             }
@@ -201,6 +205,12 @@ struct ProfileView: View {
         VStack(spacing: 0) {
             row(icon: "person.crop.circle", title: "账号", detail: account.identitySummary) {
                 showAccount = true
+            }
+
+            divider
+
+            row(icon: "paintbrush.fill", title: "语言与外观", detail: "主题 / English") {
+                showSettings = true
             }
 
             divider
@@ -256,13 +266,13 @@ struct ProfileView: View {
                     .background(Color.themeBg)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
-                Text(title)
+                Text(L10n.string(title))
                     .font(.system(.subheadline, design: .rounded).weight(.medium))
                     .foregroundColor(danger ? .red : Color.themeText)
 
                 Spacer()
 
-                Text(detail)
+                Text(L10n.string(detail))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.45))
 

@@ -9,6 +9,8 @@ enum Priority: String, CaseIterable, Identifiable, Comparable, Codable {
 
     var id: String { self.rawValue }
 
+    var title: String { L10n.string(rawValue) }
+
     static func < (lhs: Priority, rhs: Priority) -> Bool {
         let order: [Priority] = [.high, .medium, .low]
         guard let lhsIndex = order.firstIndex(of: lhs),
@@ -152,6 +154,47 @@ enum GoalStorage {
             goals.removeAll { $0.sourceMistakeID == mistakeID && !$0.isCompleted }
         }
     }
+
+    /// 一次安排 1 / 3 / 7 / 14 天后的复习任务。未来任务不会出现在 Today，
+    /// 但会显示在 Calendar；已存在的同一天任务会跳过。
+    @discardableResult
+    static func scheduleReviewPlan(forMistakeID mistakeID: String,
+                                   title: String,
+                                   subject: String,
+                                   minutes: Int,
+                                   priority: Priority) -> Int {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let existing = load()
+        let offsets = [1, 3, 7, 14]
+        var additions: [Goal] = []
+
+        for offset in offsets {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
+            let alreadyThere = existing.contains {
+                $0.sourceMistakeID == mistakeID && calendar.isDate($0.startTime, inSameDayAs: start)
+            }
+            guard !alreadyThere else { continue }
+
+            additions.append(Goal(
+                title: title,
+                estimatedMinutes: minutes,
+                startTime: start,
+                endTime: start.addingTimeInterval(TimeInterval(minutes * 60)),
+                priority: priority,
+                sortIndex: (existing.map { $0.sortIndex }.max() ?? 0) + additions.count + 1,
+                subject: subject,
+                sourceMistakeID: mistakeID
+            ))
+        }
+
+        guard !additions.isEmpty else { return 0 }
+        mutate { goals in
+            goals.append(contentsOf: additions)
+        }
+        return additions.count
+    }
 }
 
 // MARK: - 主框架（5 個 Tab，保留原工程結構）
@@ -200,6 +243,7 @@ struct GoalsPageView: View {
 
     @State private var goals: [Goal] = GoalStorage.load()
     @State private var showingAddSheet = false
+    @State private var showingCalendar = false
     @State private var selection = Set<Goal.ID>()
     @State private var filterOption: FilterOption = .all
     @State private var sortOption: SortOption = .manual
@@ -207,6 +251,7 @@ struct GoalsPageView: View {
     @State private var searchText = ""
     @State private var editingGoal: Goal?
     @State private var path = NavigationPath()
+    @State private var quotaMessage: String?
 
     @AppStorage("todayCompletedGoals") private var todayCompletedGoals: Int = 0
     @AppStorage("lastCompletedDate") private var lastCompletedDate: String = ""
@@ -224,7 +269,7 @@ struct GoalsPageView: View {
     }
 
     var displayedGoals: [Goal] {
-        var filtered = goals
+        var filtered = todayGoals
 
         if !searchText.isEmpty {
             filtered = filtered.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
@@ -248,10 +293,15 @@ struct GoalsPageView: View {
     }
 
     var todayProgress: (completed: Int, total: Int, percentage: Double) {
-        let total = goals.count
-        let completed = goals.filter { $0.isCompleted }.count
+        let total = todayGoals.count
+        let completed = todayGoals.filter { $0.isCompleted }.count
         let percentage = total > 0 ? Double(completed) / Double(total) : 0
         return (completed, total, percentage)
+    }
+
+    /// Today 只显示今天的目标；未来/旧目标仍保留在 storage 里，不会丢。
+    private var todayGoals: [Goal] {
+        goals.filter { Calendar.current.isDateInToday($0.startTime) }
     }
 
     var body: some View {
@@ -263,7 +313,7 @@ struct GoalsPageView: View {
                     // 頂部：進度條與搜尋
                     VStack(spacing: 12) {
                         HStack {
-                            Text("今日 \(todayProgress.completed)/\(todayProgress.total) 完成")
+                            Text(L10n.format("今日 %lld/%lld 完成", todayProgress.completed, todayProgress.total))
                                 .font(.subheadline.bold())
                                 .foregroundColor(.primary)
                             Spacer()
@@ -290,13 +340,13 @@ struct GoalsPageView: View {
                     // 篩選與排序
                     HStack {
                         Picker("篩選", selection: $filterOption) {
-                            ForEach(FilterOption.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                            ForEach(FilterOption.allCases, id: \.self) { Text(L10n.string($0.rawValue)).tag($0) }
                         }
                         .pickerStyle(.menu)
                         .tint(.green)
                         Spacer()
                         Picker("排序", selection: $sortOption) {
-                            ForEach(SortOption.allCases, id: \.self) { Text("按\($0.rawValue)").tag($0) }
+                            ForEach(SortOption.allCases, id: \.self) { Text(L10n.string("按") + L10n.string($0.rawValue)).tag($0) }
                         }
                         .pickerStyle(.menu)
                         .tint(.green)
@@ -356,6 +406,13 @@ struct GoalsPageView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: { showingCalendar = true }) {
+                        Image(systemName: "calendar")
+                            .foregroundColor(.green)
+                    }
+                    .accessibilityLabel("Calendar")
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
                     MistakeBookLauncher()
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -377,6 +434,9 @@ struct GoalsPageView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingCalendar) {
+                CalendarHubView()
+            }
             .sheet(isPresented: $showingAddSheet) {
                 AddGoalView(existing: nil) { newGoal in
                     var goal = newGoal
@@ -396,6 +456,14 @@ struct GoalsPageView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .goalsDidChange)) { _ in
                 goals = GoalStorage.load()
+            }
+            .alert("經驗未發放", isPresented: Binding(
+                get: { quotaMessage != nil },
+                set: { if !$0 { quotaMessage = nil } }
+            )) {
+                Button("知道了", role: .cancel) { quotaMessage = nil }
+            } message: {
+                Text(quotaMessage ?? "")
             }
         }
     }
@@ -418,8 +486,17 @@ struct GoalsPageView: View {
         if goals[index].isCompleted {
             todayCompletedGoals += 1
             // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）
-            _ = store.exp.redeemGoal(goalID: goals[index].id,
-                                     estimatedMinutes: goals[index].estimatedMinutes)
+            let redeemResult = store.exp.redeemGoal(goalID: goals[index].id,
+                                                    estimatedMinutes: goals[index].estimatedMinutes)
+            if case .notEnoughQuota = redeemResult {
+                quotaMessage = "今日可用專注額度為 \(store.exp.availableMinutes) 分鐘，未夠 \(goals[index].estimatedMinutes) 分鐘。目標已標記完成，但今次不會獲得經驗；先累積專注額度，再重新勾選即可兌換。"
+            }
+
+            // 由错题生成的复习任务：完成时同步错题状态与复习经验。
+            if let mistakeID = goals[index].sourceMistakeID,
+               let completed = MistakeStore.completeReviewTask(mistakeID: mistakeID) {
+                _ = store.exp.review(mistakeID: completed.0, round: completed.1)
+            }
         } else if wasCompleted {
             todayCompletedGoals = max(0, todayCompletedGoals - 1)
             // 取消勾选不退还额度、不扣回经验（防刷）
@@ -466,7 +543,7 @@ struct GoalRowView: View {
                         .strikethrough(goal.isCompleted)
                         .foregroundColor(goal.isCompleted ? .gray : .primary)
                     Spacer()
-                    Text(goal.priority.rawValue)
+                    Text(goal.priority.title)
                         .font(.caption.bold())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -565,3 +642,4 @@ struct AddGoalView: View {
         }
     }
 }
+

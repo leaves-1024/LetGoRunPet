@@ -56,7 +56,8 @@ final class ExpStore: ObservableObject {
         // 主文件坏了就退回备份
         if let backup = decode(from: backupURL) {
             install(backup)
-            save()
+            // 不要先把坏掉的主文件覆盖到仍然可用的 backup 上
+            persist(replacingPrimary: true)
             return
         }
         install(.empty)
@@ -87,7 +88,7 @@ final class ExpStore: ObservableObject {
 
     // MARK: - 落盘
 
-    private func persist() {
+    private func persist(replacingPrimary: Bool = false) {
         let snapshot = database
         let file = fileURL
         let backup = backupURL
@@ -99,8 +100,8 @@ final class ExpStore: ObservableObject {
 
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
 
-            // 先备份旧文件，再原子写新文件
-            if fm.fileExists(atPath: file.path) {
+            // 正常写入先备份旧文件；恢复备份时不能把坏主文件盖到 backup。
+            if !replacingPrimary, fm.fileExists(atPath: file.path) {
                 try? fm.removeItem(at: backup)
                 try? fm.copyItem(at: file, to: backup)
             }
