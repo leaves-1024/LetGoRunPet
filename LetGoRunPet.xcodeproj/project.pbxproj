@@ -45,6 +45,10 @@
 		AC0000000000000000000024 /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000024 /* AccountStore.swift */; };
 		AC0000000000000000000025 /* GoogleAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000025 /* GoogleAuthService.swift */; };
 		AC0000000000000000000026 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000026 /* AccountView.swift */; };
+		AC0000000000000000000030 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000030 /* AppSettingsView.swift */; };
+		AC0000000000000000000031 /* WhiteNoisePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000031 /* WhiteNoisePlayer.swift */; };
+		AC0000000000000000000032 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000032 /* CalendarView.swift */; };
+		AC0000000000000000000033 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000033 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -87,7 +91,24 @@
 		AB0000000000000000000024 /* AccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStore.swift; sourceTree = "<group>"; };
 		AB0000000000000000000025 /* GoogleAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuthService.swift; sourceTree = "<group>"; };
 		AB0000000000000000000026 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000030 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000031 /* WhiteNoisePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhiteNoisePlayer.swift; sourceTree = "<group>"; };
+		AB0000000000000000000032 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000034 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		AB0000000000000000000035 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXVariantGroup section */
+		AB0000000000000000000033 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AB0000000000000000000034 /* en */,
+				AB0000000000000000000035 /* zh-Hant */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		3F280D443093210600F9B9C5 /* Frameworks */ = {
@@ -124,6 +145,7 @@
 			children = (
 				3F280D4E3093210700F9B9C5 /* Assets.xcassets */,
 				3F280D503093210700F9B9C5 /* Preview Content */,
+				AB0000000000000000000033 /* Localizable.strings */,
 			);
 			path = LetGoRunPet;
 			sourceTree = "<group>";
@@ -169,6 +191,9 @@
 				AB0000000000000000000024 /* AccountStore.swift */,
 				AB0000000000000000000025 /* GoogleAuthService.swift */,
 				AB0000000000000000000026 /* AccountView.swift */,
+				AB0000000000000000000030 /* AppSettingsView.swift */,
+				AB0000000000000000000031 /* WhiteNoisePlayer.swift */,
+				AB0000000000000000000032 /* CalendarView.swift */,
 				AB000000000000000000001A /* SkinCatalog.swift */,
 				AB000000000000000000001B /* SkinCharacter.swift */,
 				AB000000000000000000001C /* SkinPickerView.swift */,
@@ -219,6 +244,7 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hant",
 			);
 			mainGroup = 3F280D3E3093210600F9B9C5;
 			productRefGroup = 3F280D483093210600F9B9C5 /* Products */;
@@ -239,6 +265,7 @@
 				3F280D4F3093210700F9B9C5 /* Assets.xcassets in Resources */,
 				AC0000000000000000000019 /* DefaultPet in Resources */,
 				AC000000000000000000001F /* Skins in Resources */,
+				AC0000000000000000000033 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,6 +307,9 @@
 				AC0000000000000000000024 /* AccountStore.swift in Sources */,
 				AC0000000000000000000025 /* GoogleAuthService.swift in Sources */,
 				AC0000000000000000000026 /* AccountView.swift in Sources */,
+				AC0000000000000000000030 /* AppSettingsView.swift in Sources */,
+				AC0000000000000000000031 /* WhiteNoisePlayer.swift in Sources */,
+				AC0000000000000000000032 /* CalendarView.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
