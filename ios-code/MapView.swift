@@ -132,7 +132,8 @@ struct MapView: View {
         .background(Color.themeBg)
         .sheet(item: $routePlace) { place in
             PlaceRouteView(destination: place,
-                           origin: locationService.coordinate ?? viewModel.searchCenter)
+                           fallbackOrigin: viewModel.searchCenter,
+                           locationService: locationService)
         }
         .onAppear {
             locationService.requestLocation()
