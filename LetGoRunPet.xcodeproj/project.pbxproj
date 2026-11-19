@@ -48,6 +48,7 @@
 		AC0000000000000000000027 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000027 /* AppSettingsView.swift */; };
 		AC0000000000000000000028 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000028 /* CalendarView.swift */; };
 		AC0000000000000000000029 /* WhiteNoisePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000029 /* WhiteNoisePlayer.swift */; };
+		AC000000000000000000002A /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000002A /* L10n.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -93,6 +94,7 @@
 		AB0000000000000000000027 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000028 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000029 /* WhiteNoisePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhiteNoisePlayer.swift; sourceTree = "<group>"; };
+		AB000000000000000000002A /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -178,6 +180,7 @@
 				AB0000000000000000000027 /* AppSettingsView.swift */,
 				AB0000000000000000000028 /* CalendarView.swift */,
 				AB0000000000000000000029 /* WhiteNoisePlayer.swift */,
+				AB000000000000000000002A /* L10n.swift */,
 				AB000000000000000000001A /* SkinCatalog.swift */,
 				AB000000000000000000001B /* SkinCharacter.swift */,
 				AB000000000000000000001C /* SkinPickerView.swift */,
@@ -292,6 +295,7 @@
 				AC0000000000000000000027 /* AppSettingsView.swift in Sources */,
 				AC0000000000000000000028 /* CalendarView.swift in Sources */,
 				AC0000000000000000000029 /* WhiteNoisePlayer.swift in Sources */,
+				AC000000000000000000002A /* L10n.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,

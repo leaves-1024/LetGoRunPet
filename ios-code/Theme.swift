@@ -154,35 +154,3 @@ extension Font {
     }
 }
 
-// MARK: - Minimal localization helper
-
-enum L10n {
-    private static var languageCode: String {
-        UserDefaults.standard.string(forKey: "appLanguage") ?? "zh-Hant"
-    }
-
-    static var isChinese: Bool {
-        languageCode.lowercased().hasPrefix("zh")
-    }
-
-    static var bundle: Bundle {
-        let identifier = languageCode.lowercased()
-        let name: String
-        if identifier.hasPrefix("en") { name = "en" }
-        else if identifier.contains("hans") { name = "zh-Hans" }
-        else { name = "zh-Hant" }
-        if let path = Bundle.main.path(forResource: name, ofType: "lproj"),
-           let bundle = Bundle(path: path) {
-            return bundle
-        }
-        return .main
-    }
-
-    static func string(_ key: String) -> String {
-        NSLocalizedString(key, tableName: nil, bundle: bundle, value: key, comment: "")
-    }
-
-    static func format(_ key: String, _ args: CVarArg...) -> String {
-        String(format: string(key), arguments: args)
-    }
-}

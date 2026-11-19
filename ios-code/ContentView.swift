@@ -196,31 +196,31 @@ struct ContentView: View {
             GoalsPageView()
                 .tabItem {
                     Image(systemName: "sun.max.fill")
-                    Text("Today")
+                    Text(L10n.string("Today"))
                 }
 
             FocusView()
                 .tabItem {
                     Image(systemName: "timer")
-                    Text("荳捺ｳｨ")
+                    Text(L10n.string("Focus"))
                 }
 
             MapView()
                 .tabItem {
                     Image(systemName: "map.fill")
-                    Text("蝨ｰ轤ｹ")
+                    Text(L10n.string("Places"))
                 }
 
             PetView()
                 .tabItem {
                     Image(systemName: "pawprint.fill")
-                    Text("莨吩ｼｴ")
+                    Text(L10n.string("Pet"))
                 }
 
             ProfileView()
                 .tabItem {
                     Image(systemName: "person.crop.circle")
-                    Text("謌醍噪")
+                    Text(L10n.string("Me"))
                 }
         }
         .tint(Color.themeGreen)
