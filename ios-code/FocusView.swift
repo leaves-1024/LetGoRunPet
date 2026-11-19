@@ -12,6 +12,8 @@ struct FocusView: View {
 
     /// 当前这场专注是否已经开过（防止重复结算）
     @State private var sessionOpen = false
+    /// 這一輪已經結算過多少秒（離開頁面時先結算一次，回來後只補記剩下的部分）
+    @State private var settledOffset: Double = 0
     /// 本场实际获得的经验（完成弹窗显示用）
     @State private var lastAwardedExp = 0
     
@@ -78,7 +80,7 @@ struct FocusView: View {
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 60))
                             .foregroundColor(.yellow)
-                        Text(lastAwardedExp > 0 ? "專注完成 +\(lastAwardedExp) exp" : "專注完成（不足 6 分鐘，不計經驗）")
+                        Text(lastAwardedExp > 0 ? "專注完成 +\(lastAwardedExp) exp" : "專注完成（未達計分條件或今日額度已滿，不計經驗）")
                             .font(.title2.bold())
                             .foregroundColor(.white)
                     }
@@ -109,7 +111,9 @@ struct FocusView: View {
         }
         .onAppear {
             if !isInitialized {
-                if goal.estimatedMinutes > 0 {
+                // 從目標列進來（goalID != nil）才沿用目標設定的長度；
+                // Tab 裡的預設專注要用「上次選的長度」，否則 lastFocusMinutes 永遠讀不到。
+                if goalID != nil, goal.estimatedMinutes > 0 {
                     selectedMinutes = goal.estimatedMinutes
                 } else {
                     selectedMinutes = lastFocusMinutes
@@ -119,6 +123,13 @@ struct FocusView: View {
             }
         }
         .onDisappear {
+            // 離開頁面（返回 / 切 Tab）：先結算走得夠久的專注，資料才不會消失。
+            // 結算後把 session 重新打開並記下已結算的秒數（settledOffset），
+            // 這樣切 Tab 回來繼續計時時，只會記錄「還沒算過」的那一段，不會重複發經驗。
+            if sessionOpen, !isBreak, isRunning || isPaused {
+                settleSession(reason: .killed)
+                sessionOpen = true
+            }
             noise.stop()
         }
     }
@@ -145,7 +156,7 @@ struct FocusView: View {
                 .accessibilityLabel(noise.isPlaying ? "Turn off white noise" : "Turn on white noise")
             }
 
-            Text(L10n.format("目標：%@ · 預計 %lld 分鐘", goal.title, goal.estimatedMinutes))
+            Text(L10n.format("目標：%@ · 預計 %lld 分鐘", goal.title, selectedMinutes))
                 .font(.subheadline)
                 .foregroundColor(Color.themeText.opacity(0.6))
         }
@@ -158,7 +169,7 @@ struct FocusView: View {
         ZStack {
             Circle().stroke(Color.themeBorder.opacity(0.35), lineWidth: 30)
             Circle()
-                .trim(from: 0, to: CGFloat(timeRemaining / totalTime))
+                .trim(from: 0, to: totalTime > 0 ? CGFloat(min(max(timeRemaining / totalTime, 0), 1)) : 1)
                 .stroke(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen, style: StrokeStyle(lineWidth: 30, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(nil, value: timeRemaining)
@@ -270,19 +281,30 @@ struct FocusView: View {
         HStack(spacing: 12) {
             Text(L10n.format("今日累計專注: %lld 分鐘", store.exp.todayRealMinutes))
             Text("|").foregroundColor(Color.themeText.opacity(0.3))
-            Text(L10n.format("今日完成目標: %lld 個", todayCompletedGoals))
+            // 用 ExpStore 的「同日去重目標完成數」當唯一口徑，
+            // 不要讀 Today 頁手動累加的 @AppStorage（跨日會殘留、也會和 ExpStore 對不上）。
+            Text(L10n.format("今日完成目標: %lld 個", store.exp.completedGoalCount(on: Date())))
         }
         .font(.system(size: 14, weight: .medium, design: .rounded))
         .foregroundColor(Color.themeText.opacity(0.6)).padding(.bottom, 20)
     }
     
-    @AppStorage("todayCompletedGoals") private var todayCompletedGoals: Int = 0
-    
     private func toggleTimer() {
         if isRunning {
+            // 先把當下剩餘秒數寫回 timeRemaining，再停掉 deadline；
+            // 否則 Continue 會從「上一次 tick 的殘值」重算，每次暫停多算最多 1 秒，
+            // 剛開始不到 1 秒就暫停時更會退回整個 totalTime。
+            if let targetEndTime = targetEndTime {
+                timeRemaining = max(0, targetEndTime.timeIntervalSinceNow)
+            }
             isRunning = false; isPaused = true; targetEndTime = nil
+            noise.stop()
         } else {
-            if timeRemaining <= 0 { timeRemaining = totalTime }
+            if timeRemaining <= 0 {
+                timeRemaining = totalTime
+                settledOffset = 0
+                lastAwardedExp = 0
+            }
             isRunning = true; isPaused = false
             targetEndTime = Date().addingTimeInterval(timeRemaining)
             if !isBreak { sessionOpen = true }
@@ -292,6 +314,7 @@ struct FocusView: View {
     private func handleTimerEnd() {
         if !isBreak {
             settleSession(reason: .completed)
+            noise.stop()
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             withAnimation { showCompletionOverlay = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -315,16 +338,19 @@ struct FocusView: View {
         settleSession(reason: .skipped)
         if !isBreak {
             isBreak = true; timeRemaining = TimeInterval(breakMinutes * 60); totalTime = timeRemaining
+            noise.stop()
         } else {
             isBreak = false; timeRemaining = TimeInterval(selectedMinutes * 60); totalTime = timeRemaining
             // 跳過休息 → 新的專注 segment 必須重新開 session，否則整段不結算。
-            if isRunning { sessionOpen = true }
+            // 新的 segment 從 0 開始算，已結算秒數要歸零。
+            if isRunning { sessionOpen = true; settledOffset = 0; lastAwardedExp = 0 }
         }
         if isRunning { targetEndTime = Date().addingTimeInterval(timeRemaining) }
     }
     
     private func endTimer() {
         settleSession(reason: .manual)
+        noise.stop()
         isRunning = false; isPaused = false; isBreak = false; targetEndTime = nil; updateTime()
     }
     
@@ -332,15 +358,22 @@ struct FocusView: View {
     /// 所以后台挂起、锁屏、来回切 App 都不会丢时长，也不会多算。
     private func settleSession(reason: EndReason) {
         guard sessionOpen, !isBreak else { sessionOpen = false; return }
-        let elapsed = max(0, totalTime - timeRemaining)
+        // 真正要記的秒數 = 這一輪總共走了多少 − 之前已經結算過的部分。
+        let consumed = max(0, totalTime - timeRemaining)
+        let elapsed = max(0, consumed - settledOffset)
         sessionOpen = false
-        guard elapsed >= 60 else { return }
-        let end = Date()
-        lastAwardedExp = store.settleFocusSession(startedAt: end.addingTimeInterval(-elapsed),
-                                                 endedAt: end,
-                                                 kind: .focus,
-                                                 endReason: reason,
-                                                 goalID: goalID)
+        settledOffset = consumed
+        // 太短（<10 秒）視為誤觸，不寫紀錄；10 秒以上照樣寫，
+        // 前 5 分鐘不計經驗由 ExpRules 決定，這裡不應該把整場丟掉。
+        guard elapsed >= 10 else { return }
+        // 背景/鎖屏期間倒數已經結束時，用原本的截止時間當結束點；
+        // 直接 Date() 會把整場專注記到「回到前景」那一刻（跨日、吃錯每日額度）。
+        let end = targetEndTime.map { min(Date(), $0) } ?? Date()
+        lastAwardedExp += store.settleFocusSession(startedAt: end.addingTimeInterval(-elapsed),
+                                                   endedAt: end,
+                                                   kind: .focus,
+                                                   endReason: reason,
+                                                   goalID: goalID)
     }
 
     private func updateTime() {
@@ -349,6 +382,8 @@ struct FocusView: View {
         } else {
             totalTime = TimeInterval(breakMinutes * 60); timeRemaining = totalTime
         }
+        // 換長度 / 新一輪都要重新起算，否則 settledOffset 會沿用上一輪的已結算秒數。
+        settledOffset = 0
     }
     
     private func formatTime(_ time: TimeInterval) -> String {
