@@ -382,6 +382,7 @@ struct MistakeDetailView: View {
                                                            subject: record.displaySubject,
                                                            minutes: reviewMinutes,
                                                            priority: record.needsReview ? .high : .medium)
+                refreshTaskLink()
                 planMessage = count > 0
                     ? "已加入 \(count) 個複習任務（1 / 3 / 7 / 14 天）。未來任務可在 Calendar 查看。"
                     : "1 / 3 / 7 / 14 天的複習任務已經存在。"
