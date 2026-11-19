@@ -79,6 +79,12 @@ final class ExpStore: ObservableObject {
         defaults.removeObject(forKey: "lastFocusDate")
     }
 
+    /// 清空全部学习数据（事件表 + 账本）。错题本与目标不在这里，互不影响。
+    func resetAll() {
+        install(.empty)
+        persist()
+    }
+
     // MARK: - 落盘
 
     private func persist() {

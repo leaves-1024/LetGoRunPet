@@ -21,6 +21,9 @@ private struct DayValue: Identifiable {
 struct StatsView: View {
     @EnvironmentObject var store: AppStore
 
+    /// true = 作为「我的」页的一个分区嵌入（不画背景、不套 ScrollView、不画大标题）
+    var embedded: Bool = false
+
     /// 入场生长动画开关（onAppear 后从 0 长到真实值）
     @State private var animateIn = false
 
@@ -30,13 +33,38 @@ struct StatsView: View {
 
     private let weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 
-    /// 最近 7 天（含今天），从旧到新
+    /// 0 = 本周；-1 = 上一周；不允许翻到未来周
+    @State private var weekOffset: Int = 0
+
+    /// 周一为一周起点（香港习惯）
+    private var weekCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        return calendar
+    }
+
+    private var weekStart: Date {
+        let today = Calendar.current.startOfDay(for: Date())
+        let thisWeek = weekCalendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        return weekCalendar.date(byAdding: .weekOfYear, value: weekOffset, to: thisWeek) ?? thisWeek
+    }
+
+    /// 周号（ISO 周）
+    private var weekNumber: Int {
+        weekCalendar.component(.weekOfYear, from: weekStart)
+    }
+
+    private var weekRangeText: String {
+        let end = weekCalendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+        let f = DateFormatter()
+        f.dateFormat = "M/d"
+        return "\(f.string(from: weekStart)) – \(f.string(from: end))"
+    }
+
+    /// 当前所选那一周的 7 天（周一 → 周日）
     private var weekDays: [Date] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        return (0..<7).reversed().compactMap {
-            calendar.date(byAdding: .day, value: -$0, to: today)
-        }
+        (0..<7).compactMap { weekCalendar.date(byAdding: .day, value: $0, to: weekStart) }
     }
 
     /// 本周专注时长（分钟，来自 AppStore.focusSessions）
@@ -58,27 +86,51 @@ struct StatsView: View {
     }
 
     var body: some View {
-        ZStack {
-            // 浅草绿背景
-            Color.themeBg
-                .ignoresSafeArea()
+        if embedded {
+            content
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.6)) { animateIn = true }
+                }
+        } else {
+            ZStack {
+                Color.themeBg
+                    .ignoresSafeArea()
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+                ScrollView(showsIndicators: false) {
+                    content
+                        .padding(20)
+                }
+            }
+            // 入场生长动画
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.6)) {
+                    animateIn = true
+                }
+            }
+        }
+    }
 
-                    // 顶部标题
-                    Text("统计")
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+    /// 统计主体（「我的」页与独立 Tab 共用）
+    private var content: some View {
+        VStack(spacing: 16) {
+
+                    // 顶部标题（只在独立 Tab 里显示）
+                    if !embedded {
+                        Text("统计")
+                            .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
+                    }
+
+                    weekHeader
 
                     // 暖心总结：数据先说话
                     summaryCard
 
                     // 图表卡片 1：本周专注时长
                     chartCard(
-                        title: "最近 7 天专注时长（分钟）",
+                        title: "专注时长（分钟）",
                         emptyIcon: "🌱",
                         emptyHint: "还没有记录哦，快去专注吧～",
                         data: focusData,
@@ -88,7 +140,7 @@ struct StatsView: View {
 
                     // 图表卡片 2：每日完成任务数
                     chartCard(
-                        title: "最近 7 天完成任务（个）",
+                        title: "完成任务数（个）",
                         emptyIcon: "📚",
                         emptyHint: "还没有完成记录哦，勾选一个任务吧～",
                         data: taskData,
@@ -98,16 +150,54 @@ struct StatsView: View {
 
                     // 本周最佳数据
                     bestDataCard
-                }
-                .padding(20)
-            }
         }
-        // 入场生长动画
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.6)) {
-                animateIn = true
+    }
+
+    // MARK: - 周导航
+
+    private var weekHeader: some View {
+        HStack(spacing: 12) {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { weekOffset -= 1 }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color.themeText)
+                    .frame(width: 32, height: 32)
+                    .background(Color.themeCard)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("上一周")
+
+            VStack(spacing: 2) {
+                Text(weekOffset == 0 ? "本周" : "\(weekRangeText)")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Text("第 \(weekNumber) 周 · \(weekRangeText)")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.5))
+            }
+            .frame(maxWidth: .infinity)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { weekOffset += 1 }
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(weekOffset >= 0 ? Color.themeText.opacity(0.3) : Color.themeText)
+                    .frame(width: 32, height: 32)
+                    .background(Color.themeCard)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
+            }
+            .buttonStyle(.plain)
+            .disabled(weekOffset >= 0)
+            .accessibilityLabel("下一周")
         }
+        .padding(.horizontal, 4)
     }
 
     // MARK: - 暖心总结
@@ -115,9 +205,9 @@ struct StatsView: View {
     private var weeklySummary: String {
         let total = Int(focusData.reduce(0) { $0 + $1.value })
         if total == 0 {
-            return "本周你和小跑还没有一起专注，去点亮第一根柱子吧～"
+            return "这一周你和小跑还没有一起专注，去点亮第一根柱子吧～"
         }
-        return "本周你和小跑共同度过了 \(total) 分钟"
+        return "这一周你和小跑共同度过了 \(total) 分钟"
     }
 
     private var summaryCard: some View {
@@ -333,13 +423,13 @@ struct StatsView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("本周最佳数据")
+                Text("这一周最佳数据")
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
                 Spacer()
 
-                Text("近 7 天")
+                Text(weekOffset == 0 ? "本周" : "该周")
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
             }
