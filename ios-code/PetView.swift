@@ -19,126 +19,6 @@ enum PetPart {
     case headPressed
 }
 
-// MARK: - 默认宠物（纯代码手绘的白团子）
-
-/// 手绘备用形象（官方素材缺失、或只自定义了部分部件时使用）。
-struct BlobPlaceholderView: View {
-    let part: PetPart
-
-    private let bodyColor = Color(hex: "#F5F1E8")
-    private let headColor = Color(hex: "#FFFAF2")
-    private let outlineColor = Color(hex: "#E6DECD")
-    private let inkColor = Color(hex: "#4B3F36")
-    private let blushColor = Color(hex: "#F3C4BF")
-
-    var body: some View {
-        switch part {
-        case .body:
-            bodyPlaceholder
-        case .headNormal:
-            headPlaceholder(pressed: false)
-        case .headPressed:
-            headPlaceholder(pressed: true)
-        }
-    }
-
-    // MARK: 身体：圆滚滚的团子
-
-    private var bodyPlaceholder: some View {
-        ZStack {
-            // 地面上的软阴影，让团子有立体感
-            Ellipse()
-                .fill(inkColor.opacity(0.08))
-                .frame(width: 180, height: 24)
-                .blur(radius: 9)
-                .offset(y: 118)
-
-            Ellipse()
-                .fill(
-                    LinearGradient(
-                        colors: [bodyColor, bodyColor.opacity(0.94)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: 230, height: 250)
-                .overlay(
-                    // 左上柔光
-                    Ellipse()
-                        .fill(Color.white.opacity(0.45))
-                        .frame(width: 92, height: 58)
-                        .blur(radius: 12)
-                        .offset(x: -44, y: -72)
-                )
-                .clipShape(Ellipse())
-                .overlay(
-                    Ellipse().stroke(outlineColor, lineWidth: 2)
-                )
-                .shadow(color: inkColor.opacity(0.12), radius: 16, y: 12)
-        }
-        .frame(width: 230, height: 250)
-    }
-
-    // MARK: 头部：普通 / 按下两种表情
-
-    private func headPlaceholder(pressed: Bool) -> some View {
-        ZStack {
-            Circle()
-                .fill(headColor)
-                .overlay(
-                    Circle().stroke(outlineColor, lineWidth: 2)
-                )
-                .frame(width: 150, height: 150)
-                .shadow(color: inkColor.opacity(0.10), radius: 12, y: 8)
-
-            // 眼睛：常态是两点，按下变成 > <
-            if pressed {
-                HStack(spacing: 26) {
-                    SqueezeEyeShape()
-                        .stroke(inkColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-                        .frame(width: 14, height: 11)
-
-                    SqueezeEyeShape()
-                        .stroke(inkColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-                        .frame(width: 14, height: 11)
-                        .rotationEffect(.degrees(180))
-                }
-                .offset(y: -8)
-            } else {
-                HStack(spacing: 36) {
-                    Circle()
-                        .fill(inkColor)
-                        .frame(width: 10, height: 10)
-
-                    Circle()
-                        .fill(inkColor)
-                        .frame(width: 10, height: 10)
-                }
-                .offset(y: -8)
-            }
-
-            // 腮红
-            HStack(spacing: 58) {
-                Ellipse()
-                    .fill(blushColor.opacity(0.55))
-                    .frame(width: 20, height: 12)
-
-                Ellipse()
-                    .fill(blushColor.opacity(0.55))
-                    .frame(width: 20, height: 12)
-            }
-            .offset(y: 20)
-
-            // 嘴巴：半圆弧
-            SmileShape()
-                .stroke(inkColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .frame(width: 26, height: 9)
-                .offset(y: 27)
-        }
-        .frame(width: 150, height: 150)
-    }
-}
-
 // MARK: - 官方灰模素材（Resources/DefaultPet）
 
 /// 从 App Bundle 的 DefaultPet 目录读取 BUG-Clicker 官方灰模
@@ -167,19 +47,19 @@ struct DefaultPlaceholderView: View {
             if let image = PetDefaultAssets.body {
                 official(image)
             } else {
-                BlobPlaceholderView(part: .body)
+                Color.clear
             }
         case .headNormal:
             if let image = PetDefaultAssets.head1 {
                 official(image)
             } else {
-                BlobPlaceholderView(part: .headNormal)
+                Color.clear
             }
         case .headPressed:
             if let image = PetDefaultAssets.head2 {
                 official(image)
             } else {
-                BlobPlaceholderView(part: .headPressed)
+                Color.clear
             }
         }
     }
@@ -204,29 +84,45 @@ struct DefaultPetCharacter: View {
     }
 }
 
-// MARK: - 手绘形状
+// MARK: - 橘猫素材（Assets.xcassets）
 
-/// 半圆形的笑嘴
-struct SmileShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: rect.minY),
-            control: CGPoint(x: rect.midX, y: rect.maxY * 2)
-        )
-        return path
-    }
-}
+/// 三张 500×500 素材拼合的橘猫。
+/// AI 素材在画布里不一定完全对齐，微调下面「调参区」即可。
+struct CatPetCharacter: View {
+    let pressed: Bool
 
-/// 眯眼 ">" 形状（旋转 180° 就是 "<"）
-struct SqueezeEyeShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        return path
+    // ===== 调参区（改这里）=====
+
+    /// 每张图渲染的边长（500×500 画布等比缩放）
+    private let canvasSize: CGFloat = 230
+
+    /// 身体：缩放 + 位移
+    private let bodyScale: CGFloat = 1.0
+    private let bodyOffset = CGSize(width: 0, height: 55)
+
+    /// 头部：缩放 + 位移（主要微调这两项）
+    private let headScale: CGFloat = 1.0
+    private let headOffset = CGSize(width: 0, height: -81)
+
+    // ==========================
+
+    var body: some View {
+        ZStack {
+            Image("pet_cat_body")
+                .resizable()
+                .scaledToFit()
+                .frame(width: canvasSize, height: canvasSize)
+                .scaleEffect(bodyScale)
+                .offset(bodyOffset)
+
+            Image(pressed ? "pet_cat_head_click" : "pet_cat_head_normal")
+                .resizable()
+                .scaledToFit()
+                .frame(width: canvasSize, height: canvasSize)
+                .scaleEffect(headScale)
+                .offset(headOffset)
+        }
+        .frame(width: 300, height: 340)
     }
 }
 
@@ -275,14 +171,13 @@ struct BubbleTailShape: Shape {
 struct PetView: View {
     @EnvironmentObject var store: AppStore
 
-    /// 默认形象样式（对比测试用，切换这里即可）
+    /// 默认形象样式（切换这里即可）
     private enum DefaultPetStyle {
-        case minimal    // 极简白团子（当前启用）
+        case catImage   // 橘猫三图素材（当前启用）
         case official   // BUG-Clicker 官方灰模
-        case blob       // 手绘白团子
     }
 
-    private let defaultPetStyle: DefaultPetStyle = .minimal
+    private let defaultPetStyle: DefaultPetStyle = .catImage
 
     // MARK: 三部件沙盒路径
     @AppStorage("customBodyPath") private var customBodyPath: String = ""
@@ -378,7 +273,8 @@ struct PetView: View {
                         .scaledToFit()
                         .frame(width: 250, height: 250)
                 } else {
-                    BlobPlaceholderView(part: .body)
+                    DefaultPlaceholderView(part: .body)
+                        .frame(width: 230, height: 250)
                 }
 
                 // 上层：头部
@@ -400,16 +296,10 @@ struct PetView: View {
     @ViewBuilder
     private var defaultPetView: some View {
         switch defaultPetStyle {
-        case .minimal:
-            MinimalPetView(isPressed: isPressed)
+        case .catImage:
+            CatPetCharacter(pressed: isPressed)
         case .official:
             DefaultPetCharacter(pressed: isPressed)
-        case .blob:
-            ZStack {
-                BlobPlaceholderView(part: .body)
-                BlobPlaceholderView(part: isPressed ? .headPressed : .headNormal)
-                    .offset(y: -50)
-            }
         }
     }
 
@@ -422,13 +312,15 @@ struct PetView: View {
                 // 没配点击头时沿用常态头，避免按下瞬间闪白膜
                 headImage(headNormalImage)
             } else {
-                BlobPlaceholderView(part: .headPressed)
+                DefaultPlaceholderView(part: .headPressed)
+                    .frame(width: 150, height: 150)
             }
         } else {
             if let headNormalImage {
                 headImage(headNormalImage)
             } else {
-                BlobPlaceholderView(part: .headNormal)
+                DefaultPlaceholderView(part: .headNormal)
+                    .frame(width: 150, height: 150)
             }
         }
     }
