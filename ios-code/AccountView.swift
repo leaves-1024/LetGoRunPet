@@ -175,8 +175,11 @@ struct AccountView: View {
     }
 
     private func save() {
+        // 先記下「這次是新建還是編輯」——saveProfile 之後 account.profile 就非 nil，
+        // 直接讀 isEditingExisting 會讓第一次建立也顯示「已保存。」
+        let wasExisting = isEditingExisting
         if account.saveProfile(username: username, email: email) {
-            message = isEditingExisting ? "已保存。" : "档案已创建，学习数据仍然只保存在这台设备上。"
+            message = wasExisting ? "已保存。" : "档案已创建，学习数据仍然只保存在这台设备上。"
             prefill()
         } else {
             message = "昵称不能为空。"
