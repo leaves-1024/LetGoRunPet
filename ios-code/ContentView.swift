@@ -183,10 +183,10 @@ struct ContentView: View {
                     Text("伙伴")
                 }
 
-            StatsView()
+            ProfileView()
                 .tabItem {
-                    Image(systemName: "chart.bar.fill")
-                    Text("统计")
+                    Image(systemName: "person.crop.circle")
+                    Text("我的")
                 }
         }
         .tint(Color.themeGreen)
