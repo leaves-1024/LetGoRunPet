@@ -275,6 +275,15 @@ struct BubbleTailShape: Shape {
 struct PetView: View {
     @EnvironmentObject var store: AppStore
 
+    /// 默认形象样式（对比测试用，切换这里即可）
+    private enum DefaultPetStyle {
+        case minimal    // 极简白团子（当前启用）
+        case official   // BUG-Clicker 官方灰模
+        case blob       // 手绘白团子
+    }
+
+    private let defaultPetStyle: DefaultPetStyle = .minimal
+
     // MARK: 三部件沙盒路径
     @AppStorage("customBodyPath") private var customBodyPath: String = ""
     @AppStorage("customHeadNormalPath") private var customHeadNormalPath: String = ""
@@ -359,8 +368,8 @@ struct PetView: View {
     private var petStage: some View {
         ZStack {
             if !hasAnyCustomImage {
-                // 未选任何相册图片：直接使用官方灰模分层素材
-                DefaultPetCharacter(pressed: isPressed)
+                // 未选任何相册图片：按 defaultPetStyle 显示默认形象
+                defaultPetView
             } else {
                 // 底层：身体
                 if let bodyImage {
@@ -385,6 +394,23 @@ struct PetView: View {
     /// 三个部件是否都还没选图
     private var hasAnyCustomImage: Bool {
         bodyImage != nil || headNormalImage != nil || headClickImage != nil
+    }
+
+    /// 默认形象（无任何自定义图片时）
+    @ViewBuilder
+    private var defaultPetView: some View {
+        switch defaultPetStyle {
+        case .minimal:
+            MinimalPetView(isPressed: isPressed)
+        case .official:
+            DefaultPetCharacter(pressed: isPressed)
+        case .blob:
+            ZStack {
+                BlobPlaceholderView(part: .body)
+                BlobPlaceholderView(part: isPressed ? .headPressed : .headNormal)
+                    .offset(y: -50)
+            }
+        }
     }
 
     @ViewBuilder
