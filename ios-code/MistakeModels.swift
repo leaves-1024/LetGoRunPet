@@ -2,13 +2,18 @@
 //  MistakeModels.swift
 //  LetGoRunPet
 //
-//  Mistake Book・郁ｴ溯ｴ｣莠ｺ・啀un Chung Hang・・//  譛ｬ蝨ｰ迚茨ｼ哽SON 蟄伜惠 Application Support/LetGoRunPet・・//  蝗ｾ迚・ｭ伜惠 Application Support/LetGoRunPet/MistakeImages縲・//  荳堺ｾ晁ｵ夜弌蜿狗噪 SwiftData 螻ゑｼ御ｻ･蜷主庄莉･ map 蜴ｻ Mistake / Tag / MistakeTag縲・//
+//  Mistake Book（负责人：Pun Chung Hang）
+//  本地版：JSON 存在 Application Support/LetGoRunPet，
+//  图片存在 Application Support/LetGoRunPet/MistakeImages。
+//  不依赖队友的 SwiftData 层，以后可以 map 去 Mistake / Tag / MistakeTag。
+//
 
 import Foundation
 import Combine
 import UIKit
 
-// MARK: - 髞咎｢倩ｮｰ蠖・
+// MARK: - 错题记录
+
 struct MistakeRecord: Identifiable, Codable, Equatable {
     let id: UUID
     var title: String
@@ -18,7 +23,8 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
     var imageFileName: String?
     var createdAt: Date
     var reviewedAt: Date?
-    /// 螟堺ｹ霑・・谺｡・嬾il = 譌ｧ襍・侭 / 莉取悴螟堺ｹ縲ら畑 optional 隶ｩ譌ｧ JSON 蜿ｯ莉･扈ｧ扈ｭ decode縲・    var reviewCount: Int?
+    /// 复习过几次；nil = 旧资料 / 从未复习。用 optional 让旧 JSON 可以继续 decode。
+    var reviewCount: Int?
 
     init(id: UUID = UUID(),
          title: String,
@@ -40,7 +46,9 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         self.reviewCount = reviewCount
     }
 
-    /// 邂蜊慕噪 spaced repetition・・ / 3 / 7 / 14 / 30 / 60 螟ｩ縲・    /// 隨ｬ荳谺｡螟堺ｹ蜷・1 螟ｩ蜀咲恚・檎ｬｬ莠梧ｬ｡ 3 螟ｩ・御ｹ句錘騾先ｭ･諡蛾柄縲・    private static let reviewIntervals = [1, 3, 7, 14, 30, 60]
+    /// 简单的 spaced repetition：1 / 3 / 7 / 14 / 30 / 60 天。
+    /// 第一次复习后 1 天再看，第二次 3 天，之后逐步拉长。
+    private static let reviewIntervals = [1, 3, 7, 14, 30, 60]
 
     var nextReviewAt: Date? {
         guard let reviewedAt = reviewedAt else { return nil }
@@ -50,7 +58,8 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         return Calendar.current.date(byAdding: .day, value: days, to: reviewedAt)
     }
 
-    /// 莉雁､ｩ譏ｯ蜷ｦ蠎碑ｯ･螟堺ｹ・壻ｻ取悴螟堺ｹ・梧・蟾ｲ蛻ｰ荳倶ｸ谺｡螟堺ｹ譌･譛溘・    var isDue: Bool {
+    /// 今天是否应该复习：从未复习，或已到下一次复习日期。
+    var isDue: Bool {
         guard let nextReviewAt = nextReviewAt else { return true }
         return nextReviewAt <= Date()
     }
@@ -65,16 +74,18 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
 
     var displaySubject: String {
         let trimmed = subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "譛ｪ蛻・ｱｻ" : trimmed
+        return trimmed.isEmpty ? "未分类" : trimmed
     }
 
-    /// 莉取悴螟堺ｹ = 謾ｾ莠・・螟ｩ・帛ｷｲ螟堺ｹ菴・芦譛・= 騾ｾ譛溷・螟ｩ縲・    var waitingDays: Int {
+    /// 从未复习 = 放了几天；已复习但到期 = 逾期几天。
+    var waitingDays: Int {
         let reference = nextReviewAt ?? createdAt
         let days = Calendar.current.dateComponents([.day], from: reference, to: Date()).day ?? 0
         return max(0, days)
     }
 
-    /// 霑俶怏蜃螟ｩ蛻ｰ荳倶ｸ谺｡螟堺ｹ・亥ｷｲ謗呈悄譌ｶ菴ｿ逕ｨ・峨・    var daysUntilNextReview: Int? {
+    /// 还有几天到下一次复习（已排期时使用）。
+    var daysUntilNextReview: Int? {
         guard let nextReviewAt = nextReviewAt else { return nil }
         let calendar = Calendar.current
         let days = calendar.dateComponents([.day],
@@ -90,7 +101,8 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
     }
 }
 
-// MARK: - 遲幃・
+// MARK: - 筛选
+
 enum MistakeStatusFilter: String, CaseIterable, Identifiable {
     case all
     case needsReview
@@ -100,9 +112,9 @@ enum MistakeStatusFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "蜈ｨ驛ｨ"
-        case .needsReview: return "蠕・､堺ｹ"
-        case .reviewed: return "蟾ｲ螟堺ｹ"
+        case .all: return "全部"
+        case .needsReview: return "待复习"
+        case .reviewed: return "已复习"
         }
     }
 
@@ -115,7 +127,8 @@ enum MistakeStatusFilter: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - 郛冶ｾ大勣逶ｮ譬・
+// MARK: - 编辑器目标
+
 enum MistakeEditorTarget: Identifiable {
     case new
     case edit(MistakeRecord)
@@ -130,7 +143,7 @@ enum MistakeEditorTarget: Identifiable {
     }
 }
 
-// MARK: - 譛ｬ蝨ｰ蟄伜お
+// MARK: - 本地存储
 
 final class MistakeStore: ObservableObject {
     @Published private(set) var mistakes: [MistakeRecord] = []
@@ -157,7 +170,7 @@ final class MistakeStore: ObservableObject {
         load()
     }
 
-    // MARK: 譟･隸｢
+    // MARK: 查询
 
     var dueCount: Int {
         mistakes.filter { $0.needsReview }.count
@@ -190,9 +203,12 @@ final class MistakeStore: ObservableObject {
         return image
     }
 
-    // MARK: 蜀吝・
+    // MARK: 写入
 
-    /// 譁ｰ蠅樔ｸ譚｡髞咎｢倥・    /// - Returns: 譁ｰ隶ｰ蠖慕噪 id・幄ｿ泌屓 nil 陦ｨ遉ｺ蜀咏尨螟ｱ雍･・亥崟迚・・ JSON・会ｼ梧ｭ､譌ｶ荳堺ｼ壽薯蜈･莉ｻ菴戊ｮｰ蠖包ｼ・    ///   螟ｱ雍･蜴溷屏蜀吝惠 `lastError`・瑚ｰ・畑譁ｹ蠢・｡ｻ謠千､ｺ逕ｨ謌ｷ蟷ｶ逡吝惠郛冶ｾ鷹｡ｵ・御ｸ崎・逶ｴ謗･蜈ｳ髣ｭ縲・    @discardableResult
+    /// 新增一条错题。
+    /// - Returns: 新记录的 id；返回 nil 表示写盘失败（图片或 JSON），此时不会插入任何记录，
+    ///   失败原因写在 `lastError`，调用方必须提示用户并留在编辑页，不能直接关闭。
+    @discardableResult
     func add(title: String,
              subject: String,
              note: String,
@@ -211,7 +227,8 @@ final class MistakeStore: ObservableObject {
         mistakes.insert(record, at: 0)
 
         guard save() else {
-            // 蝗樊ｻ夲ｼ壼・蟄倬㈹荵滉ｸ咲蕗霑呎擅・碁∩蜈阪檎阜髱｢荳頑怏縲・㍾蜷ｯ蜷取ｶ亥､ｱ縲阪・            mistakes.removeAll(where: { $0.id == record.id })
+            // 回滚：内存里也不留这条，避免「界面上有、重启后消失」。
+            mistakes.removeAll(where: { $0.id == record.id })
             if let fileName = record.imageFileName {
                 deleteImage(named: fileName)
             }
@@ -220,7 +237,9 @@ final class MistakeStore: ObservableObject {
         return record.id
     }
 
-    /// 譖ｴ譁ｰ荳譚｡髞咎｢倥・    /// - Returns: true 陦ｨ遉ｺ蟾ｲ蜀吝・逎∫尨・嫻alse 陦ｨ遉ｺ蜀吝・螟ｱ雍･・・lastError` 譛牙次蝗・会ｼ梧ｭ､譌ｶ蜀・ｭ俶焚謐ｮ蟾ｲ蝗樊ｻ壹・    @discardableResult
+    /// 更新一条错题。
+    /// - Returns: true 表示已写入磁盘；false 表示写入失败（`lastError` 有原因），此时内存数据已回滚。
+    @discardableResult
     func update(_ record: MistakeRecord,
                 title: String,
                 subject: String,
@@ -229,7 +248,7 @@ final class MistakeStore: ObservableObject {
                 image: UIImage?,
                 removeImage: Bool) -> Bool {
         guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else {
-            lastError = "霑呎擅髞咎｢伜ｷｲ扈丈ｸ榊惠蛻苓｡ｨ驥御ｺ・ｼ瑚ｯｷ霑泌屓蜷朱㍾隸輔・
+            lastError = "这条错题已经不在列表里了，请返回后重试。"
             return false
         }
 
@@ -239,7 +258,8 @@ final class MistakeStore: ObservableObject {
         updated.note = note
         updated.tags = cleanedTags(tags)
 
-        // 譌ｧ蝗ｾ蜈井ｸ榊唖・夂ｭ・JSON 逵滓ｭ｣蜀咏尨謌仙粥荵句錘蜀榊唖・碁∩蜈榊・逶伜､ｱ雍･蜊ｴ謚頑立蝗ｾ蠑・ｸ｢縲・        var oldFileNameToDelete: String?
+        // 旧图先不删：等 JSON 真正写盘成功之后再删，避免写盘失败却把旧图弄丢。
+        var oldFileNameToDelete: String?
 
         if let image = image {
             guard let newFileName = saveImage(image) else { return false }
@@ -276,20 +296,9 @@ final class MistakeStore: ObservableObject {
         save()
     }
 
-    /// Today 逧・､堺ｹ莉ｻ蜉｡螳梧・譌ｶ隹・畑縲・    /// 蜷御ｸ螟ｩ蟾ｲ蝨ｨ髞咎｢倩ｯｦ諠・・ｮｰ霑・ｰｱ霍ｳ霑・ｼ碁∩蜈阪悟叙豸亥鏡騾牙・蜍ｾ騾峨埼㍾螟肴耳霑幄ｽｮ谺｡縲・    /// 霑泌屓 (mistakeID, round)・瑚ｮｩ隹・畑譁ｹ謗･逹蜿大､堺ｹ扈城ｪ後・    static func completeReviewTask(mistakeID: String) -> (UUID, Int)? {
-        guard let uuid = UUID(uuidString: mistakeID) else { return nil }
-        let store = MistakeStore()
-        guard let record = store.mistakes.first(where: { $0.id == uuid }) else { return nil }
-        if let reviewedAt = record.reviewedAt,
-           Calendar.current.isDateInToday(reviewedAt) {
-            return nil
-        }
-        let round = (record.reviewCount ?? 0) + 1
-        store.markReviewed(record)
-        return (record.id, round)
-    }
-
-    /// 驥肴眠蜉蜈･蠕・､堺ｹ・壼宵貂・脂謗呈悄・・*荳榊屓騾霓ｮ谺｡**縲・    /// 霓ｮ谺｡蠖帝峺莨夊ｮｩ縲悟､堺ｹ 竊・驥肴眠蜉蜈･ 竊・螟堺ｹ縲肴裏髯仙姐扈城ｪ鯉ｼ梧園莉･霓ｮ谺｡蠢・｡ｻ蜿ｪ蠅樔ｸ榊㍼縲・    func markNeedsReview(_ record: MistakeRecord) {
+    /// 重新加入待复习：只清掉排期，**不回退轮次**。
+    /// 轮次归零会让「复习 → 重新加入 → 复习」无限刷经验，所以轮次必须只增不减。
+    func markNeedsReview(_ record: MistakeRecord) {
         guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
         mistakes[index].reviewedAt = nil
         save()
@@ -303,7 +312,7 @@ final class MistakeStore: ObservableObject {
         save()
     }
 
-    // MARK: 遘∵怏
+    // MARK: 私有
 
     private func cleanedTags(_ tags: [String]) -> [String] {
         var seen = Set<String>()
@@ -323,7 +332,7 @@ final class MistakeStore: ObservableObject {
             try fileManager.createDirectory(at: imagesDirectory,
                                             withIntermediateDirectories: true)
         } catch {
-            lastError = "譌豕募・蟒ｺ髞咎｢伜崟迚・枚莉ｶ螟ｹ・喀(error.localizedDescription)"
+            lastError = "无法创建错题图片文件夹：\(error.localizedDescription)"
         }
     }
 
@@ -334,7 +343,7 @@ final class MistakeStore: ObservableObject {
     private func saveImage(_ image: UIImage) -> String? {
         let resized = image.resized(maxDimension: 1600)
         guard let data = resized.jpegData(compressionQuality: 0.82) else {
-            lastError = "蝗ｾ迚・視郛ｩ螟ｱ雍･・瑚ｯｷ謐｢荳蠑蝗ｾ縲・
+            lastError = "图片压缩失败，请换一张图。"
             return nil
         }
 
@@ -343,7 +352,7 @@ final class MistakeStore: ObservableObject {
             try data.write(to: imageURL(for: fileName), options: .atomic)
             return fileName
         } catch {
-            lastError = "蝗ｾ迚・ｿ晏ｭ伜､ｱ雍･・喀(error.localizedDescription)"
+            lastError = "图片保存失败：\(error.localizedDescription)"
             return nil
         }
     }
@@ -363,7 +372,7 @@ final class MistakeStore: ObservableObject {
             let decoded = try decoder.decode([MistakeRecord].self, from: data)
             mistakes = decoded.sorted { $0.createdAt > $1.createdAt }
         } catch {
-            lastError = "隸ｻ蜿夜漠鬚俶悽螟ｱ雍･・喀(error.localizedDescription)"
+            lastError = "读取错题本失败：\(error.localizedDescription)"
         }
     }
 
@@ -379,16 +388,17 @@ final class MistakeStore: ObservableObject {
             lastError = nil
             return true
         } catch {
-            lastError = "菫晏ｭ倬漠鬚俶悽螟ｱ雍･・喀(error.localizedDescription)"
+            lastError = "保存错题本失败：\(error.localizedDescription)"
             return false
         }
     }
 }
 
-// MARK: - 蝗ｾ迚・ｼｩ謾ｾ
+// MARK: - 图片缩放
 
 extension UIImage {
-    /// 蟄伜崟蜑肴滑譛髟ｿ霎ｹ蜴句芦 1600px・碁∩蜈埼漠鬚倡・迚・滑 App 謦大､ｧ縲・    func resized(maxDimension: CGFloat) -> UIImage {
+    /// 存图前把最长边压到 1600px，避免错题照片把 App 撑大。
+    func resized(maxDimension: CGFloat) -> UIImage {
         let longest = max(size.width, size.height)
         guard longest > maxDimension else { return self }
 
