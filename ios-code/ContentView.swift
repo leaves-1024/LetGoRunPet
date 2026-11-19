@@ -269,7 +269,7 @@ struct GoalsPageView: View {
     }
 
     var displayedGoals: [Goal] {
-        var filtered = todayGoals
+        var filtered = goals
 
         if !searchText.isEmpty {
             filtered = filtered.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
@@ -293,8 +293,8 @@ struct GoalsPageView: View {
     }
 
     var todayProgress: (completed: Int, total: Int, percentage: Double) {
-        let total = todayGoals.count
-        let completed = todayGoals.filter { $0.isCompleted }.count
+        let total = goals.count
+        let completed = goals.filter { $0.isCompleted }.count
         let percentage = total > 0 ? Double(completed) / Double(total) : 0
         return (completed, total, percentage)
     }
@@ -313,7 +313,7 @@ struct GoalsPageView: View {
                     // 頂部：進度條與搜尋
                     VStack(spacing: 12) {
                         HStack {
-                            Text(L10n.format("今日 %lld/%lld 完成", todayProgress.completed, todayProgress.total))
+                            Text("今日 \(todayProgress.completed)/\(todayProgress.total) 完成")
                                 .font(.subheadline.bold())
                                 .foregroundColor(.primary)
                             Spacer()
@@ -340,13 +340,13 @@ struct GoalsPageView: View {
                     // 篩選與排序
                     HStack {
                         Picker("篩選", selection: $filterOption) {
-                            ForEach(FilterOption.allCases, id: \.self) { Text(L10n.string($0.rawValue)).tag($0) }
+                            ForEach(FilterOption.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.menu)
                         .tint(.green)
                         Spacer()
                         Picker("排序", selection: $sortOption) {
-                            ForEach(SortOption.allCases, id: \.self) { Text(L10n.string("按") + L10n.string($0.rawValue)).tag($0) }
+                            ForEach(SortOption.allCases, id: \.self) { Text("按\($0.rawValue)").tag($0) }
                         }
                         .pickerStyle(.menu)
                         .tint(.green)
@@ -486,11 +486,8 @@ struct GoalsPageView: View {
         if goals[index].isCompleted {
             todayCompletedGoals += 1
             // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）
-            let redeemResult = store.exp.redeemGoal(goalID: goals[index].id,
-                                                    estimatedMinutes: goals[index].estimatedMinutes)
-            if case .notEnoughQuota = redeemResult {
-                quotaMessage = "今日可用專注額度為 \(store.exp.availableMinutes) 分鐘，未夠 \(goals[index].estimatedMinutes) 分鐘。目標已標記完成，但今次不會獲得經驗；先累積專注額度，再重新勾選即可兌換。"
-            }
+            _ = store.exp.redeemGoal(goalID: goals[index].id,
+                                     estimatedMinutes: goals[index].estimatedMinutes)
 
             // 由错题生成的复习任务：完成时同步错题状态与复习经验。
             if let mistakeID = goals[index].sourceMistakeID,
@@ -513,11 +510,7 @@ struct GoalsPageView: View {
     }
 
     func moveGoal(from source: IndexSet, to destination: Int) {
-        // 拖動排序只可以在「完整、未篩選、未搜尋」的清單進行。
-        // displayedGoals 可能是 todayGoals / filter / search 的子集，
-        // 直接拿它的 index 去 goals.move 會搬錯目標。
-        guard sortOption == .manual,
-              displayedGoals.map(\.id) == goals.map(\.id) else { return }
+        guard sortOption == .manual else { return }
         goals.move(fromOffsets: source, toOffset: destination)
         for index in goals.indices {
             goals[index].sortIndex = index
@@ -547,7 +540,7 @@ struct GoalRowView: View {
                         .strikethrough(goal.isCompleted)
                         .foregroundColor(goal.isCompleted ? .gray : .primary)
                     Spacer()
-                    Text(goal.priority.title)
+                    Text(goal.priority.rawValue)
                         .font(.caption.bold())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
