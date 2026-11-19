@@ -196,6 +196,8 @@ struct ContentView: View {
 // MARK: - Today 目標頁（Yin 新版 UI + Pun 的持久化／錯題橋接）
 
 struct GoalsPageView: View {
+    @EnvironmentObject var store: AppStore
+
     @State private var goals: [Goal] = GoalStorage.load()
     @State private var showingAddSheet = false
     @State private var selection = Set<Goal.ID>()
@@ -350,7 +352,7 @@ struct GoalsPageView: View {
             }
             .navigationTitle("我的目標")
             .navigationDestination(for: Goal.self) { goal in
-                FocusView(goal: goal)
+                FocusView(goal: goal, goalID: goal.id)
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -415,8 +417,12 @@ struct GoalsPageView: View {
 
         if goals[index].isCompleted {
             todayCompletedGoals += 1
+            // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）
+            _ = store.exp.redeemGoal(goalID: goals[index].id,
+                                     estimatedMinutes: goals[index].estimatedMinutes)
         } else if wasCompleted {
             todayCompletedGoals = max(0, todayCompletedGoals - 1)
+            // 取消勾选不退还额度、不扣回经验（防刷）
         }
     }
 

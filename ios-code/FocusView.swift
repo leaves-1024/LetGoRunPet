@@ -4,6 +4,15 @@ import UIKit
 
 struct FocusView: View {
     var goal: Goal
+    /// 从目标行发起的专注会带上目标 id，用于「兑现」统计；Tab 里的默认专注为 nil
+    var goalID: UUID?
+
+    @EnvironmentObject var store: AppStore
+
+    /// 当前这场专注是否已经开过（防止重复结算）
+    @State private var sessionOpen = false
+    /// 本场实际获得的经验（完成弹窗显示用）
+    @State private var lastAwardedExp = 0
     
     @State private var timeRemaining: Double = 0
     @State private var totalTime: Double = 0
@@ -20,13 +29,13 @@ struct FocusView: View {
     @State private var isInitialized: Bool = false
     
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("todayFocusSeconds") private var todayFocusSeconds: Double = 0
-    @AppStorage("lastFocusDate") private var lastFocusDate: String = ""
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
-    init(goal: Goal = Goal(title: "專注計時", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium)) {
+    init(goal: Goal = Goal(title: "專注計時", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium),
+         goalID: UUID? = nil) {
         self.goal = goal
+        self.goalID = goalID
     }
     
     var body: some View {
@@ -68,7 +77,7 @@ struct FocusView: View {
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 60))
                             .foregroundColor(.yellow)
-                        Text("專注完成 +15 exp")
+                        Text(lastAwardedExp > 0 ? "專注完成 +\(lastAwardedExp) exp" : "專注完成（不足 6 分鐘，不計經驗）")
                             .font(.title2.bold())
                             .foregroundColor(.white)
                     }
@@ -84,8 +93,6 @@ struct FocusView: View {
             if isRunning, let targetEndTime = targetEndTime {
                 let remaining = targetEndTime.timeIntervalSinceNow
                 if remaining > 0 {
-                    let elapsed = timeRemaining - remaining
-                    if elapsed > 0 && !isBreak { todayFocusSeconds += elapsed }
                     timeRemaining = remaining
                 } else {
                     timeRemaining = 0
@@ -100,7 +107,6 @@ struct FocusView: View {
             }
         }
         .onAppear {
-            checkDailyReset()
             if !isInitialized {
                 if goal.estimatedMinutes > 0 {
                     selectedMinutes = goal.estimatedMinutes
@@ -231,7 +237,7 @@ struct FocusView: View {
 
     private var statsView: some View {
         HStack(spacing: 12) {
-            Text("今日累計專注: \(Int(todayFocusSeconds / 60)) 分鐘")
+            Text("今日累計專注: \(store.exp.todayRealMinutes) 分鐘")
             Text("|").foregroundColor(Color.themeText.opacity(0.3))
             Text("今日完成目標: \(todayCompletedGoals) 個")
         }
@@ -248,11 +254,13 @@ struct FocusView: View {
             if timeRemaining <= 0 { timeRemaining = totalTime }
             isRunning = true; isPaused = false
             targetEndTime = Date().addingTimeInterval(timeRemaining)
+            if !isBreak { sessionOpen = true }
         }
     }
     
     private func handleTimerEnd() {
         if !isBreak {
+            settleSession(reason: .completed)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             withAnimation { showCompletionOverlay = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -273,6 +281,7 @@ struct FocusView: View {
     }
     
     private func skipTimer() {
+        settleSession(reason: .skipped)
         if !isBreak {
             isBreak = true; timeRemaining = TimeInterval(breakMinutes * 60); totalTime = timeRemaining
         } else {
@@ -282,9 +291,25 @@ struct FocusView: View {
     }
     
     private func endTimer() {
+        settleSession(reason: .manual)
         isRunning = false; isPaused = false; isBreak = false; targetEndTime = nil; updateTime()
     }
     
+    /// 结算是按「倒计时实际走过的秒数」算真实时长（暂停不累计），
+    /// 所以后台挂起、锁屏、来回切 App 都不会丢时长，也不会多算。
+    private func settleSession(reason: EndReason) {
+        guard sessionOpen, !isBreak else { sessionOpen = false; return }
+        let elapsed = max(0, totalTime - timeRemaining)
+        sessionOpen = false
+        guard elapsed >= 60 else { return }
+        let end = Date()
+        lastAwardedExp = store.settleFocusSession(startedAt: end.addingTimeInterval(-elapsed),
+                                                 endedAt: end,
+                                                 kind: .focus,
+                                                 endReason: reason,
+                                                 goalID: goalID)
+    }
+
     private func updateTime() {
         if !isBreak {
             totalTime = TimeInterval(selectedMinutes * 60); timeRemaining = totalTime
@@ -298,11 +323,4 @@ struct FocusView: View {
         return String(format: "%02d:%02d", minutes, seconds)
     }
     
-    private func checkDailyReset() {
-        let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
-        let todayString = formatter.string(from: Date())
-        if lastFocusDate != todayString {
-            todayFocusSeconds = 0; lastFocusDate = todayString
-        }
-    }
 }
