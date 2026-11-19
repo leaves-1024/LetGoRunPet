@@ -14,6 +14,8 @@ struct FocusView: View {
     @State private var sessionOpen = false
     /// 這一輪已經結算過多少秒（離開頁面時先結算一次，回來後只補記剩下的部分）
     @State private var settledOffset: Double = 0
+    /// 這一輪「真正開始」的時間：暫停跨日時用它當日期分桶，避免算到恢復那天
+    @State private var sessionStartedAt: Date?
     /// 本场实际获得的经验（完成弹窗显示用）
     @State private var lastAwardedExp = 0
     
@@ -129,6 +131,7 @@ struct FocusView: View {
             if sessionOpen, !isBreak, isRunning || isPaused {
                 settleSession(reason: .killed)
                 sessionOpen = true
+                sessionStartedAt = Date()
             }
             noise.stop()
         }
@@ -307,7 +310,10 @@ struct FocusView: View {
             }
             isRunning = true; isPaused = false
             targetEndTime = Date().addingTimeInterval(timeRemaining)
-            if !isBreak { sessionOpen = true }
+            if !isBreak {
+                sessionOpen = true
+                if sessionStartedAt == nil { sessionStartedAt = Date() }
+            }
         }
     }
     
@@ -343,7 +349,10 @@ struct FocusView: View {
             isBreak = false; timeRemaining = TimeInterval(selectedMinutes * 60); totalTime = timeRemaining
             // 跳過休息 → 新的專注 segment 必須重新開 session，否則整段不結算。
             // 新的 segment 從 0 開始算，已結算秒數要歸零。
-            if isRunning { sessionOpen = true; settledOffset = 0; lastAwardedExp = 0 }
+            if isRunning {
+                sessionOpen = true; settledOffset = 0; lastAwardedExp = 0
+                sessionStartedAt = Date()
+            }
         }
         if isRunning { targetEndTime = Date().addingTimeInterval(timeRemaining) }
     }
@@ -369,8 +378,11 @@ struct FocusView: View {
         // 背景/鎖屏期間倒數已經結束時，用原本的截止時間當結束點；
         // 直接 Date() 會把整場專注記到「回到前景」那一刻（跨日、吃錯每日額度）。
         let end = targetEndTime.map { min(Date(), $0) } ?? Date()
-        lastAwardedExp += store.settleFocusSession(startedAt: end.addingTimeInterval(-elapsed),
-                                                   endedAt: end,
+        // 這一場的起點：優先用作業中的 sessionStartedAt（暫停不累計時間，但日期要算在開始那天）
+        let start = sessionStartedAt ?? end.addingTimeInterval(-elapsed)
+        sessionStartedAt = nil
+        lastAwardedExp += store.settleFocusSession(startedAt: start,
+                                                   endedAt: start.addingTimeInterval(elapsed),
                                                    kind: .focus,
                                                    endReason: reason,
                                                    goalID: goalID)
