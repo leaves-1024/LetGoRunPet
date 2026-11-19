@@ -89,7 +89,7 @@ struct DefaultPetCharacter: View {
 
     var body: some View {
         ZStack {
-            // ---- 视觉层（整块 GPU 合批，点不到）----
+            // ---- 视觉层（点不到，合批在外层做）----
             ZStack {
                 DefaultPlaceholderView(part: .body)
 
@@ -102,7 +102,6 @@ struct DefaultPetCharacter: View {
                     .animation(.easeInOut(duration: 0.1), value: pressed)
             }
             .allowsHitTesting(false)
-            .drawingGroup()
 
             // ---- 交互层：身体铺底，头部圆形盖在上面 ----
             Color.clear
@@ -117,6 +116,8 @@ struct DefaultPetCharacter: View {
         }
         .frame(width: 320, height: 320)
         .offset(y: dip)
+        // 合批放在定了尺寸之后：否则 buffer 只有图片的 230×230，带 offset 的身体会被裁掉
+        .drawingGroup()
     }
 
     private var headGesture: some Gesture {
@@ -177,7 +178,6 @@ struct CatPetCharacter: View {
                     .animation(.easeInOut(duration: 0.1), value: pressed)
             }
             .allowsHitTesting(false)
-            .drawingGroup()
 
             // ---- 交互层 ----
             Color.clear
@@ -192,6 +192,8 @@ struct CatPetCharacter: View {
         }
         .frame(width: 300, height: 340)
         .offset(y: dip)
+        // 合批放在定了尺寸之后：否则 buffer 只有图片的 230×230，头部/爪子会被裁掉
+        .drawingGroup()
     }
 
     private var headGesture: some Gesture {
