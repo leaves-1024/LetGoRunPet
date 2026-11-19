@@ -31,6 +31,8 @@ struct MistakeEditorView: View {
     @State private var fullScreenMode: FullScreenMode?
     @State private var activeAlert: EditorAlert?
     @State private var showDiscardConfirm = false
+    /// 存檔中：避免連點「保存」建立兩筆（dismiss 是動畫後才生效）
+    @State private var isSaving = false
 
     /// 一个 alert 只能有一个来源，所以把「普通提示」和「要去设置开相机」合并成同一个 item。
     private struct EditorAlert: Identifiable {
@@ -454,8 +456,11 @@ struct MistakeEditorView: View {
     }
 
     private func save() {
+        // 連點「保存」不要存成兩筆：dismiss() 是動畫後才生效，中間沒有閘門。
+        guard !isSaving else { return }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { return }
+        isSaving = true
 
         let trimmedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -471,6 +476,7 @@ struct MistakeEditorView: View {
             if saved {
                 dismiss()
             } else {
+                isSaving = false
                 showAlert("保存失败",
                           store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
             }
@@ -483,6 +489,7 @@ struct MistakeEditorView: View {
             if newID != nil {
                 dismiss()
             } else {
+                isSaving = false
                 showAlert("保存失败",
                           store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
             }
