@@ -12,6 +12,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 /// 宠物的表情状态（S2d）。同一时刻只有一个，由 PetView 按优先级算出来。
 enum PetExpression: Equatable {
