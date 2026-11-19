@@ -41,6 +41,7 @@
 		AC0000000000000000000020 /* ExpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000020 /* ExpStore.swift */; };
 		AC0000000000000000000021 /* GrowthLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000021 /* GrowthLogView.swift */; };
 		AC0000000000000000000022 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000022 /* ProfileView.swift */; };
+		AC0000000000000000000023 /* HeatmapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000023 /* HeatmapView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -79,6 +80,7 @@
 		AB0000000000000000000020 /* ExpStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpStore.swift; sourceTree = "<group>"; };
 		AB0000000000000000000021 /* GrowthLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowthLogView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000022 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000023 /* HeatmapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatmapView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -157,6 +159,7 @@
 				AB0000000000000000000020 /* ExpStore.swift */,
 				AB0000000000000000000021 /* GrowthLogView.swift */,
 				AB0000000000000000000022 /* ProfileView.swift */,
+				AB0000000000000000000023 /* HeatmapView.swift */,
 				AB000000000000000000001A /* SkinCatalog.swift */,
 				AB000000000000000000001B /* SkinCharacter.swift */,
 				AB000000000000000000001C /* SkinPickerView.swift */,
@@ -264,6 +267,7 @@
 				AC0000000000000000000020 /* ExpStore.swift in Sources */,
 				AC0000000000000000000021 /* GrowthLogView.swift in Sources */,
 				AC0000000000000000000022 /* ProfileView.swift in Sources */,
+				AC0000000000000000000023 /* HeatmapView.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
