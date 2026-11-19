@@ -63,10 +63,11 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         return Calendar.current.date(byAdding: .day, value: days, to: reviewedAt)
     }
 
-    /// 今天是否应该复习：从未复习，或已到下一次复习日期。
+    /// 今天是否应该复习：从未复习，或已到下一次复习日期（按「日界」比较）。
     var isDue: Bool {
         guard let nextReviewAt = nextReviewAt else { return true }
-        return nextReviewAt <= Date()
+        let calendar = Calendar.current
+        return calendar.startOfDay(for: nextReviewAt) <= calendar.startOfDay(for: Date())
     }
 
     var isReviewed: Bool {
@@ -82,10 +83,13 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
         return trimmed.isEmpty ? "未分类" : trimmed
     }
 
-    /// 从未复习 = 放了几天；已复习但到期 = 逾期几天。
+    /// 从未复习 = 放了几天；已复习但到期 = 逾期几天（日界差，不是 24 小时差）。
     var waitingDays: Int {
         let reference = nextReviewAt ?? createdAt
-        let days = Calendar.current.dateComponents([.day], from: reference, to: Date()).day ?? 0
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day],
+                                           from: calendar.startOfDay(for: reference),
+                                           to: calendar.startOfDay(for: Date())).day ?? 0
         return max(0, days)
     }
 
@@ -159,6 +163,8 @@ final class MistakeStore: ObservableObject {
     private let imagesDirectory: URL
     private let fileURL: URL
     private let imageCache = NSCache<NSString, UIImage>()
+    /// 讀檔失敗過就不要再寫：否則會用空/殘缺的陣列覆蓋掉可能還救得回來的檔案。
+    private var loadFailed = false
 
     init() {
         let fm = FileManager.default
@@ -299,11 +305,30 @@ final class MistakeStore: ObservableObject {
         return true
     }
 
-    func markReviewed(_ record: MistakeRecord) {
-        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+    /// 標記為已複習。
+    /// 同一天重複標記只更新 `reviewedAt`、**不推進輪次**：輪次一推進，間隔會從 1 天跳到 3 天，
+    /// 連按幾下就能把這題推到 60 天後（Today 那條路徑本來就有同日去重，這裡对齐）。
+    @discardableResult
+    func markReviewed(_ record: MistakeRecord) -> Bool {
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return false }
+
+        let previousReviewedAt = mistakes[index].reviewedAt
+        let previousCount = mistakes[index].reviewCount
+
+        let calendar = Calendar.current
+        let alreadyToday = previousReviewedAt.map { calendar.isDateInToday($0) } ?? false
+
         mistakes[index].reviewedAt = Date()
-        mistakes[index].reviewCount = (mistakes[index].reviewCount ?? 0) + 1
-        save()
+        if !alreadyToday {
+            mistakes[index].reviewCount = (previousCount ?? 0) + 1
+        }
+
+        guard save() else {
+            mistakes[index].reviewedAt = previousReviewedAt
+            mistakes[index].reviewCount = previousCount
+            return false
+        }
+        return true
     }
 
     /// Today 的复习任务完成时调用。
@@ -318,16 +343,22 @@ final class MistakeStore: ObservableObject {
             return nil
         }
         let round = (record.reviewCount ?? 0) + 1
-        store.markReviewed(record)
+        guard store.markReviewed(record) else { return nil }
         return (record.id, round)
     }
 
     /// 重新加入待复习：只清掉排期，**不回退轮次**。
     /// 轮次归零会让「复习 → 重新加入 → 复习」无限刷经验，所以轮次必须只增不减。
-    func markNeedsReview(_ record: MistakeRecord) {
-        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return }
+    @discardableResult
+    func markNeedsReview(_ record: MistakeRecord) -> Bool {
+        guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return false }
+        let previous = mistakes[index].reviewedAt
         mistakes[index].reviewedAt = nil
-        save()
+        guard save() else {
+            mistakes[index].reviewedAt = previous
+            return false
+        }
+        return true
     }
 
     /// 删除一筆错题。先把 record 从阵列移除并落盘，**写档成功后才删图**：
@@ -407,13 +438,23 @@ final class MistakeStore: ObservableObject {
             decoder.dateDecodingStrategy = .iso8601
             let decoded = try decoder.decode([MistakeRecord].self, from: data)
             mistakes = decoded.sorted { $0.createdAt > $1.createdAt }
+            loadFailed = false
+            lastError = nil
         } catch {
+            // 讀失敗 ≠ 沒有資料。標記起來，之後任何寫入都會被擋住，
+            // 免得一次解碼錯誤就把整份錯題本覆寫成空的。
+            loadFailed = true
             lastError = "读取错题本失败：\(error.localizedDescription)"
         }
     }
 
     @discardableResult
     private func save() -> Bool {
+        guard !loadFailed else {
+            lastError = "錯題本讀取失敗，為避免覆蓋原有資料，這次不會儲存；請重開 App 或先備份 mistakes.json。"
+            return false
+        }
+
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
