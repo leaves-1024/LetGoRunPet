@@ -332,7 +332,8 @@ struct PetView: View {
         } else {
             let fallback = catalog.defaultDefinition
             skinAssets = catalog.assets(for: fallback)
-            if selectedSkinID != fallback.id { selectedSkinID = fallback.id }
+            // 不要寫回 selectedSkinID：素材可能只是這次建置漏帶，
+            // 靜默把使用者的選擇改成預設，之後就再也回不去了。
         }
 
         // 入场：0.9 → 1.0 弹簧
