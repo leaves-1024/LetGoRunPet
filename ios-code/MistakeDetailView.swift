@@ -364,7 +364,7 @@ struct MistakeDetailView: View {
 
             if linkedOpenTask {
                 Button {
-                    GoalStorage.removeOpenTask(forMistakeID: mistakeID)
+                    GoalStorage.removeTodayReviewTask(forMistakeID: mistakeID)
                     refreshTaskLink()
                 } label: {
                     Text("从今天移除")
@@ -377,7 +377,7 @@ struct MistakeDetailView: View {
             }
 
             Button {
-                let count = GoalStorage.scheduleReviewPlan(forMistakeID: mistakeID,
+                let count = GoalStorage.scheduleReviewPlanOnce(forMistakeID: mistakeID,
                                                            title: record.title,
                                                            subject: record.displaySubject,
                                                            minutes: reviewMinutes,
@@ -412,7 +412,7 @@ struct MistakeDetailView: View {
     }
 
     private func addReviewTask() {
-        GoalStorage.addReviewTask(forMistakeID: mistakeID,
+        GoalStorage.addTodayReviewTask(forMistakeID: mistakeID,
                                   title: record.title,
                                   subject: record.displaySubject,
                                   minutes: reviewMinutes,
@@ -421,7 +421,7 @@ struct MistakeDetailView: View {
     }
 
     private func refreshTaskLink() {
-        linkedOpenTask = GoalStorage.openTask(forMistakeID: mistakeID) != nil
+        linkedOpenTask = GoalStorage.todayReviewTask(forMistakeID: mistakeID) != nil
         linkedEverCreatedTask = GoalStorage.hasEverCreatedTask(forMistakeID: mistakeID)
     }
 
