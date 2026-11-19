@@ -54,6 +54,9 @@ struct MistakeBookView: View {
                 selectedID = nil
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .mistakesDidChange)) { _ in
+            store.reload()
+        }
     }
 
     // MARK: - 列表页
