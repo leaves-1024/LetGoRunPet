@@ -32,6 +32,7 @@
 		AC0000000000000000000017 /* PlaceNoteEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000017 /* PlaceNoteEditor.swift */; };
 		AC0000000000000000000018 /* MistakeCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000018 /* MistakeCropView.swift */; };
 		AC0000000000000000000019 /* DefaultPet in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000019 /* DefaultPet */; };
+		AC000000000000000000001A /* MinimalPetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000001A /* MinimalPetView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -61,6 +62,7 @@
 		AB0000000000000000000017 /* PlaceNoteEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceNoteEditor.swift; sourceTree = "<group>"; };
 		AB0000000000000000000018 /* MistakeCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeCropView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000019 /* DefaultPet */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/DefaultPet; sourceTree = "<group>"; };
+		AB000000000000000000001A /* MinimalPetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalPetView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -121,6 +123,7 @@
 				AB000000000000000000000E /* MapPanelView.swift */,
 				AB0000000000000000000004 /* MapView.swift */,
 				AB000000000000000000000F /* MapViewModel.swift */,
+				AB000000000000000000001A /* MinimalPetView.swift */,
 				AB0000000000000000000010 /* MistakeBookView.swift */,
 				AB0000000000000000000018 /* MistakeCropView.swift */,
 				AB0000000000000000000011 /* MistakeDetailView.swift */,
@@ -218,6 +221,7 @@
 				AC000000000000000000000E /* MapPanelView.swift in Sources */,
 				AC0000000000000000000004 /* MapView.swift in Sources */,
 				AC000000000000000000000F /* MapViewModel.swift in Sources */,
+				AC000000000000000000001A /* MinimalPetView.swift in Sources */,
 				AC0000000000000000000010 /* MistakeBookView.swift in Sources */,
 				AC0000000000000000000018 /* MistakeCropView.swift in Sources */,
 				AC0000000000000000000011 /* MistakeDetailView.swift in Sources */,
