@@ -1,0 +1,69 @@
+name: Build
+
+# 每次推送自动跑两件事：
+#   1. Preflight（Linux，免费且一定能跑）—— 乱码 / 字符串闭合 / 括号 / 工程登记 / 换行 / 类型重名
+#   2. Xcode 编译（macOS）—— 默认不跑，原因见文件末尾说明
+#
+# 为什么 Mac 编译默认关掉：
+#   实测 ubuntu 任务能正常执行，但 macos-14 的任务会在 3 秒内被取消且不分配 runner，
+#   说明该账号尚未取得 macOS runner 的使用资格（GitHub 要求账号绑定付款方式）。
+#   等以后绑卡或在本机 Mac 上跑，再打开下面的 xcode-build job。
+
+on:
+  push:
+    branches: [ "测试", main, "实验/**" ]
+  pull_request:
+    branches: [ "测试", main ]
+  workflow_dispatch:
+
+jobs:
+  preflight:
+    name: Preflight (static checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python version
+        run: python3 --version
+
+      - name: Run preflight
+        run: python3 scripts/preflight.py
+
+  xcode-build:
+    name: Xcode build (iOS Simulator)
+    # 只有手动触发才会跑；自动推送不跑，避免每次都是红的
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-14
+    timeout-minutes: 25
+    # 即使失败也不把整条流水线判死（本机没有 Mac 前端时，这条只是参考）
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LetGoRunPet.xcodeproj \
+            -target LetGoRunPet \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build.log | tail -n 300
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
