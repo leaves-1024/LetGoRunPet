@@ -84,14 +84,9 @@ struct AccountView: View {
 
     private var identityCard: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle().fill(Color.themeCard)
-                Circle().stroke(Color.themeBorder, lineWidth: 2)
-                Image(systemName: account.isSignedInWithGoogle ? "person.crop.circle.badge.checkmark" : "person.fill")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(Color.themeGreen)
-            }
-            .frame(width: 58, height: 58)
+            AccountAvatarView(urlString: account.profile?.google?.pictureURL,
+                              symbol: account.isSignedInWithGoogle ? "person.crop.circle.badge.checkmark" : "person.fill",
+                              size: 58)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(isEditingExisting ? (account.profile?.displayName ?? "本机档案") : "尚未创建档案")
@@ -310,5 +305,45 @@ struct AccountView: View {
                 )
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 头像（绑定了 Google 就显示 Google 头像，否则用 SF Symbol 占位）
+
+struct AccountAvatarView: View {
+    /// Google 返回的头像地址；没有就显示占位图标
+    let urlString: String?
+    var symbol: String = "pawprint.fill"
+    var size: CGFloat = 62
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.themeCard)
+            Circle().stroke(Color.themeBorder, lineWidth: 2)
+
+            if let urlString, let url = URL(string: urlString) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    default:
+                        placeholder
+                    }
+                }
+                .clipShape(Circle())
+                .padding(3)
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var placeholder: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundColor(Color.themeGreen)
     }
 }
