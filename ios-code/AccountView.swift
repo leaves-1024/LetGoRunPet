@@ -19,7 +19,6 @@ struct AccountView: View {
     @State private var email: String = ""
     @State private var googleBusy = false
     @State private var message: String?
-    @State private var showDeleteConfirm = false
     @State private var didPrefill = false
     @State private var avatarItem: PhotosPickerItem?
 
@@ -37,7 +36,6 @@ struct AccountView: View {
                         localProfileCard
                         googleCard
                         disclaimer
-                        if isEditingExisting { deleteCard }
                     }
                     .padding(20)
                 }
@@ -56,18 +54,6 @@ struct AccountView: View {
                 Button("好", role: .cancel) { message = nil }
             } message: {
                 Text(message ?? "")
-            }
-            .confirmationDialog("删除本机档案？",
-                                isPresented: $showDeleteConfirm,
-                                titleVisibility: .visible) {
-                Button("删除档案", role: .destructive) {
-                    account.deleteProfile()
-                    username = ""
-                    email = ""
-                }
-                Button("取消", role: .cancel) { }
-            } message: {
-                Text("只会删除昵称与邮箱，学习数据请到「我的 → 清除数据」处理。")
             }
         }
     }
@@ -353,30 +339,11 @@ struct AccountView: View {
     // MARK: - 说明与删除
 
     private var disclaimer: some View {
-        Text("说明：这是课程项目的「本机档案」，不联网注册、不可找回密码、也不跨设备同步。")
+        Text("说明：这是课程项目的「本机档案」，不联网注册、不可找回密码、也不跨设备同步。想连档案一起删掉，去「我的 → 删除我的数据」。")
             .font(.system(.caption2, design: .rounded))
             .foregroundColor(Color.themeText.opacity(0.45))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
-    }
-
-    private var deleteCard: some View {
-        Button {
-            showDeleteConfirm = true
-        } label: {
-            Text("删除本机档案")
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundColor(.red)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.themeCard)
-                .cornerRadius(20)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.themeBorder, lineWidth: 2)
-                )
-        }
-        .buttonStyle(.plain)
     }
 }
 

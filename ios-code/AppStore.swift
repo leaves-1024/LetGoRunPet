@@ -151,4 +151,15 @@ final class AppStore: ObservableObject {
         petName = trimmed
         UserDefaults.standard.set(trimmed, forKey: Keys.petName)
     }
+
+    /// 「我的 → 删除我的数据」用：宠物名字与快乐值回到初始值。
+    /// 这两项存在 UserDefaults 里，不在 ExpStore 的账本中，所以要单独清。
+    func resetPetState() {
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: Keys.petName)
+        defaults.removeObject(forKey: Keys.happiness)
+
+        petName = "小跑"
+        happiness = 80
+    }
 }

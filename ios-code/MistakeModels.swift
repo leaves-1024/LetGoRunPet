@@ -379,6 +379,20 @@ final class MistakeStore: ObservableObject {
         return true
     }
 
+    /// 清空整本错题本（「我的 → 删除我的数据」用）。
+    /// 刻意不调 `save()`：这里要的是"文件消失"，写成空数组反而会在下次 load 时被当成一份有效数据。
+    func deleteAll() {
+        mistakes = []
+        imageCache.removeAllObjects()
+        try? fileManager.removeItem(at: fileURL)
+        try? fileManager.removeItem(at: imagesDirectory)
+        // 读档失败过（文件损坏）也要放开写入门槛，否则之后新增错题会一直失败
+        loadFailed = false
+        lastError = nil
+        createDirectories()
+        NotificationCenter.default.post(name: .mistakesDidChange, object: self)
+    }
+
     // MARK: 私有
 
     private func cleanedTags(_ tags: [String]) -> [String] {
@@ -430,7 +444,14 @@ final class MistakeStore: ObservableObject {
     }
 
     private func load() {
-        guard fileManager.fileExists(atPath: fileURL.path) else { return }
+        // 文件不存在 ＝ 没有数据（包括刚被「删除我的数据」清掉）。
+        // 必须显式清空数组：别的 MistakeStore 实例收到 reload 时，
+        // 如果这里直接 return，界面上会留着已经不存在的错题。
+        guard fileManager.fileExists(atPath: fileURL.path) else {
+            mistakes = []
+            loadFailed = false
+            return
+        }
 
         do {
             let data = try Data(contentsOf: fileURL)
