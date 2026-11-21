@@ -5,9 +5,9 @@ name: Build
 #   2. Xcode 编译（macOS）—— 默认不跑，原因见文件末尾说明
 #
 # 为什么 Mac 编译默认关掉：
-#   实测 ubuntu 任务能正常执行，但 macos-14 的任务会在 3 秒内被取消且不分配 runner，
-#   说明该账号尚未取得 macOS runner 的使用资格（GitHub 要求账号绑定付款方式）。
-#   等以后绑卡或在本机 Mac 上跑，再打开下面的 xcode-build job。
+#   手动触发才跑，避免每次推送都消耗 macOS 额度（私有仓库按 10 倍计费）。
+#   2026-11-21 实测：macos-14 标签已不可用——任务 1 秒内 cancelled、runner 未分配、0 个 step，
+#   因为 GitHub 已于 2026-11-02 停用 macOS 14 镜像。改用 macos-15 后恢复正常执行。
 
 on:
   push:
@@ -36,9 +36,9 @@ jobs:
     name: Xcode build (iOS Simulator)
     # 只有手动触发才会跑；自动推送不跑，避免每次都是红的
     if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 25
-    # 即使失败也不把整条流水线判死（本机没有 Mac 前端时，这条只是参考）
+    # 即使失败也不把整条流水线判死：它只是参考，不是合并门槛
     continue-on-error: true
 
     steps:
@@ -66,4 +66,76 @@ jobs:
         with:
           name: build-log
           path: build.log
+          if-no-files-found: ignore
+
+  # 只有手动触发才跑：把 App 装进模拟器跑起来并截图，验证「能启动、不白屏」
+  simulator-preview:
+    name: Simulator preview (launch + screenshot)
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LetGoRunPet.xcodeproj \
+            -target LetGoRunPet \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee sim-build.log | tail -n 120
+
+      - name: Pick an iPhone simulator
+        id: device
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          NAME=$(xcrun simctl list devices -j \
+            | python3 -c "import json,sys,os; d=json.load(sys.stdin)['devices']; print(next(x['name'] for v in d.values() for x in v if x['udid']=='$UDID'))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "用 $NAME ($UDID)"
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl boot "${{ steps.device.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.device.outputs.udid }}" -b
+
+      - name: Install app
+        run: |
+          # 用 -target 编译时产物落在工作目录的 build/ 下，不是 DerivedData
+          APP=$(find build -maxdepth 3 -name "LetGoRunPet.app" -type d | head -n 1)
+          echo "app: $APP"
+          if [ -z "$APP" ]; then
+            echo "找不到构建产物，列出 build/ 结构："
+            find build -maxdepth 3 -type d | head -20
+            exit 1
+          fi
+          xcrun simctl install "${{ steps.device.outputs.udid }}" "$APP"
+
+      - name: Launch app
+        run: |
+          xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet
+          sleep 6
+
+      - name: Screenshot
+        run: |
+          xcrun simctl io "${{ steps.device.outputs.udid }}" screenshot launch.png
+          ls -la launch.png
+
+      - name: Upload build log and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-preview
+          path: |
+            sim-build.log
+            launch.png
           if-no-files-found: ignore
