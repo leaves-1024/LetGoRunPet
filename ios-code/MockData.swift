@@ -24,7 +24,6 @@ struct PetInfo {
     let level: Int
     let exp: Int
     let maxExp: Int
-    let happiness: Int
 }
 
 // MARK: - 假数据

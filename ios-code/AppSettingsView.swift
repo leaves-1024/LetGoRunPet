@@ -75,10 +75,6 @@ struct AppSettingsView: View {
                 Text(theme.localizedTitle)
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(palette.text)
-
-                Text(L10n.string(theme.subtitle))
-                    .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(palette.text.opacity(0.55))
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,10 +106,6 @@ struct AppSettingsView: View {
             }
             .pickerStyle(.menu)
             .tint(.themeGreen)
-
-            Text("跟隨系統會使用手機的語言設定；手動選擇後會記住，可在這裡改回跟隨系統。")
-                .font(.caption)
-                .foregroundColor(.themeText.opacity(0.55))
         }
     }
 }

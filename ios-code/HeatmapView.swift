@@ -8,6 +8,11 @@
 //  为什么不是 7×24 的 168 格：手机竖屏太挤、冷启动大半空白；
 //  打卡感来自「连续」，作息分析交给洞察卡与 24 小时分布条。
 //
+//  文案约束（2026-11 减法）：
+//  - 格子的语义靠布局说明：左侧星期标签 + 顶部月份，不再写「每格 = 一天」
+//  - 洞察只说一句事实（黄金时段 / 最常专注的小时 / 均匀），不追加建议
+//  - 窗口范围靠月份标签自证，不再写「近 N 周」「数据从 … 开始累积」
+//
 
 import SwiftUI
 
@@ -109,15 +114,8 @@ struct HeatmapView: View {
             insightCard
             grid(data)
             legend
-            footer
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface(cornerRadius: 22)
         .sheet(item: selectedDayBinding) { day in
             dayDetail(day)
         }
@@ -126,17 +124,9 @@ struct HeatmapView: View {
     // MARK: - 头部
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("专注热力图")
-                .font(.system(.headline, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
-
-            Spacer()
-
-            Text("近 \(weekCount) 周")
-                .font(.system(.caption2, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.5))
-        }
+        Text("专注热力图")
+            .font(.system(.headline, design: .rounded).weight(.bold))
+            .foregroundColor(Color.themeText)
     }
 
     // MARK: - 洞察卡
@@ -166,19 +156,18 @@ struct HeatmapView: View {
         return hours
     }
 
+    /// 一句事实，不追加建议：深夜占比、该挪到上午这类话由人自己判断
     private var insightText: String {
         let hours = hourMinutes
         let total = hours.reduce(0, +)
         let activeDays = gridData.sortedNonZero.count
 
         guard total > 0 else {
-            return "还没有专注记录，先专注 6 分钟试试"
+            return "还没有专注记录，专注满 6 分钟就会亮一格"
         }
         guard activeDays >= 3 else {
-            return "再记录几天，就能看出你的专注节奏"
+            return "再攒几天，才看得出你的专注节奏"
         }
-
-        let hhmm: (Int) -> String = { String(format: "%02d:00", $0) }
 
         // A. 连续 2–3 小时合计 ≥ 30% → 黄金时段
         var bestWindow: (start: Int, percent: Double)?
@@ -202,25 +191,16 @@ struct HeatmapView: View {
             }
         }
 
-        // C. 深夜占比
-        let night = Double(hours[22] + hours[23] + hours[0...4].reduce(0, +)) / Double(total)
-
-        var text: String
         if let window = bestWindow {
-            text = "你的黄金时段是 \(hhmm(window.start))–\(hhmm(window.start + 2))，占全部专注 \(Int((window.percent * 100).rounded()))%"
+            return "黄金时段 \(window.start)–\(window.start + 2) 点 · 占 \(Int((window.percent * 100).rounded()))%"
         } else if let hour = bestHour {
-            text = "你有 \(Int((hour.percent * 100).rounded()))% 的专注发生在 \(hhmm(hour.hour))"
+            return "\(hour.hour) 点最常专注 · 占 \(Int((hour.percent * 100).rounded()))%"
         } else {
-            text = "你的专注分布在一天里比较均匀"
+            return "专注分布比较均匀"
         }
-
-        if night >= 0.25 {
-            text += "。深夜专注占比偏高，试着把最需要脑力的任务挪到上午。"
-        }
-        return text
     }
 
-    /// 24 小时迷你分布条，主峰高亮
+    /// 24 小时迷你分布条，主峰高亮（不配文字，峰在哪里一眼就看得到）
     private var miniHourStrip: some View {
         let hours = hourMinutes
         let peak = hours.max() ?? 0
@@ -244,7 +224,7 @@ struct HeatmapView: View {
 
     private func grid(_ data: GridData) -> some View {
         HStack(alignment: .top, spacing: 4) {
-            // 星期标签
+            // 星期标签：格子代表"哪一天"由它说明，不用再写一行解释
             VStack(spacing: 4) {
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdayLabels[row])
@@ -311,23 +291,19 @@ struct HeatmapView: View {
 
     private func color(for minutes: Int, level: Int) -> Color {
         guard minutes > 0 else { return Color.themeBorder.opacity(0.28) }
-        switch level {
-        case 1: return Color.themeGreen.opacity(0.28)
-        case 2: return Color.themeGreen.opacity(0.48)
-        case 3: return Color.themeGreen.opacity(0.72)
-        default: return Color.themeGreen
-        }
+        return colorForLevel(level)
     }
 
+    /// 只留 4 档绿色：灰色那格代表"没记录"，不参与渐变，避免和"很少"混在一起
     private var legend: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Text("少")
                 .font(.system(size: 9, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
 
-            ForEach(0..<5, id: \.self) { level in
+            ForEach(1..<5, id: \.self) { level in
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(level == 0 ? Color.themeBorder.opacity(0.28) : colorForLevel(level))
+                    .fill(colorForLevel(level))
                     .frame(width: 12, height: 12)
             }
 
@@ -335,11 +311,7 @@ struct HeatmapView: View {
                 .font(.system(size: 9, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
 
-            Spacer()
-
-            Text("每格 = 一天")
-                .font(.system(size: 9, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.4))
+            Spacer(minLength: 0)
         }
     }
 
@@ -350,21 +322,6 @@ struct HeatmapView: View {
         case 3: return Color.themeGreen.opacity(0.72)
         default: return Color.themeGreen
         }
-    }
-
-    private var footer: some View {
-        Text(footerText)
-            .font(.system(size: 9, design: .rounded))
-            .foregroundColor(Color.themeText.opacity(0.4))
-    }
-
-    private var footerText: String {
-        guard let firstRecordDate else {
-            return "还没有记录；从今天开始累积"
-        }
-        let f = DateFormatter()
-        f.dateFormat = "yyyy 年 M 月 d 日"
-        return "数据从 \(f.string(from: firstRecordDate)) 开始累积"
     }
 
     // MARK: - 某天明细
@@ -385,52 +342,43 @@ struct HeatmapView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(dayText(day))
-                            .font(.system(.title3, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeText)
-
                         HStack(spacing: 10) {
                             detailTile("专注", "\(exp.focusMinutes(on: day))", "分钟")
                             detailTile("完成目标", "\(goals)", "个")
                             detailTile("获得经验", "\(exp.expEarned(on: day))", "exp")
                         }
 
-                        if sessions.isEmpty {
-                            Text("这一天没有专注记录")
-                                .font(.system(.footnote, design: .rounded))
-                                .foregroundColor(Color.themeText.opacity(0.6))
-                                .padding(.top, 6)
-                        } else {
-                            VStack(spacing: 10) {
-                                ForEach(sessions) { session in
-                                    HStack {
-                                        Text(timeText(session.startedAt))
-                                            .font(.system(.footnote, design: .rounded).weight(.semibold))
-                                            .foregroundColor(Color.themeText)
+                        // 没有记录时不再写一句「这一天没有专注记录」：三个 0 已经说明
+                        VStack(spacing: 10) {
+                            ForEach(sessions) { session in
+                                HStack {
+                                    Text(timeText(session.startedAt))
+                                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                                        .foregroundColor(Color.themeText)
 
-                                        Text("专注 \(session.realMinutes) 分钟")
-                                            .font(.system(.caption, design: .rounded))
-                                            .foregroundColor(Color.themeText.opacity(0.7))
+                                    Text("\(session.realMinutes) 分钟")
+                                        .font(.system(.caption, design: .rounded))
+                                        .foregroundColor(Color.themeText.opacity(0.7))
 
-                                        Spacer()
+                                    Spacer()
 
-                                        if session.expAwarded > 0 {
-                                            Text("+\(session.expAwarded)")
-                                                .font(.system(.caption, design: .rounded).weight(.bold))
-                                                .foregroundColor(Color.themeGreen)
-                                        }
+                                    if session.expAwarded > 0 {
+                                        Text("+\(session.expAwarded)")
+                                            .font(.system(.caption, design: .rounded).weight(.bold))
+                                            .foregroundColor(Color.themeGreen)
                                     }
-                                    .padding(12)
-                                    .background(Color.themeCard)
-                                    .cornerRadius(12)
                                 }
+                                .padding(12)
+                                .background(Color.themeCard)
+                                .cornerRadius(12)
                             }
                         }
                     }
                     .padding(20)
                 }
             }
-            .navigationTitle("当天明细")
+            // 日期当标题：以前标题固定在「当天明细」，下面还要再写一遍日期
+            .navigationTitle(dayText(day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -451,9 +399,7 @@ struct HeatmapView: View {
                 .foregroundColor(Color.themeText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color.themeCard)
-        .cornerRadius(12)
+        .cardSurface(padding: 10, cornerRadius: 12)
     }
 
     // MARK: - 辅助

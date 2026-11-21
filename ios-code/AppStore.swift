@@ -3,7 +3,7 @@
 //  LetGoRunPet
 //
 //  全局状态总管：任务 + 宠物 + 统计口径。
-//  升级后它只做两件事：把 UI 的旧接口转发到 ExpStore，以及维护宠物名字 / 快乐值。
+//  升级后它只做两件事：把 UI 的旧接口转发到 ExpStore，以及维护宠物名字。
 //  经验、等级、专注、完成数一律由 ExpStore 从事件表现场派生，这里不再自己记数，
 //  因此不会出现"两个地方各记一份、越用越对不上"的问题。
 //
@@ -37,14 +37,10 @@ final class AppStore: ObservableObject {
     /// 宠物名字（可改，存 UserDefaults）
     @Published private(set) var petName: String
 
-    /// 快乐值（0...100，存 UserDefaults）
-    @Published private(set) var happiness: Int
-
     private var cancellables = Set<AnyCancellable>()
 
     private enum Keys {
         static let petName = "pet.name"
-        static let happiness = "pet.happiness"
     }
 
     init() {
@@ -52,7 +48,6 @@ final class AppStore: ObservableObject {
 
         let defaults = UserDefaults.standard
         self.petName = defaults.string(forKey: Keys.petName) ?? "小跑"
-        self.happiness = defaults.object(forKey: Keys.happiness) as? Int ?? 80
 
         // 数据层任何变化都转发给 UI（等级、经验、统计会跟着变）
         exp.objectWillChange
@@ -69,8 +64,7 @@ final class AppStore: ObservableObject {
         return PetInfo(name: petName,
                        level: info.level,
                        exp: info.exp,
-                       maxExp: info.needed,
-                       happiness: happiness)
+                       maxExp: info.needed)
     }
 
     // MARK: - 任务
@@ -89,7 +83,6 @@ final class AppStore: ObservableObject {
                                 duration: old.duration)
 
         let awarded = exp.completeTask(taskID: taskID)
-        if awarded > 0 { changeHappiness(by: 3) }
         return awarded
     }
 
@@ -108,7 +101,6 @@ final class AppStore: ObservableObject {
                                              kind: kind,
                                              endReason: endReason,
                                              goalID: goalID)
-        if awarded > 0 { changeHappiness(by: 5) }
         return awarded
     }
 
@@ -133,16 +125,6 @@ final class AppStore: ObservableObject {
         exp.focusMinutes(on: day)
     }
 
-    // MARK: - 快乐值
-
-    /// 调整快乐值，范围锁定在 0...100
-    func changeHappiness(by amount: Int) {
-        let newValue = min(100, max(0, happiness + amount))
-        guard newValue != happiness else { return }
-        happiness = newValue
-        UserDefaults.standard.set(newValue, forKey: Keys.happiness)
-    }
-
     // MARK: - 宠物改名
 
     func renamePet(_ name: String) {
@@ -152,14 +134,9 @@ final class AppStore: ObservableObject {
         UserDefaults.standard.set(trimmed, forKey: Keys.petName)
     }
 
-    /// 「我的 → 删除我的数据」用：宠物名字与快乐值回到初始值。
-    /// 这两项存在 UserDefaults 里，不在 ExpStore 的账本中，所以要单独清。
+    /// 「我的 → 删除我的数据」用：宠物名字回到初始值（名字存在 UserDefaults，不在账本里）。
     func resetPetState() {
-        let defaults = UserDefaults.standard
-        defaults.removeObject(forKey: Keys.petName)
-        defaults.removeObject(forKey: Keys.happiness)
-
+        UserDefaults.standard.removeObject(forKey: Keys.petName)
         petName = "小跑"
-        happiness = 80
     }
 }

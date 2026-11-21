@@ -48,15 +48,6 @@ enum AppTheme: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    var subtitle: String {
-        switch self {
-        case .garden: return "Cozy green"
-        case .sunset: return "Warm paper"
-        case .arcade: return "Blue ink"
-        case .blossom: return "Soft rose"
-        }
-    }
-
     var localizedTitle: String { L10n.string(title) }
 }
 
