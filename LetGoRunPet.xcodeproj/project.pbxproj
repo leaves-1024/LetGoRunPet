@@ -53,6 +53,8 @@
 		AC000000000000000000002C /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000002C /* AppRouter.swift */; };
 		AC000000000000000000002D /* DeleteDataView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000002D /* DeleteDataView.swift */; };
 		AC000000000000000000002E /* CardSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000002E /* CardSurface.swift */; };
+		AC000000000000000000002F /* EnergyRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000002F /* EnergyRules.swift */; };
+		AC0000000000000000000030 /* EnergyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000030 /* EnergyStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -104,6 +106,8 @@
 		AB000000000000000000002C /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		AB000000000000000000002D /* DeleteDataView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteDataView.swift; sourceTree = "<group>"; };
 		AB000000000000000000002E /* CardSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSurface.swift; sourceTree = "<group>"; };
+		AB000000000000000000002F /* EnergyRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyRules.swift; sourceTree = "<group>"; };
+		AB0000000000000000000030 /* EnergyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -195,6 +199,8 @@
 				AB000000000000000000002C /* AppRouter.swift */,
 				AB000000000000000000002D /* DeleteDataView.swift */,
 				AB000000000000000000002E /* CardSurface.swift */,
+				AB000000000000000000002F /* EnergyRules.swift */,
+				AB0000000000000000000030 /* EnergyStore.swift */,
 				AB000000000000000000001A /* SkinCatalog.swift */,
 				AB000000000000000000001B /* SkinCharacter.swift */,
 				AB000000000000000000001C /* SkinPickerView.swift */,
@@ -314,6 +320,8 @@
 				AC000000000000000000002C /* AppRouter.swift in Sources */,
 				AC000000000000000000002D /* DeleteDataView.swift in Sources */,
 				AC000000000000000000002E /* CardSurface.swift in Sources */,
+				AC000000000000000000002F /* EnergyRules.swift in Sources */,
+				AC0000000000000000000030 /* EnergyStore.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
