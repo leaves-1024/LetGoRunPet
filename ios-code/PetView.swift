@@ -227,6 +227,10 @@ struct PetView: View {
                                     .overlay(
                                         Circle().stroke(Color.themeBorder, lineWidth: 1.5)
                                     )
+                                    // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
+                                    .padding(8)
+                                    .contentShape(Rectangle())
+                                    .padding(-8)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("给伙伴改名")
