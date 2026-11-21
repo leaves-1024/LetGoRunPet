@@ -121,6 +121,7 @@ struct DeleteDataView: View {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "todayCompletedGoals")
         defaults.removeObject(forKey: "lastCompletedDate")
+        defaults.removeObject(forKey: "pet.lastSeenLevel")
 
         dismiss()
     }
