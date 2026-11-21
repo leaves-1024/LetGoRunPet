@@ -1,69 +1,197 @@
+<a id="readme-top"></a>
+
+<div align="center">
+
+<img src="docs/logo.png" alt="LetGoRunPet" width="96" height="96">
+
 # LetGoRunPet
 
-> 考试周学习闭环助手，带一只只陪伴、不评判的虚拟宠物。
+**考试周的学习闭环，加一只不评判你的宠物**
 
-没有任务也能一键专注，存下错题就能一键生成复习，每次完成都由宠物接住。
+没有任务也能一键专注 · 存下错题自动排复习 · 每次完成都由它接住
 
-## 解决什么问题
+![iOS](https://img.shields.io/badge/iOS-16.0%2B-000000?style=flat-square&logo=apple&logoColor=white)
+![Swift](https://img.shields.io/badge/Swift-5.0-F05138?style=flat-square&logo=swift&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-✓-1E90FF?style=flat-square)
+![Xcode](https://img.shields.io/badge/Xcode-14.3.1%2B-147EFB?style=flat-square&logo=xcode&logoColor=white)
+![Dependencies](https://img.shields.io/badge/第三方依赖-0-3ddc84?style=flat-square)
 
-- 开始不了——"先得规划"本身就是一道坎
-- 坚持不住
-- 做完了看不到成果
+[快速开始](#下载与运行) · [界面](#界面) · [怎么算的](#怎么算的) · [路线](#路线) · [文档](#文档)
 
-## 三条主线
+</div>
 
-| 路线 | 做什么 |
+---
+
+## 它解决什么
+
+学生卡住的不是「不会学」，是三件事：
+
+- **开始不了**——"先得规划"本身就是一道坎
+- **坚持不住**——没有人在旁边，很难坐下来
+- **看不到成果**——学了三个小时，像没学过
+
+用三条路把这些绕过去：
+
+| 路线 | 做法 |
 |---|---|
 | 无任务直接专注 | 打开就是计时器，不用先建任务 |
 | 任务行一键专注 | 任务行上的 ▶ 直接进专注，自动绑定 |
-| 错题生成复习 | 存错题 → 安排 1/3/7/14 日复习 → 自动进 Today |
+| 错题生成复习 | 存错题 → 排 1/3/7/14 日复习 → 自动进 Today |
 
-情感立场：宠物只陪伴，不评判。不死亡、不生病、断签只等待。
+> **宠物只陪伴，不评判。**
+> 不死亡、不生病、断签只等待。它有自己的作息：白天精神，深夜会困，第二天自己恢复。
 
-## 功能
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
 
-**今天**：任务增删改、科目筛选、行内快速输入、勾选完成、日历入口
+## 下载与运行
 
-**专注**：番茄钟（暂停 / 跳过休息）、离开页面自动结算、白噪音、按真实时长换算经验
+不需要账号、不需要后端、不需要任何第三方 SDK。
 
-**地点**：MapKit 地图与定位、地点搜索、收藏与收藏列表、Open-Meteo 天气、路线规划、地点备注
+| 项 | 要求 |
+|---|---|
+| 系统 | macOS（装 Xcode 即可） |
+| Xcode | 14.3.1 或更新 |
+| 部署目标 | iOS 16.0+ |
+| 设备 | iPhone 模拟器即可，真机也行 |
 
-**伙伴**：四套皮肤、待机动画、摸头反应、行为台词、等级与经验进度、名字自定义
+**1. 拿到代码**
 
-**我的**：本周统计、专注热力图、成长日志、主题与语言设置、本机档案与 Google 登录、导出 JSON、删除我的数据
+```bash
+git clone https://github.com/leaves-1024/LetGoRunPet.git
+cd LetGoRunPet
+```
 
-**错题本**（今天页右上角进入）：拍照 / 相册选图、框选裁剪、标签、备注插图、搜索、复习排程
+也可以在仓库首页点 `Code → Download ZIP`，解压后进目录。
 
-## 技术
-
-- SwiftUI，iOS 16.0+，Xcode 14.3.1+
-- 本地存储：Application Support 下的 JSON 文件，无后端、无账号体系
-- 数据层：事件表 + 经验账本，等级与经验由账本派生
-- 联网：MapKit（地图与搜索）、Open-Meteo（天气）、Google OAuth（可选登录）
-- 不引第三方 SDK
-
-## 分支
-
-- `main`：稳定线，只合入编译验证过的代码
-- `测试`：集成分支，日常开发都在这里
-- `实验/自定义宠物`：宠物自定义的实验分支
-
-## 运行
+**2. 打开工程并运行**
 
 ```bash
 open LetGoRunPet.xcodeproj
 ```
 
-选 iPhone 模拟器直接 Run，不需要额外配置。Google 登录是可选的，不配置也能用全部功能。
+选 scheme `LetGoRunPet`，任意 iPhone 模拟器，`⌘R`。
+
+> [!NOTE]
+> 模拟器不需要签名。装到真机需要在 `Signing & Capabilities` 里选自己的 Team，
+> 并改一个自己的 Bundle Identifier（`LetGoRunPet.LetGoRunPet` 可能已被占用）。
+
+**3. 跑一遍完整闭环**
+
+1. 在「今天」点「开始专注」，或者先加一条任务再点行上的 ▶
+2. 专注结束结算经验，宠物升级
+3. 切到「伙伴」看等级和活力，切到「我的」看本周统计
+4. 想试错题本：今天页右上角进入，拍照或从相册选一张
+
+<details>
+<summary>编译不过怎么办</summary>
+
+| 症状 | 原因 |
+|---|---|
+| 工程打不开 / 格式报错 | Xcode 低于 14.3.1 |
+| 真机签名失败 | 没选 Team，或 Bundle ID 冲突 |
+| 「地点」页定位在国外 | 模拟器默认在 Cupertino，见下方说明 |
+| 登录按钮显示「未配置」 | Google 登录是可选的，不影响其他功能 |
+
+</details>
+
+> [!NOTE]
+> 「地点」页在模拟器里不显示香港是正常的：模拟器默认位置在 Cupertino。
+> 在 Simulator 菜单 `Features → Location → Custom Location` 填
+> `22.3193, 114.1694` 即可。
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 界面
+
+五个 Tab，从上到下：
+
+| Tab | 里面有什么 |
+|---|---|
+| 今天 | 任务增删改、科目筛选、行内快速输入、日历入口 |
+| 专注 | 番茄钟、暂停与跳过休息、白噪音、离开页面自动结算 |
+| 地点 | 地图与定位、地点搜索、收藏、天气、路线、地点备注 |
+| 伙伴 | 皮肤、待机动画、摸头反应、台词、等级与活力 |
+| 我的 | 本周统计、专注热力图、成长日志、设置、账号、导出与删除数据 |
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 怎么算的
+
+经验不存数字，全部由账本现场派生——这样不会出现「等级和经验对不上」：
+
+- 每条专注、每次完成目标、每次复习都是账本里的一条记录，只增不改
+- 等级与当前经验由总经验现算，规则集中在 `ExpRules.swift`
+- 活力值是一层软加成：白天基线 60、夜里 25，专注把它推高，经验按当时的活力乘 1.2 / 1.0 / 0.8
+
+规则都是纯函数，放在 `ios-code/*Rules.swift`，并附带自检用例。
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 目录
+
+```
+LetGoRunPet.xcodeproj   工程文件
+LetGoRunPet/            资源（Assets、Info.plist、皮肤 PNG）
+ios-code/               全部 Swift 源码
+  ├─ ExpStore / ExpRules       事件表 + 经验账本 + 规则
+  ├─ EnergyRules / EnergyStore 活力值
+  ├─ ContentView / FocusView   今天与专注
+  ├─ Map* / Place*             地图与地点
+  ├─ Mistake*                  错题本
+  ├─ Pet* / Skin*              宠物、皮肤、台词
+  └─ ProfileView / Heatmap / GrowthLog  我的页
+scripts/preflight.py    提交前静态检查
+docs/                   产品与需求文档
+```
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 路线
+
+- [x] 今日页任务与专注闭环
+- [x] 经验账本、等级派生、防刷上限
+- [x] 错题本与 1/3/7/14 日复习排程
+- [x] 地图、天气、地点收藏与路线
+- [x] 宠物皮肤、台词、活力状态
+- [x] 我的页统计、热力图、成长日志
+- [x] 本机档案与 Google 登录
+- [ ] 全量双语（目前只有 Tab 与设置页接了词表）
+- [ ] 收藏地点并入「删除我的数据」
+- [ ] 真机截图与演示 GIF
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
 
 ## 文档
 
 - [产品定义与愿景](./docs/LetGoRunPet-产品定义与愿景.md)
 - [需求挖掘与痛点分析](./docs/LetGoRunPet-需求挖掘与痛点分析.md)
-- [数据模型](./docs/data-model.html)
+- [数据模型（Week 1 设计稿）](./docs/data-model.html) — 早期设计，与当前实现的事件表有差异
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 参与开发
+
+改代码前先看 [AGENTS.md](./AGENTS.md)（分支约定、提交信息格式、验证等级）。
+推之前跑一次静态检查：
+
+```bash
+python3 scripts/preflight.py
+```
+
+<p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 分支
+
+| 分支 | 用途 |
+|---|---|
+| `main` | 稳定线，只合入编译验证过的代码 |
+| `测试` | 集成分支，日常开发在这里 |
+| `实验/自定义宠物` | 宠物自定义的实验分支 |
 
 ## 团队
 
-- Yin：数据层、Today、Focus
-- Hang：Map & Places、Mistake Book
-- Leaves：工程骨架、Pet、我的页、集成与发布
+| | 负责 |
+|---|---|
+| Yin | 数据层、Today、Focus |
+| Hang | Map & Places、Mistake Book |
+| Leaves | 工程骨架、Pet、我的页、集成与发布 |
