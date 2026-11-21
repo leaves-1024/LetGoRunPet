@@ -118,6 +118,28 @@ enum PetLines {
         ], excluding: last)
     }
 
+    // MARK: - 活力状态（打开宠物页时说的话）
+
+    static func energy(tier: EnergyTier, excluding last: String?) -> String {
+        switch tier {
+        case .energized:
+            return pick([
+                "今天力气好足，想多陪你一会儿～",
+                "我现在状态很好哦，随时可以开始！"
+            ], excluding: last)
+        case .steady:
+            return pick([
+                "不大不小的一天，刚刚好～",
+                "慢慢来吧，我在这儿呢。"
+            ], excluding: last)
+        case .sleepy:
+            return pick([
+                "有点犯困……但我还是笑着等你～",
+                "困了困了，你忙你的，我眯一下下。"
+            ], excluding: last)
+        }
+    }
+
     // MARK: - 工具
 
     /// 随机取一条，避开上一条（只有一条可选时允许重复）

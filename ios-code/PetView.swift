@@ -115,6 +115,7 @@ struct BubbleTailShape: Shape {
 
 struct PetView: View {
     @EnvironmentObject var store: AppStore
+    @ObservedObject private var energy = EnergyStore.shared
 
     /// 当前皮肤 id（新键）
     @AppStorage("selectedSkinID") private var selectedSkinID: String = ""
@@ -191,6 +192,7 @@ struct PetView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             CozyBackground()
+            energyAmbient
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
@@ -251,6 +253,13 @@ struct PetView: View {
             syncSkinAssets()
             prepareAbsenceRecord()
             lastLedgerCount = store.exp.database.ledger.count
+
+            // 活力是懒加载的：把离开这段时间的自然回归补上
+            energy.settleIfNeeded()
+            let line = PetLines.energy(tier: energy.tier, excluding: lastSpokenLine)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                if bubbleText == nil { presentBubble(line) }
+            }
         }
         .onChange(of: selectedSkinID) { _ in
             syncSkinAssets()
@@ -334,8 +343,41 @@ struct PetView: View {
                 }
             }
             .scaleEffect(bodyBounce ? 1.05 : 1.0)
+
+            // 困倦时头顶冒 Zzz
+            if energy.tier == .sleepy {
+                HStack(spacing: 3) {
+                    Text("Z").font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text("z").font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text("z").font(.system(size: 22, weight: .bold, design: .rounded))
+                }
+                .foregroundColor(Color.themeText.opacity(0.55))
+                .offset(x: 92, y: -118)
+                .allowsHitTesting(false)
+                .accessibilityLabel("有点困")
+            }
         }
         .frame(width: 300, height: 320)
+    }
+
+    /// 活力带来的环境氛围：高时暖光，低时略暗，中间不加任何东西
+    @ViewBuilder
+    private var energyAmbient: some View {
+        switch energy.tier {
+        case .energized:
+            RadialGradient(colors: [Color.themeYellow.opacity(0.30), .clear],
+                           center: .center,
+                           startRadius: 10,
+                           endRadius: 360)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        case .sleepy:
+            Color.black.opacity(0.10)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        case .steady:
+            EmptyView()
+        }
     }
 
     /// key 形如 "focus:<uuid>"，用来回查那场专注的分钟数
@@ -635,6 +677,8 @@ struct PetView: View {
         guard !isPetted else { return }
         isPetted = true
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        // 每天第一次点宠物会回一点活力
+        energy.applyPetTap()
         presentBubble(PetLines.petted(excluding: lastSpokenLine))
     }
 

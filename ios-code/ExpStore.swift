@@ -183,12 +183,6 @@ final class ExpStore: ObservableObject {
 
     // MARK: - 专注结算（§3.1）
 
-    private var todayFocusExpAwarded: Int {
-        database.sessions
-            .filter { $0.kind == .focus && isToday($0.startedAt) }
-            .reduce(0) { $0 + $1.expAwarded }
-    }
-
     /// 结算一次专注。时长用起止时间计算（不依赖 Timer 自减），休息不产生经验与额度。
     @discardableResult
     func settleFocusSession(startedAt: Date,
@@ -202,9 +196,14 @@ final class ExpStore: ObservableObject {
         var awarded = 0
         if kind == .focus {
             let sessionEff = ExpRules.sessionEffectiveMinutes(realMinutes: realMinutes)
-            awarded = ExpRules.focusExp(sessionEffective: sessionEff,
-                                        todayAwarded: todayFocusExpAwarded)
+            // 今日额度按「已发的有效分钟」算，不受活力倍率影响
+            let base = ExpRules.focusExp(sessionEffective: sessionEff,
+                                         todayAwarded: todayEffectiveMinutes)
+            // 先按结算时的活力定倍率
+            awarded = EnergyRules.exp(base: base, value: EnergyStore.shared.settledValue(at: endedAt))
         }
+
+        let levelBefore = levelInfo.level
 
         let session = FocusSessionRecord(startedAt: startedAt,
                                          endedAt: endedAt,
@@ -223,6 +222,14 @@ final class ExpStore: ObservableObject {
                   at: endedAt)
         } else {
             persist()
+        }
+
+        // 经验算完再加活力；升级则直接回满（顺序不能反，否则倍率会用到这次刚加的点数）
+        if kind == .focus {
+            EnergyStore.shared.applyFocusGain(realMinutes: realMinutes, at: endedAt)
+            if levelInfo.level > levelBefore {
+                EnergyStore.shared.refillToMax(at: endedAt)
+            }
         }
 
         return awarded
