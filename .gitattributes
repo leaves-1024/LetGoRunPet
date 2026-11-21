@@ -1,0 +1,17 @@
+# 统一换行符：仓库里一律 LF，Windows 检出时由 git 自动处理
+# 背景：队友一次提交把整批 .swift 存成了 CRLF，导致后续每次改一行都显示整份文件变更。
+# 加了这个文件后，提交进仓库的内容统一按 LF 存储，diff 只显示真实改动。
+
+*.swift  text eol=lf
+*.md     text eol=lf
+*.json   text eol=lf
+*.strings text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.pbxproj text eol=lf
+
+# 图片等二进制文件不做换行转换
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
