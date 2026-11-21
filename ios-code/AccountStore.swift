@@ -10,6 +10,7 @@
 
 import Foundation
 import Combine
+import UIKit
 
 /// Google 身份（只存展示需要的字段，不存 token）
 struct GoogleIdentity: Codable, Equatable {
@@ -26,9 +27,16 @@ struct LocalProfile: Codable, Equatable {
     var createdAt: Date
     /// 已绑定 Google 时才有值
     var google: GoogleIdentity?
+    /// 用户自己上传的头像文件名（存在 Application Support/LetGoRunPet 下）
+    var customAvatarFileName: String?
 
+    /// 界面显示的名字：**优先用用户自己填的昵称**，
+    /// 昵称为空时才退回 Google 的名字（用户自定义 > 平台资料）
     var displayName: String {
-        google?.name.isEmpty == false ? (google?.name ?? username) : username
+        let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        if let name = google?.name, !name.isEmpty { return name }
+        return "未命名"
     }
 }
 
@@ -45,8 +53,15 @@ final class AccountStore: ObservableObject {
 
     private var fileURL: URL { directoryURL.appendingPathComponent("profile.json") }
 
+    private var avatarFileName: String { "avatar.jpg" }
+    private var avatarURL: URL { directoryURL.appendingPathComponent(avatarFileName) }
+
+    /// 用户自定义头像（没有则为 nil，界面回落到 Google 头像或占位图标）
+    @Published private(set) var avatarImage: UIImage?
+
     private init() {
         load()
+        loadAvatar()
     }
 
     // MARK: - 读写
@@ -86,7 +101,66 @@ final class AccountStore: ObservableObject {
     /// 删除档案（连同 Google 绑定；学习数据由「我的 → 清除数据」负责）
     func deleteProfile() {
         profile = nil
+        avatarImage = nil
         try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: avatarURL)
+    }
+
+    // MARK: - 自定义头像
+
+    private func loadAvatar() {
+        guard let profile,
+              profile.customAvatarFileName != nil,
+              FileManager.default.fileExists(atPath: avatarURL.path) else {
+            avatarImage = nil
+            return
+        }
+        avatarImage = UIImage(contentsOfFile: avatarURL.path)
+    }
+
+    /// 保存自定义头像（自动缩到 512px、JPEG 压缩，避免占空间）
+    @discardableResult
+    func saveAvatar(_ image: UIImage) -> Bool {
+        guard var existing = profile else { return false }
+
+        let target = Self.downscale(image, maxSide: 512)
+        guard let data = target.jpegData(compressionQuality: 0.85) else { return false }
+
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+            try data.write(to: avatarURL, options: .atomic)
+        } catch {
+            return false
+        }
+
+        existing.customAvatarFileName = avatarFileName
+        profile = existing
+        avatarImage = target
+        persist()
+        return true
+    }
+
+    /// 删除自定义头像，回到 Google 头像 / 占位图标
+    func removeAvatar() {
+        guard var existing = profile else { return }
+        existing.customAvatarFileName = nil
+        profile = existing
+        avatarImage = nil
+        try? FileManager.default.removeItem(at: avatarURL)
+        persist()
+    }
+
+    private static func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxSide else { return image }
+
+        let scale = maxSide / longest
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     // MARK: - P2 Google 绑定

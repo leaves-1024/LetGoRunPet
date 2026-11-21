@@ -9,6 +9,7 @@
 
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +21,7 @@ struct AccountView: View {
     @State private var message: String?
     @State private var showDeleteConfirm = false
     @State private var didPrefill = false
+    @State private var avatarItem: PhotosPickerItem?
 
     private var isEditingExisting: Bool { account.profile != nil }
 
@@ -31,6 +33,7 @@ struct AccountView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
                         identityCard
+                        avatarCard
                         localProfileCard
                         googleCard
                         disclaimer
@@ -107,6 +110,75 @@ struct AccountView: View {
             RoundedRectangle(cornerRadius: 20)
                 .stroke(Color.themeBorder, lineWidth: 2)
         )
+    }
+
+    // MARK: - 头像
+
+    private var avatarCard: some View {
+        HStack(spacing: 14) {
+            AccountAvatarView(localImage: account.avatarImage,
+                              urlString: account.profile?.google?.pictureURL,
+                              symbol: "person.fill",
+                              size: 64)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("头像")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Text(account.avatarImage == nil
+                     ? "还没有上传，目前显示 Google 头像或占位图标"
+                     : "已使用你上传的图片")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.55))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+
+            VStack(spacing: 6) {
+                PhotosPicker(selection: $avatarItem, matching: .images) {
+                    Text("选择图片")
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeCard)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.themeGreen)
+                        .cornerRadius(8)
+                }
+
+                if account.avatarImage != nil {
+                    Button {
+                        account.removeAvatar()
+                    } label: {
+                        Text("移除")
+                            .font(.system(.caption2, design: .rounded))
+                            .foregroundColor(.red)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.themeCard)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.themeBorder, lineWidth: 2)
+        )
+        .onChange(of: avatarItem) { newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    _ = account.saveAvatar(image)
+                    message = "头像已更新。"
+                } else {
+                    message = "这张图片读不出来，换一张试试。"
+                }
+                avatarItem = nil
+            }
+        }
     }
 
     // MARK: - 本机档案
@@ -311,8 +383,10 @@ struct AccountView: View {
 // MARK: - 头像（绑定了 Google 就显示 Google 头像，否则用 SF Symbol 占位）
 
 struct AccountAvatarView: View {
+    /// 用户自己上传的头像（优先级最高）
+    var localImage: UIImage? = nil
     /// Google 返回的头像地址；没有就显示占位图标
-    let urlString: String?
+    var urlString: String?
     var symbol: String = "pawprint.fill"
     var size: CGFloat = 62
 
@@ -321,7 +395,13 @@ struct AccountAvatarView: View {
             Circle().fill(Color.themeCard)
             Circle().stroke(Color.themeBorder, lineWidth: 2)
 
-            if let urlString, let url = URL(string: urlString) {
+            if let localImage {
+                Image(uiImage: localImage)
+                    .resizable()
+                    .scaledToFill()
+                    .clipShape(Circle())
+                    .padding(3)
+            } else if let urlString, let url = URL(string: urlString) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
