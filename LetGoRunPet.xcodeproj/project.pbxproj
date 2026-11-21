@@ -58,6 +58,7 @@
 /* Begin PBXFileReference section */
 		3F280D473093210600F9B9C5 /* LetGoRunPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LetGoRunPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3F280D4E3093210700F9B9C5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AD00000000000000000000F1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		3F280D513093210700F9B9C5 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		AB0000000000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AB0000000000000000000002 /* FocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusView.swift; sourceTree = "<group>"; };
@@ -139,6 +140,7 @@
 			isa = PBXGroup;
 			children = (
 				3F280D4E3093210700F9B9C5 /* Assets.xcassets */,
+				AD00000000000000000000F1 /* Info.plist */,
 				3F280D503093210700F9B9C5 /* Preview Content */,
 			);
 			path = LetGoRunPet;
@@ -445,6 +447,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"LetGoRunPet/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LetGoRunPet/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "拍下错题照片，方便之后复习；照片只保存在这台手机上";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -475,6 +478,7 @@
 				DEVELOPMENT_ASSET_PATHS = "\"LetGoRunPet/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LetGoRunPet/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "拍下错题照片，方便之后复习；照片只保存在这台手机上";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
