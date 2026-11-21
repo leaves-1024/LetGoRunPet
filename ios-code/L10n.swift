@@ -57,11 +57,7 @@ enum L10n {
         "Garden": "花园",
         "Sunset": "落日",
         "Arcade": "街机",
-        "Blossom": "花期",
-        "Cozy green": "暖绿",
-        "Warm paper": "暖纸",
-        "Blue ink": "蓝墨",
-        "Soft rose": "柔粉"
+        "Blossom": "花期"
     ]
 
     private static let zhHant: [String: String] = [
@@ -77,11 +73,7 @@ enum L10n {
         "Garden": "花園",
         "Sunset": "落日",
         "Arcade": "街機",
-        "Blossom": "花期",
-        "Cozy green": "暖綠",
-        "Warm paper": "暖紙",
-        "Blue ink": "藍墨",
-        "Soft rose": "柔粉"
+        "Blossom": "花期"
     ]
 
     // MARK: - 查表

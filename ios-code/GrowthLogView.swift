@@ -78,27 +78,23 @@ struct GrowthLogView: View {
     private var summaryCard: some View {
         HStack(spacing: 12) {
             Text("🌱")
-                .font(.system(size: 28))
+                .font(.system(size: 26))
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("最近 30 天共获得 \(totalExp) exp")
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    .foregroundColor(Color.themeText)
-
-                Text("当前 Lv.\(exp.levelInfo.level) · \(exp.levelInfo.exp) / \(exp.levelInfo.needed)")
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-            }
+            Text("近 \(windowDays) 天 · \(totalExp) exp")
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeText)
 
             Spacer(minLength: 0)
+
+            Text("Lv.\(exp.levelInfo.level)")
+                .font(.system(.caption, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeGreen)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Color.themeGreen.opacity(0.14))
+                .cornerRadius(8)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface()
     }
 
     // MARK: - 每天一张卡
@@ -121,13 +117,7 @@ struct GrowthLogView: View {
                 row(record)
             }
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface()
     }
 
     private func row(_ record: ExpAwardRecord) -> some View {
@@ -168,7 +158,7 @@ struct GrowthLogView: View {
                 .font(.system(.headline, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText)
 
-            Text("去专注 6 分钟试试，每分钟 1 点经验；\n完成目标还能用专注额度 1:1 兑换。")
+            Text("专注满 6 分钟，就会有第一笔经验。")
                 .font(.system(.footnote, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
                 .multilineTextAlignment(.center)
@@ -217,10 +207,10 @@ struct GrowthLogView: View {
             if let minutes = focusMinutes(fromKey: record.key) {
                 return "专注 \(minutes) 分钟"
             }
-            return "专注结算"
+            return "专注"
 
         case .goal:
-            return "完成目标（额度兑换）"
+            return "完成目标"
 
         case .review:
             if let round = reviewRound(fromKey: record.key) {

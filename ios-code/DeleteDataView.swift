@@ -113,7 +113,7 @@ struct DeleteDataView: View {
         // 4. 目标列表（含从错题本自动生成的复习任务）
         GoalStorage.deleteAll()
 
-        // 5. 宠物名字与快乐值（存在 UserDefaults，不在账本里）
+        // 5. 宠物名字（存在 UserDefaults，不在账本里）
         store.resetPetState()
 
         // 6. 旧版本留在 UserDefaults 里的今日计数，不清会出现「数据删了、今天还是完成 3 个」

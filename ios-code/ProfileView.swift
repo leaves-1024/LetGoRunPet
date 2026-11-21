@@ -35,7 +35,7 @@ struct ProfileView: View {
                     VStack(spacing: 16) {
                         userCard
                         petCard
-                        overviewGrid
+                        weeklyOverview
                         HeatmapView()
                         StatsView(embedded: true)
                         settingsCard
@@ -67,64 +67,53 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 用户卡（我的页顶部：这里放"人"，不是宠物）
+    // MARK: - 用户卡（整卡可点，进账号页）
 
     private var userCard: some View {
-        HStack(spacing: 14) {
-            AccountAvatarView(localImage: account.avatarImage,
-                              urlString: account.profile?.google?.pictureURL,
-                              symbol: "person.fill",
-                              size: 62)
+        Button {
+            showAccount = true
+        } label: {
+            HStack(spacing: 14) {
+                AccountAvatarView(localImage: account.avatarImage,
+                                  urlString: account.profile?.google?.pictureURL,
+                                  symbol: "person.fill",
+                                  size: 58)
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(account.profile?.displayName ?? "未创建档案")
-                        .font(.system(.title3, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeText)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 7) {
+                        Text(account.profile?.displayName ?? "未创建档案")
+                            .font(.system(.title3, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeText)
+                            .lineLimit(1)
 
-                    if account.isSignedInWithGoogle {
-                        Text("Google")
-                            .font(.system(.caption2, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeGreen)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Color.themeGreen.opacity(0.16))
-                            .cornerRadius(6)
+                        if account.isSignedInWithGoogle {
+                            Text("Google")
+                                .font(.system(.caption2, design: .rounded).weight(.bold))
+                                .foregroundColor(Color.themeGreen)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.themeGreen.opacity(0.16))
+                                .cornerRadius(6)
+                        }
+                    }
+
+                    if let mail = account.profile?.email, !mail.isEmpty {
+                        Text(mail)
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundColor(Color.themeText.opacity(0.55))
+                            .lineLimit(1)
                     }
                 }
 
-                Text(account.profile == nil ? "点右边「编辑」创建档案" : account.identitySummary)
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-                    .lineLimit(1)
-            }
+                Spacer(minLength: 0)
 
-            Spacer(minLength: 0)
-
-            Button {
-                showAccount = true
-            } label: {
-                Text("编辑")
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundColor(Color.themeText)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Color.themeBg)
-                    .cornerRadius(10)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.themeBorder, lineWidth: 1.5)
-                    )
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(Color.themeBorder)
             }
-            .buttonStyle(.plain)
+            .cardSurface(cornerRadius: 22)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .buttonStyle(.plain)
     }
 
     // MARK: - 宠物小卡（一行，点一下跳到「伙伴」页）
@@ -165,26 +154,15 @@ struct ProfileView: View {
 
                 Spacer(minLength: 0)
 
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(store.pet.exp) / \(store.pet.maxExp)")
-                        .font(.system(.caption2, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.55))
-                    Text("我的宠物")
-                        .font(.system(size: 9, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.35))
-                }
+                Text("\(store.pet.exp) / \(store.pet.maxExp)")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.55))
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(Color.themeBorder)
             }
-            .padding(14)
-            .background(Color.themeCard)
-            .cornerRadius(20)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color.themeBorder, lineWidth: 2)
-            )
+            .cardSurface(padding: 14)
         }
         .buttonStyle(.plain)
     }
@@ -196,19 +174,27 @@ struct ProfileView: View {
 
     // MARK: - 本周概览
 
-    private var overviewGrid: some View {
+    private var weeklyOverview: some View {
         let days = weekDays
         let minutes = days.reduce(0) { $0 + store.focusMinutes(on: $1) }
         let goals = days.reduce(0) { $0 + store.completionCount(on: $1) }
         let expGained = days.reduce(0) { $0 + store.exp.expEarned(on: $1) }
 
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
-                                   GridItem(.flexible(), spacing: 12)],
-                         spacing: 12) {
-            tile(title: "专注", value: "\(minutes)", unit: "分钟")
-            tile(title: "完成目标", value: "\(goals)", unit: "个")
-            tile(title: "获得经验", value: "\(expGained)", unit: "exp")
-            tile(title: "连续天数", value: "\(streak)", unit: "天")
+        return VStack(alignment: .leading, spacing: 10) {
+            // 四个数字都是「本周」口径：以前没有任何地方写，靠布局补上这一行
+            Text("本周")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeText.opacity(0.7))
+                .padding(.leading, 4)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)],
+                      spacing: 12) {
+                tile(title: "专注", value: "\(minutes)", unit: "分钟")
+                tile(title: "完成目标", value: "\(goals)", unit: "个")
+                tile(title: "获得经验", value: "\(expGained)", unit: "exp")
+                tile(title: "连续天数", value: "\(streak)", unit: "天")
+            }
         }
     }
 
@@ -259,57 +245,42 @@ struct ProfileView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color.themeCard)
-        .cornerRadius(18)
-        .overlay(
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface(padding: 14, cornerRadius: 18)
     }
 
     // MARK: - 设置
 
     private var settingsCard: some View {
         VStack(spacing: 0) {
-            row(icon: "gearshape.fill", title: "设置", detail: "语言 · 外观") {
+            row(icon: "gearshape.fill", title: "设置") {
                 showAppSettings = true
             }
 
             divider
 
-            row(icon: "person.crop.circle", title: "账号", detail: account.identitySummary) {
+            row(icon: "person.crop.circle", title: "账号") {
                 showAccount = true
             }
 
             divider
 
-            row(icon: "leaf.fill", title: "成长日志", detail: "看经验从哪来") {
+            row(icon: "leaf.fill", title: "成长日志") {
                 showGrowthLog = true
             }
 
             divider
 
-            row(icon: "square.and.arrow.up", title: "导出数据", detail: "JSON 备份") {
+            row(icon: "square.and.arrow.up", title: "导出数据") {
                 exportData()
             }
 
             divider
 
-            row(icon: "trash", title: "删除我的数据", detail: "清空本机全部数据", danger: true) {
+            row(icon: "trash", title: "删除我的数据", danger: true) {
                 showDeleteData = true
             }
-
-            divider
-
-            row(icon: "info.circle", title: "关于", detail: "LetGoRunPet · 课程项目", action: nil)
         }
-        .background(Color.themeCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface(padding: 0, cornerRadius: 22)
     }
 
     private var divider: some View {
@@ -319,14 +290,12 @@ struct ProfileView: View {
             .padding(.leading, 52)
     }
 
+    /// 行：图标 + 标题 + 箭头。不再带 detail——说明文字一律删，信息在点进去那一页。
     private func row(icon: String,
                      title: String,
-                     detail: String,
                      danger: Bool = false,
-                     action: (() -> Void)?) -> some View {
-        Button {
-            action?()
-        } label: {
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 15, weight: .semibold))
@@ -341,21 +310,15 @@ struct ProfileView: View {
 
                 Spacer()
 
-                Text(detail)
-                    .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.45))
-
-                if action != nil {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color.themeBorder)
-                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color.themeBorder)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(action == nil)
     }
 
     // MARK: - 导出

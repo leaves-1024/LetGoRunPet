@@ -194,7 +194,7 @@ struct PetView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    // 给右上角「自定义」按钮留位置
+                    // 给右上角工具按钮留位置
                     Spacer(minLength: 56)
 
                     // 气泡（在宠物上方）
@@ -238,7 +238,6 @@ struct PetView: View {
                     }
 
                     expCard
-                    happinessCard
 
                     Spacer(minLength: 24)
                 }
@@ -289,7 +288,7 @@ struct PetView: View {
             }
             Button("取消", role: .cancel) { }
         } message: {
-            Text("名字留空不会生效。改名不影响等级、经验和陪伴记录。")
+            Text("名字留空不会生效。")
         }
     }
 
@@ -471,12 +470,10 @@ struct PetView: View {
         .padding(.trailing, 20)
     }
 
-    /// 打开皮肤选择器（4 套内置皮肤，缺素材的显示为「未安装」）
-    private var skinButton: some View {
-        Button {
-            showSkinPicker = true
-        } label: {
-            Image(systemName: "paintpalette.fill")
+    /// 右上角圆形工具按钮：尺寸、描边、阴影只写一次
+    private func roundButton(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(Color.themeText)
                 .frame(width: 44, height: 44)
@@ -487,10 +484,15 @@ struct PetView: View {
                 )
                 .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
         }
-        .accessibilityLabel("选择皮肤")
-        .sheet(isPresented: $showSkinPicker) {
-            SkinPickerView(selectedID: $selectedSkinID)
-        }
+    }
+
+    /// 打开皮肤选择器（4 套内置皮肤，缺素材的显示为「未安装」）
+    private var skinButton: some View {
+        roundButton("paintpalette.fill") { showSkinPicker = true }
+            .accessibilityLabel("选择皮肤")
+            .sheet(isPresented: $showSkinPicker) {
+                SkinPickerView(selectedID: $selectedSkinID)
+            }
     }
 
     // MARK: - 自定义入口（方案 B：暂时关闭，保留代码）
@@ -498,26 +500,13 @@ struct PetView: View {
     @ViewBuilder
     private var customizeButton: some View {
         if customSkinEnabled {
-            Button {
-                showCustomize = true
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(Color.themeText)
-                    .frame(width: 44, height: 44)
-                    .background(Color.themeCard)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle().stroke(Color.themeBorder, lineWidth: 2)
-                    )
-                    .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
-            }
-            .accessibilityLabel("自定义宠物")
-            .sheet(isPresented: $showCustomize) {
-                PetCustomizeSheet { image, key in
-                    saveImageToSandbox(image, key: key)
+            roundButton("slider.horizontal.3") { showCustomize = true }
+                .accessibilityLabel("自定义宠物")
+                .sheet(isPresented: $showCustomize) {
+                    PetCustomizeSheet { image, key in
+                        saveImageToSandbox(image, key: key)
+                    }
                 }
-            }
         }
     }
 
@@ -526,15 +515,16 @@ struct PetView: View {
     private var expCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("经验值")
-                    .font(.system(.body, design: .rounded).weight(.semibold))
-                    .foregroundColor(Color.themeText)
-
-                Spacer()
+                // 图标 + 数字已说明这是经验，不再配「经验值」旁白
+                Image(systemName: "sparkles")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color.themeGreen)
 
                 Text("\(store.pet.exp) / \(store.pet.maxExp)")
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.7))
+
+                Spacer()
             }
 
             GeometryReader { geometry in
@@ -574,43 +564,13 @@ struct PetView: View {
                 GrowthLogView()
             }
         }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface(padding: 18, cornerRadius: 22)
         .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
     private var expProgress: CGFloat {
         guard store.pet.maxExp > 0 else { return 0 }
         return CGFloat(min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp))))
-    }
-
-    // MARK: - 快乐值
-
-    private var happinessCard: some View {
-        HStack {
-            Text("😊 快乐值")
-                .font(.system(.body, design: .rounded).weight(.semibold))
-                .foregroundColor(Color.themeText)
-
-            Spacer()
-
-            Text("\(store.pet.happiness)")
-                .font(.system(.title3, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeGreen)
-        }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(22)
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
-        .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
     }
 
     // MARK: - 头部交互（只变脸，不碰身体弹跳）
@@ -986,13 +946,7 @@ struct PetCustomizeSheet: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(Color.themeBorder)
             }
-            .padding(14)
-            .background(Color.themeCard)
-            .cornerRadius(18)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(Color.themeBorder, lineWidth: 2)
-            )
+            .cardSurface(padding: 14, cornerRadius: 18)
         }
         .buttonStyle(.plain)
     }

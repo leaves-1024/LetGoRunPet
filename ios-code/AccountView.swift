@@ -2,9 +2,17 @@
 //  AccountView.swift
 //  LetGoRunPet
 //
-//  账号页：P1 本机档案 + P2 Google 身份绑定。
-//  文案立场必须诚实：这里的"注册"是**本机档案**，不联网、不能找回、不参与云同步；
-//  Google 只用来显示身份，学习数据始终留在这台设备上。
+//  账号页：本机档案 + Google 身份绑定。
+//
+//  设计约束（2026-11 文案减法）：
+//  - 这一页**不写常驻说明文字**。「这是本机档案」由徽章表达；
+//    不可逆的后果只在「我的 → 删除我的数据」那一页说一次。
+//  - 头像能点、字段有占位符、按钮自己说清动作，就不再加旁白。
+//
+//  交互约定：
+//  - 点头像 → 底部动作条（选择图片 / 移除头像）
+//  - 昵称、邮箱就地输入，点「保存 / 创建档案」落盘
+//  - Google 一行显示状态，右侧一个按钮做登录或解除
 //
 
 import SwiftUI
@@ -15,14 +23,24 @@ struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var account = AccountStore.shared
 
-    @State private var username: String = ""
-    @State private var email: String = ""
+    @State private var username = ""
+    @State private var email = ""
     @State private var googleBusy = false
-    @State private var message: String?
-    @State private var didPrefill = false
+    @State private var errorMessage: String?
+
+    @State private var showAvatarMenu = false
+    @State private var showPicker = false
     @State private var avatarItem: PhotosPickerItem?
 
+    @State private var didPrefill = false
+
     private var isEditingExisting: Bool { account.profile != nil }
+
+    private var canSave: Bool {
+        !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var googleConfigured: Bool { GoogleAuthService.shared.isConfigured }
 
     var body: some View {
         NavigationStack {
@@ -32,10 +50,8 @@ struct AccountView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
                         identityCard
-                        avatarCard
-                        localProfileCard
+                        profileCard
                         googleCard
-                        disclaimer
                     }
                     .padding(20)
                 }
@@ -50,16 +66,29 @@ struct AccountView: View {
                 }
             }
             .onAppear(perform: prefill)
-            .alert("提示", isPresented: messageBinding) {
-                Button("好", role: .cancel) { message = nil }
+            .photosPicker(isPresented: $showPicker, selection: $avatarItem, matching: .images)
+            .onChange(of: avatarItem) { newItem in
+                loadAvatar(newItem)
+            }
+            .confirmationDialog("头像",
+                                isPresented: $showAvatarMenu,
+                                titleVisibility: .hidden) {
+                Button("选择图片") { showPicker = true }
+                if account.avatarImage != nil {
+                    Button("移除头像", role: .destructive) { account.removeAvatar() }
+                }
+                Button("取消", role: .cancel) { }
+            }
+            .alert("提示", isPresented: errorBinding) {
+                Button("好", role: .cancel) { errorMessage = nil }
             } message: {
-                Text(message ?? "")
+                Text(errorMessage ?? "")
             }
         }
     }
 
-    private var messageBinding: Binding<Bool> {
-        Binding(get: { message != nil }, set: { if !$0 { message = nil } })
+    private var errorBinding: Binding<Bool> {
+        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
     }
 
     private func prefill() {
@@ -69,119 +98,78 @@ struct AccountView: View {
         email = account.profile?.email ?? ""
     }
 
-    // MARK: - 当前身份
+    // MARK: - 身份
 
     private var identityCard: some View {
-        HStack(spacing: 14) {
-            AccountAvatarView(urlString: account.profile?.google?.pictureURL,
-                              symbol: account.isSignedInWithGoogle ? "person.crop.circle.badge.checkmark" : "person.fill",
-                              size: 58)
+        HStack(spacing: 16) {
+            Button {
+                showAvatarMenu = true
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    AccountAvatarView(localImage: account.avatarImage,
+                                      urlString: account.profile?.google?.pictureURL,
+                                      symbol: "person.fill",
+                                      size: 84)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(isEditingExisting ? (account.profile?.displayName ?? "本机档案") : "尚未创建档案")
-                    .font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText)
-
-                Text(account.identitySummary)
-                    .font(.system(.caption, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.6))
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
-    }
-
-    // MARK: - 头像
-
-    private var avatarCard: some View {
-        HStack(spacing: 14) {
-            AccountAvatarView(localImage: account.avatarImage,
-                              urlString: account.profile?.google?.pictureURL,
-                              symbol: "person.fill",
-                              size: 64)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("头像")
-                    .font(.system(.subheadline, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText)
-
-                Text(account.avatarImage == nil
-                     ? "还没有上传，目前显示 Google 头像或占位图标"
-                     : "已使用你上传的图片")
-                    .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.55))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 0)
-
-            VStack(spacing: 6) {
-                PhotosPicker(selection: $avatarItem, matching: .images) {
-                    Text("选择图片")
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundColor(Color.themeCard)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .frame(width: 26, height: 26)
                         .background(Color.themeGreen)
-                        .cornerRadius(8)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(Color.themeCard, lineWidth: 2))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("修改头像")
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text(account.profile?.displayName ?? "未创建档案")
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+                    .lineLimit(1)
+
+                HStack(spacing: 6) {
+                    badge("本机档案", color: Color.themeText.opacity(0.5))
+                    if account.isSignedInWithGoogle {
+                        badge("Google", color: Color.themeGreen)
+                    }
                 }
 
-                if account.avatarImage != nil {
-                    Button {
-                        account.removeAvatar()
-                    } label: {
-                        Text("移除")
-                            .font(.system(.caption2, design: .rounded))
-                            .foregroundColor(.red)
-                    }
-                    .buttonStyle(.plain)
+                if let mail = account.profile?.email, !mail.isEmpty {
+                    Text(mail)
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.5))
+                        .lineLimit(1)
                 }
             }
+
+            Spacer(minLength: 0)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
-        .onChange(of: avatarItem) { newItem in
-            guard let newItem else { return }
-            Task {
-                if let data = try? await newItem.loadTransferable(type: Data.self),
-                   let image = UIImage(data: data) {
-                    _ = account.saveAvatar(image)
-                    message = "头像已更新。"
-                } else {
-                    message = "这张图片读不出来，换一张试试。"
-                }
-                avatarItem = nil
-            }
-        }
+        .cardSurface()
     }
 
-    // MARK: - 本机档案
+    private func badge(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(.caption2, design: .rounded).weight(.bold))
+            .foregroundColor(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.14))
+            .cornerRadius(7)
+    }
 
-    private var localProfileCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(isEditingExisting ? "修改本机档案" : "创建本机档案")
-                .font(.system(.subheadline, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
+    // MARK: - 昵称 / 邮箱
 
-            field(title: "昵称", placeholder: "例如：小跑的主人", text: $username)
-            field(title: "邮箱（可留空）", placeholder: "name@example.com", text: $email, keyboard: .emailAddress)
+    private var profileCard: some View {
+        VStack(spacing: 10) {
+            field("昵称", text: $username)
+            field("邮箱（可留空）", text: $email, keyboard: .emailAddress)
 
             Button {
                 save()
             } label: {
-                Text(isEditingExisting ? "保存修改" : "创建档案")
+                Text(isEditingExisting ? "保存" : "创建档案")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -190,135 +178,106 @@ struct AccountView: View {
                     .cornerRadius(12)
             }
             .buttonStyle(.plain)
-            .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+            .disabled(!canSave)
+            .opacity(canSave ? 1 : 0.45)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface()
     }
 
-    private func field(title: String,
-                       placeholder: String,
+    private func field(_ placeholder: String,
                        text: Binding<String>,
                        keyboard: UIKeyboardType = .default) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(.caption, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
-
-            TextField(placeholder, text: text)
-                .font(.system(.subheadline, design: .rounded))
-                .foregroundColor(Color.themeText)
-                .keyboardType(keyboard)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(10)
-                .background(Color.themeBg)
-                .cornerRadius(10)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.themeBorder.opacity(0.5), lineWidth: 1.5)
-                )
-        }
+        TextField(placeholder, text: text)
+            .font(.system(.subheadline, design: .rounded))
+            .foregroundColor(Color.themeText)
+            .keyboardType(keyboard)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .padding(12)
+            .background(Color.themeBg)
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.themeBorder.opacity(0.5), lineWidth: 1.5)
+            )
     }
 
     private func save() {
-        // 先記下「這次是新建還是編輯」——saveProfile 之後 account.profile 就非 nil，
-        // 直接讀 isEditingExisting 會讓第一次建立也顯示「已保存。」
-        let wasExisting = isEditingExisting
+        guard canSave else { return }
         if account.saveProfile(username: username, email: email) {
-            message = wasExisting ? "已保存。" : "档案已创建，学习数据仍然只保存在这台设备上。"
             prefill()
         } else {
-            message = "昵称不能为空。"
+            errorMessage = "保存失败，请再试一次。"
         }
     }
 
     // MARK: - Google
 
     private var googleCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        HStack(spacing: 12) {
+            Image(systemName: "globe")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(Color.themeText.opacity(0.65))
+                .frame(width: 30, height: 30)
+
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Google")
-                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText)
 
-                Spacer()
-
-                if account.isSignedInWithGoogle {
-                    Text("已绑定")
-                        .font(.system(.caption2, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeGreen)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.themeGreen.opacity(0.15))
-                        .cornerRadius(8)
-                }
+                Text(googleState)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.5))
+                    .lineLimit(1)
             }
 
-            Text(GoogleAuthService.shared.isConfigured
-                 ? "登录只用于绑定身份（头像、昵称、邮箱）；学习数据不会上传。"
-                 : "还没有配置 Google 客户端 ID，暂时只能使用本机档案。")
-                .font(.system(.caption, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
-                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
 
-            if account.isSignedInWithGoogle {
-                Button {
-                    account.unbindGoogle()
-                    message = "已解除绑定，本机档案仍然保留。"
-                } label: {
-                    googleButtonLabel("解除绑定", systemName: "link.badge.minus", filled: false)
-                }
-                .buttonStyle(.plain)
-            } else {
-                Button {
-                    startGoogleSignIn()
-                } label: {
-                    googleButtonLabel(googleBusy ? "正在登录…" : "使用 Google 登录",
-                                      systemName: "globe",
-                                      filled: GoogleAuthService.shared.isConfigured)
-                }
-                .buttonStyle(.plain)
-                .disabled(googleBusy || !GoogleAuthService.shared.isConfigured)
-                .opacity(GoogleAuthService.shared.isConfigured ? 1 : 0.5)
-            }
+            googleButton
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .cardSurface()
     }
 
-    private func googleButtonLabel(_ title: String, systemName: String, filled: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemName)
-                .font(.system(size: 14, weight: .semibold))
-            Text(title)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+    private var googleState: String {
+        if !googleConfigured { return "未配置" }
+        if let google = account.profile?.google { return google.email }
+        return "未绑定"
+    }
+
+    @ViewBuilder
+    private var googleButton: some View {
+        if account.isSignedInWithGoogle {
+            Button {
+                account.unbindGoogle()
+            } label: {
+                googleButtonLabel("解除")
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                startGoogleSignIn()
+            } label: {
+                googleButtonLabel(googleBusy ? "登录中" : "登录")
+            }
+            .buttonStyle(.plain)
+            .disabled(googleBusy || !googleConfigured || account.profile == nil)
+            .opacity(googleBusy || !googleConfigured || account.profile == nil ? 0.45 : 1)
         }
-        .foregroundColor(filled ? Color.themeCard : Color.themeText)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(filled ? Color.themeGreen : Color.themeBg)
-        .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(filled ? Color.clear : Color.themeBorder, lineWidth: 1.5)
-        )
+    }
+
+    private func googleButtonLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.caption, design: .rounded).weight(.bold))
+            .foregroundColor(Color.themeCard)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(Color.themeGreen)
+            .cornerRadius(9)
     }
 
     private func startGoogleSignIn() {
         guard account.profile != nil else {
-            message = "先创建本机档案，再绑定 Google。"
+            errorMessage = "先保存昵称，再登录 Google。"
             return
         }
 
@@ -328,26 +287,32 @@ struct AccountView: View {
             do {
                 let identity = try await GoogleAuthService.shared.signIn()
                 account.bindGoogle(identity)
-                message = "已绑定 \(identity.email)。学习数据仍然只在这台设备上。"
             } catch {
                 // 任何失败都降级到本机档案，不影响继续使用
-                message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
     }
 
-    // MARK: - 说明与删除
+    // MARK: - 头像
 
-    private var disclaimer: some View {
-        Text("说明：这是课程项目的「本机档案」，不联网注册、不可找回密码、也不跨设备同步。想连档案一起删掉，去「我的 → 删除我的数据」。")
-            .font(.system(.caption2, design: .rounded))
-            .foregroundColor(Color.themeText.opacity(0.45))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
+    private func loadAvatar(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        Task { @MainActor in
+            defer { avatarItem = nil }
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data) else {
+                errorMessage = "这张图片读不出来，换一张试试。"
+                return
+            }
+            if !account.saveAvatar(image) {
+                errorMessage = "头像保存失败，请再试一次。"
+            }
+        }
     }
 }
 
-// MARK: - 头像（绑定了 Google 就显示 Google 头像，否则用 SF Symbol 占位）
+// MARK: - 头像（自己上传 > Google 头像 > 占位图标）
 
 struct AccountAvatarView: View {
     /// 用户自己上传的头像（优先级最高）

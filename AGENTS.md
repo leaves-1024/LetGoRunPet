@@ -6,15 +6,28 @@
 
 ---
 
-## 0. 五条规则
+## 0. 六条规则
 
 1. **推之前** `git pull --rebase origin 测试`；**禁止 `git push -f`**（会冲掉别人的提交）
 2. **新文件必须登记**进 `project.pbxproj`，否则等于没参与编译
 3. **文件一律 UTF-8**（Windows 下别让编辑器存成 GBK / Big5）
 4. **一次提交只做一件事**，提交信息写清验证等级
 5. **推之前跑 `python3 scripts/preflight.py`**，全绿再推
+6. **代提交必须署名原作者**：别人通过聊天工具（WhatsApp / 微信 / 邮件）交付的代码，
+   由 Leaves 提交时写成 `feat(Today): Yin — 重做今日页卡片布局（L2: 未编译）`；
+   **一条提交只装一个人的改动，不许混**。
 
-违反 1 / 2 / 3 的提交会被打回重做。
+违反 1 / 2 / 3 / 6 的提交会被打回重做。
+
+### 为什么第 6 条必须写进规则
+
+GitHub 上只有两个账号（`leaves-1024`、`punsky5225-cyber`），实际干活的是三个人（Leaves / Hang / Yin），Yin 的代码通过 WhatsApp 交付、由 Leaves 代提交。如果代提交不署名：
+
+- `git log` 查不到「这段代码是谁写的」，出问题只能去翻聊天记录
+- 回滚粒度变成「一批人一起回滚」，而不是「回滚 Yin 的今日页」
+- 提交信息只能写成 `Add files via upload` 这种零信息
+
+所以代提交的信息必须包含三样：**模块、原作者、验证等级**。
 
 ---
 
@@ -22,10 +35,11 @@
 
 | 角色 | 负责 |
 |---|---|
-| **Leaves** | 集成、数据层（`ExpStore`）、宠物页、我的页、工程文件 |
-| **Yin** | Today（`ContentView` 的目标页）、Focus |
-| **Hang** | 地图（`MapView` / `MapModels` / `PlaceSearchService`） |
-| **Pun** | 错题本（`Mistake*`） |
+| **Leaves** | 集成、宠物页、我的页、工程文件、发布 |
+| **Yin** | 数据层（`ExpStore`）、Today、Focus |
+| **Hang** | 地图（`MapView` / `MapModels` / `PlaceSearchService`）、错题本（`Mistake*`） |
+
+三个人只有两个 GitHub 账号：Yin 的代码由 Leaves 代提交（见第 6 条）。
 
 `main` 只有 Leaves 能推。其他人在 `测试` 上工作。
 
@@ -59,13 +73,29 @@
 
 ## 4. 提交信息
 
+固定一种格式，只写**改了什么**：
+
 ```
-feat|fix|refactor|chore: 一句话说清改了什么 (验证等级)
+type(模块): 一句话说清改了什么（验证等级：状态）
 ```
 
-例：
-- `feat: 宠物页四套皮肤切换 (L2: build + manual check)`
-- `fix: 专注结算改用开始时间 (L3: end-to-end verified)`
+| 段 | 写什么 | 例 |
+|---|---|---|
+| `type` | 只能是这几个 | `feat` `fix` `refactor` `chore` `docs` `ci` `revert` |
+| `(模块)` | 改的是哪一页 / 哪一块，没把握可不写 | `(热力图)` `(宠物页)` `(工程)` |
+| 一句话 | 动词开头，说结果。**不写动机、不写背景、不写「因为…」** | `图例只留刻度，洞察压成一句事实` |
+| 验证等级 | 见第 3 节；没编译就写 `未编译` | `L1: 未编译，preflight 全绿` |
+
+对照：
+
+| 别这样写 | 这样写 |
+|---|---|
+| `Add files via upload` | `feat(Today): Yin — 重做今日页卡片布局（L2: 未编译）` |
+| `fix: 修了一些问题` | `fix(专注): 结算改用开始时间（L3: 未编译）` |
+| `chore: 删除 TodayView、目标页持久化、修文案` | 拆三条，一条一件事 |
+| `feat: 改了卡片，因为用户说文字太多` | `feat(我的页): 设置行去掉右侧旁白（L1: 未编译）` |
+
+代提交必须署名原作者：`feat(Today): Yin — …`
 
 推完汇报四样：**改了哪些文件 / 验证等级 / commit hash / 下一步**。
 
@@ -78,6 +108,10 @@ git pull --rebase origin 测试
 python3 scripts/preflight.py
 git push origin 测试
 ```
+
+**自动检查在 CI 上，不用装任何东西**：每次 push 到 `测试` / `main` / `实验/**`，GitHub Actions 会跑一遍 `preflight.py`（`.github/workflows/build.yml`），结果在仓库页面的 Actions 里看。
+
+本地 hook 不挂——Git 的 hook 不能随仓库分发，谁不装谁就没有，装了也不代表队友装了，不如统一看 CI。
 
 `preflight.py` 会检查：
 

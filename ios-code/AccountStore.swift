@@ -184,13 +184,4 @@ final class AccountStore: ObservableObject {
     var isSignedInWithGoogle: Bool {
         profile?.google != nil
     }
-
-    /// 用于界面展示的那一行副标题
-    var identitySummary: String {
-        guard let profile else { return "未创建档案" }
-        if let google = profile.google {
-            return "Google · \(google.email)"
-        }
-        return profile.email.isEmpty ? "本机档案" : profile.email
-    }
 }
