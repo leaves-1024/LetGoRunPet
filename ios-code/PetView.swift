@@ -149,6 +149,9 @@ struct PetView: View {
     @State private var showCustomize = false
     @State private var showSkinPicker = false
     @State private var showGrowthLog = false
+    /// 改名弹窗
+    @State private var showRename = false
+    @State private var nameDraft = ""
 
     /// 当前皮肤的三张图（只常驻一套，切换时由 SkinCatalog 释放旧的）
     @State private var skinAssets: SkinAssets?
@@ -200,11 +203,30 @@ struct PetView: View {
                     // 宠物展示：身体 + 头部
                     petStage
 
-                    // 名字 + 等级
+                    // 名字 + 等级（名字旁边的铅笔可以改名）
                     VStack(spacing: 8) {
-                        Text(store.pet.name)
-                            .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeText)
+                        HStack(spacing: 8) {
+                            Text(store.pet.name)
+                                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                                .foregroundColor(Color.themeText)
+
+                            Button {
+                                nameDraft = store.pet.name
+                                showRename = true
+                            } label: {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(Color.themeText.opacity(0.55))
+                                    .frame(width: 28, height: 28)
+                                    .background(Color.themeCard)
+                                    .clipShape(Circle())
+                                    .overlay(
+                                        Circle().stroke(Color.themeBorder, lineWidth: 1.5)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("给伙伴改名")
+                        }
 
                         Text("Lv.\(store.pet.level)")
                             .font(.system(.headline, design: .rounded).weight(.bold))
@@ -259,6 +281,15 @@ struct PetView: View {
                     customScale = 1.0
                 }
             }
+        }
+        .alert("给伙伴改个名字", isPresented: $showRename) {
+            TextField("名字", text: $nameDraft)
+            Button("保存") {
+                store.renamePet(nameDraft)
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("名字留空不会生效。改名不影响等级、经验和陪伴记录。")
         }
     }
 
