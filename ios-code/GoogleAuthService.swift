@@ -51,10 +51,10 @@ final class GoogleAuthService: NSObject {
 
     /// Google Cloud → OAuth 客户端（iOS 类型）的 Client ID，形如 xxx.apps.googleusercontent.com
     /// 留空 = 未配置，登录按钮会提示，不影响其它功能
-    static let clientID = ""
+    static let clientID = "380186968378-f84o9usloqf5ppng43vosun7lcn0v29i.apps.googleusercontent.com"
 
     /// 反向域名，即 clientID 的 "xxx.apps.googleusercontent.com" 反转成 "com.googleusercontent.apps.xxx"
-    static let redirectScheme = ""
+    static let redirectScheme = "com.googleusercontent.apps.380186968378-f84o9usloqf5ppng43vosun7lcn0v29i"
 
     private var redirectURI: String {
         "\(Self.redirectScheme):/oauth2redirect"
