@@ -86,6 +86,9 @@ struct AppSettingsView: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(theme.localizedTitle)
+        .accessibilityValue(selected ? "已选中" : "未选中")
+        .accessibilityHint("切换到这个主题")
     }
 
     private var languageSection: some View {
@@ -106,6 +109,18 @@ struct AppSettingsView: View {
             }
             .pickerStyle(.menu)
             .tint(.themeGreen)
+            .accessibilityLabel("语言")
+            .accessibilityValue(languageName)
+        }
+    }
+
+    /// 当前语言选项的中文说法，VoiceOver 才听得出选的是哪一个
+    private var languageName: String {
+        switch appLanguage {
+        case "zh-Hant": return "繁體中文"
+        case "zh-Hans": return "简体中文"
+        case "en": return "English"
+        default: return "跟随系统"
         }
     }
 }

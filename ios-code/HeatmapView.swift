@@ -233,6 +233,7 @@ struct HeatmapView: View {
                         .frame(width: 12, height: cellSize - 4)
                 }
             }
+            .accessibilityHidden(true)
 
             // 周列
             HStack(spacing: 3) {
@@ -263,6 +264,7 @@ struct HeatmapView: View {
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
                 .frame(width: cellSize, height: 12, alignment: .leading)
+                .accessibilityHidden(true)
         } else {
             Color.clear
                 .frame(width: cellSize, height: 12)
@@ -277,13 +279,18 @@ struct HeatmapView: View {
                 .fill(color(for: minutes, level: data.level(for: minutes)))
                 .frame(width: cellSize, height: cellSize)
                 .onTapGesture { selectedDay = day }
-                .accessibilityLabel("\(dayText(day))，专注 \(minutes) 分钟")
+                .accessibilityElement()
+                .accessibilityLabel(dayText(day))
+                .accessibilityValue(minutes > 0 ? "专注 \(minutes) 分钟" : "没有专注记录")
+                .accessibilityHint("双击查看当天明细")
+                .accessibilityAddTraits(.isButton)
         } else {
             // 未来日期：虚线空框，和"没有记录"明确区分
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder(Color.themeBorder.opacity(0.5),
                               style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                 .frame(width: cellSize, height: cellSize)
+                .accessibilityHidden(true)
         }
     }
 
@@ -313,6 +320,9 @@ struct HeatmapView: View {
 
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("热力图图例")
+        .accessibilityValue("从少到多，颜色越深专注时间越长")
     }
 
     private func colorForLevel(_ level: Int) -> Color {
@@ -371,6 +381,8 @@ struct HeatmapView: View {
                                 .padding(12)
                                 .background(Color.themeCard)
                                 .cornerRadius(12)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(sessionLabel(session))
                             }
                         }
                     }
@@ -400,9 +412,18 @@ struct HeatmapView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(padding: 10, cornerRadius: 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(value) \(unit)")
     }
 
     // MARK: - 辅助
+
+    /// 一条会话读成一句：14:30 专注 25 分钟，加 24 经验
+    private func sessionLabel(_ session: FocusSessionRecord) -> String {
+        let base = "\(timeText(session.startedAt)) 专注 \(session.realMinutes) 分钟"
+        return session.expAwarded > 0 ? base + "，加 \(session.expAwarded) 经验" : base
+    }
 
     private func dayText(_ day: Date) -> String {
         let f = DateFormatter()
