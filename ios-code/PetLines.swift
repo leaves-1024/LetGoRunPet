@@ -118,6 +118,56 @@ enum PetLines {
         ], excluding: last)
     }
 
+    // MARK: - 记忆（宠物记得你最近做了什么）
+
+    /// 昨天专注很久
+    static func yesterdayLong(excluding last: String?) -> String {
+        pick([
+            "昨天那么久，我还以为你要住下来了～",
+            "昨天你可专注啦，我在旁边偷偷看了一整天～"
+        ], excluding: last)
+    }
+
+    /// 昨天没怎么动
+    static func yesterdayQuiet(excluding last: String?) -> String {
+        pick([
+            "昨天我们都在发呆，今天也是吗～",
+            "昨天歇够了吧？那我们今天试试看～"
+        ], excluding: last)
+    }
+
+    /// 这一周几乎每天都在
+    static func weekStreak(excluding last: String?) -> String {
+        pick([
+            "这一周你都没怎么偷懒呢，我有点舍不得打扰你～",
+            "跟着你忙了一周，我也有点累啦～"
+        ], excluding: last)
+    }
+
+    /// 刚升级（每次只会说一次）
+    static func justLeveledUp(excluding last: String?) -> String {
+        pick([
+            "我又长大一点点啦，能陪你更久啦～",
+            "升级啦！不许笑我，是有点激动～"
+        ], excluding: last)
+    }
+
+    /// 等级已经很高
+    static func highLevel(excluding last: String?) -> String {
+        pick([
+            "我们都走这么远啦，回头看看还有点想笑～",
+            "这么久啦，我还是最喜欢你认真的时候"
+        ], excluding: last)
+    }
+
+    /// 今天还没开始
+    static func dayStart(excluding last: String?) -> String {
+        pick([
+            "今天还没开始呢，要不要一起？",
+            "先做一点点就好，我陪你～"
+        ], excluding: last)
+    }
+
     // MARK: - 活力状态（打开宠物页时说的话）
 
     static func energy(tier: EnergyTier, excluding last: String?) -> String {

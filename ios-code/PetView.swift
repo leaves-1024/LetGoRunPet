@@ -165,6 +165,10 @@ struct PetView: View {
     @State private var isPetted = false
     /// 状态台词每次启动只说一遍
     @State private var hasSpokenEnergyLine = false
+    /// 上次看到的等级，用来判断「刚升级」
+    @AppStorage("pet.lastSeenLevel") private var lastSeenLevel: Int = 1
+    /// 本次启动是否攒了一句「刚刚升级」
+    @State private var pendingLevelUp = false
     /// 连点计数（判断 3 连击）
     @State private var bodyTapCount = 0
     @State private var lastBodyTapAt: Date = .distantPast
@@ -259,6 +263,12 @@ struct PetView: View {
             syncSkinAssets()
             prepareAbsenceRecord()
             lastLedgerCount = store.exp.database.ledger.count
+
+            // 等级比上次看到的高，就攒一句「升级了」，下次点它时说
+            if store.pet.level > lastSeenLevel {
+                pendingLevelUp = true
+            }
+            lastSeenLevel = store.pet.level
 
             // 活力是懒加载的：把离开这段时间的自然回归补上
             energy.settleIfNeeded()
@@ -796,12 +806,65 @@ struct PetView: View {
 
         if bucket != lastGreetingBucket || lastSpokenLine == nil {
             lastGreetingBucket = bucket
-            let line = hour >= 23 || hour < 5
-                ? PetLines.lateNight(excluding: lastSpokenLine)
-                : PetLines.greeting(hour: hour)
+            let line = memoryLine()
+                ?? (hour >= 23 || hour < 5
+                    ? PetLines.lateNight(excluding: lastSpokenLine)
+                    : PetLines.greeting(hour: hour))
             presentBubble(line)
         } else {
             presentBubble(PetLines.daily(excluding: lastSpokenLine))
+        }
+    }
+
+    /// 宠物记得你最近做了什么：有具体记忆就说记忆，没有就用时段问候
+    private func memoryLine() -> String? {
+        // 刚升级先说，而且只说一次
+        if pendingLevelUp {
+            pendingLevelUp = false
+            return PetLines.justLeveledUp(excluding: lastSpokenLine)
+        }
+
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else {
+            return nil
+        }
+
+        let todayMinutes = store.focusMinutes(on: today)
+        let yesterdayMinutes = store.focusMinutes(on: yesterday)
+
+        // 今天还没开始：最需要被接住的一刻
+        if todayMinutes == 0, yesterdayMinutes == 0 {
+            return PetLines.dayStart(excluding: lastSpokenLine)
+        }
+        // 昨天很长
+        if todayMinutes == 0, yesterdayMinutes >= 90 {
+            return PetLines.yesterdayLong(excluding: lastSpokenLine)
+        }
+        // 昨天几乎没动
+        if yesterdayMinutes > 0, yesterdayMinutes < 10 {
+            return PetLines.yesterdayQuiet(excluding: lastSpokenLine)
+        }
+        // 这一周基本每天都在
+        if activeDaysThisWeek() >= 5 {
+            return PetLines.weekStreak(excluding: lastSpokenLine)
+        }
+        // 等级已经很高
+        if store.pet.level >= 10 {
+            return PetLines.highLevel(excluding: lastSpokenLine)
+        }
+        return nil
+    }
+
+    /// 本周有专注记录的天数（只数到今天）
+    private func activeDaysThisWeek() -> Int {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        return (0..<7).reduce(0) { count, offset in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: start),
+                  day <= today else { return count }
+            return count + (store.focusMinutes(on: day) > 0 ? 1 : 0)
         }
     }
 
