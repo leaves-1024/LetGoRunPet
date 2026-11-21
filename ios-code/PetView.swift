@@ -164,6 +164,10 @@ struct PetView: View {
     @State private var lastBodyTapAt: Date = .distantPast
     /// 上一次的账本条数，用来感知"刚获得经验"
     @State private var lastLedgerCount = 0
+    /// 上一条说过的台词，避免连续重复
+    @State private var lastSpokenLine: String?
+    /// 上一次出过问候的时段（0-4 深夜 / 5-10 早 / 11-13 午 / 14-17 下午 / 18-22 晚）
+    @State private var lastGreetingBucket: Int?
 
     // MARK: 摸头手势（摩擦为主、长按兜底）
     /// 本次按压累计的横向路程
@@ -231,9 +235,18 @@ struct PetView: View {
             syncSkinAssets()
         }
         .onChange(of: store.exp.database.ledger.count) { newCount in
-            // 刚拿到经验（专注结算 / 完成目标 / 复习）→ 开心一下
-            if newCount > lastLedgerCount {
+            // 刚拿到经验（专注结算 / 完成目标 / 复习）→ 开心，并说一句对应的话
+            if newCount > lastLedgerCount, let last = store.exp.database.ledger.last {
                 triggerHappy()
+                switch last.source {
+                case .goal, .task:
+                    presentBubble(PetLines.goalDone(excluding: lastSpokenLine))
+                case .review:
+                    presentBubble(PetLines.reviewDone(excluding: lastSpokenLine))
+                case .focus:
+                    presentBubble(PetLines.focusFinished(minutes: self.focusMinutes(forKey: last.key),
+                                                         excluding: lastSpokenLine))
+                }
             }
             lastLedgerCount = newCount
         }
@@ -293,6 +306,13 @@ struct PetView: View {
             .scaleEffect(bodyBounce ? 1.05 : 1.0)
         }
         .frame(width: 300, height: 320)
+    }
+
+    /// key 形如 "focus:<uuid>"，用来回查那场专注的分钟数
+    private func focusMinutes(forKey key: String) -> Int {
+        let parts = key.split(separator: ":")
+        guard parts.count == 2, let uuid = UUID(uuidString: String(parts[1])) else { return 0 }
+        return store.exp.database.sessions.first { $0.id == uuid }?.realMinutes ?? 0
     }
 
     /// 当前表情：按优先级抢占，同一时刻只有一个
@@ -624,7 +644,7 @@ struct PetView: View {
         guard !isPetted else { return }
         isPetted = true
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-        presentBubble("好舒服～")
+        presentBubble(PetLines.petted(excluding: lastSpokenLine))
     }
 
     private func handleHeadDown() {
@@ -691,7 +711,7 @@ struct PetView: View {
             triggerHappy()
         }
 
-        showNextBubble()
+        speakGreetingOrDaily()
 
         withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) {
             bodyBounce = true
@@ -717,14 +737,42 @@ struct PetView: View {
     private func showNextBubble() {
         if let days = pendingAbsenceDays {
             pendingAbsenceDays = nil
-            presentBubble("第 \(days) 天没见了……")
+            presentBubble(PetLines.reunion(days: days))
             return
         }
 
-        presentBubble(randomLine())
+        presentBubble(PetLines.daily(excluding: lastSpokenLine))
+    }
+
+    /// 点身体时优先给「时段问候」，同一时段内再次点则转成日常随机，避免复读
+    private func speakGreetingOrDaily() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let bucket = weekdayBucket(for: hour)
+
+        if bucket != lastGreetingBucket || lastSpokenLine == nil {
+            lastGreetingBucket = bucket
+            let line = hour >= 23 || hour < 5
+                ? PetLines.lateNight(excluding: lastSpokenLine)
+                : PetLines.greeting(hour: hour)
+            presentBubble(line)
+        } else {
+            presentBubble(PetLines.daily(excluding: lastSpokenLine))
+        }
+    }
+
+    /// 把 24 小时切成 5 段，用来判断"是否需要换一句问候"
+    private func weekdayBucket(for hour: Int) -> Int {
+        switch hour {
+        case 5..<11: return 1
+        case 11..<14: return 2
+        case 14..<18: return 3
+        case 18..<23: return 4
+        default: return 0
+        }
     }
 
     private func presentBubble(_ text: String) {
+        lastSpokenLine = text
         let id = UUID()
         bubbleID = id
 
@@ -741,33 +789,6 @@ struct PetView: View {
         }
     }
 
-    private func randomLine() -> String {
-        let pool = [
-            "摸摸我~",
-            "今天也要加油哦！",
-            "休息一下也没关系的～",
-            "慢慢来，我在呢。",
-            timeGreeting()
-        ]
-        return pool.randomElement() ?? "今天也要加油哦！"
-    }
-
-    private func timeGreeting() -> String {
-        let hour = Calendar.current.component(.hour, from: Date())
-
-        switch hour {
-        case 5..<11:
-            return "早上好呀，今天也一起努力～"
-        case 11..<14:
-            return "中午啦，先吃点东西吧～"
-        case 14..<18:
-            return "下午慢慢来，不急～"
-        case 18..<23:
-            return "晚上好，今天辛苦啦～"
-        default:
-            return "这么晚还在呀，早点休息哦～"
-        }
-    }
 
     // MARK: - 断签
 
