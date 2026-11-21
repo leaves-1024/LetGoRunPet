@@ -22,7 +22,7 @@ struct ProfileView: View {
     @State private var showAppSettings = false
 
     @State private var showGrowthLog = false
-    @State private var showClearConfirm = false
+    @State private var showDeleteData = false
     @State private var exportedURL: URL?
     @State private var showShare = false
 
@@ -56,15 +56,8 @@ struct ProfileView: View {
             .sheet(isPresented: $showAppSettings) {
                 AppSettingsView()
             }
-            .confirmationDialog("确定清除所有学习数据？",
-                                isPresented: $showClearConfirm,
-                                titleVisibility: .visible) {
-                Button("清除数据", role: .destructive) {
-                    exp.resetAll()
-                }
-                Button("取消", role: .cancel) { }
-            } message: {
-                Text("专注记录、经验账本、成长日志都会清空，且无法恢复。错题本与目标不受影响。")
+            .sheet(isPresented: $showDeleteData) {
+                DeleteDataView()
             }
             .sheet(isPresented: $showShare) {
                 if let exportedURL {
@@ -303,8 +296,8 @@ struct ProfileView: View {
 
             divider
 
-            row(icon: "trash", title: "清除数据", detail: "不可恢复", danger: true) {
-                showClearConfirm = true
+            row(icon: "trash", title: "删除我的数据", detail: "清空本机全部数据", danger: true) {
+                showDeleteData = true
             }
 
             divider

@@ -111,6 +111,12 @@ enum GoalStorage {
         UserDefaults.standard.set(data, forKey: key)
     }
 
+    /// 清空全部目标（「我的 → 删除我的数据」用）。
+    static func deleteAll() {
+        UserDefaults.standard.removeObject(forKey: key)
+        NotificationCenter.default.post(name: .goalsDidChange, object: nil)
+    }
+
     private static func mutate(_ body: (inout [Goal]) -> Void) {
         var goals = load()
         body(&goals)
