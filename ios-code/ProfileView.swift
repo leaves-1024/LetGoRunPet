@@ -146,10 +146,14 @@ struct ProfileView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(Color.themeBorder)
+                    .accessibilityHidden(true)
             }
             .cardSurface(cornerRadius: 22)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("账号，\(account.profile?.displayName ?? "未创建档案")")
+        .accessibilityValue(account.isSignedInWithGoogle ? "已绑定 Google" : "本机档案")
+        .accessibilityHint("打开账号页")
     }
 
     // MARK: - 宠物小卡（一行，点一下跳到「伙伴」页）
@@ -197,10 +201,14 @@ struct ProfileView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(Color.themeBorder)
+                    .accessibilityHidden(true)
             }
             .cardSurface(padding: 14)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("宠物 \(store.pet.name)，等级 \(store.pet.level)")
+        .accessibilityValue("经验 \(store.pet.exp) / \(store.pet.maxExp)")
+        .accessibilityHint("打开伙伴页")
     }
 
     private var progress: Double {
@@ -227,6 +235,7 @@ struct ProfileView: View {
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText.opacity(0.7))
                 .padding(.leading, 4)
+                .accessibilityHidden(true)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
                                 GridItem(.flexible(), spacing: 12)],
@@ -245,6 +254,13 @@ struct ProfileView: View {
     struct WeekDelta {
         let text: String
         let isUp: Bool
+
+        /// VoiceOver 用的说法：↑18% → 比上周上升 18%
+        var spokenText: String {
+            if text == "持平" { return "与上周持平" }
+            let percent = text.dropFirst()
+            return isUp ? "比上周上升 \(percent)" : "比上周下降 \(percent)"
+        }
     }
 
     /// 和上周比：上周没有数据就不显示，避免出现「+∞%」这种没意义的东西
@@ -321,6 +337,9 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(padding: 14, cornerRadius: 18)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("本周\(title)")
+        .accessibilityValue("\(value) \(unit)" + (delta.map { "，\($0.spokenText)" } ?? ""))
     }
 
     // MARK: - 设置
@@ -394,12 +413,14 @@ struct ProfileView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(Color.themeBorder)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     /// 导出文件名里的日期：2026-11-22-0430

@@ -122,6 +122,7 @@ struct AccountView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("修改头像")
+            .accessibilityHint("选择图片或移除头像")
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(account.profile?.displayName ?? "未创建档案")
@@ -180,6 +181,8 @@ struct AccountView: View {
             .buttonStyle(.plain)
             .disabled(!canSave)
             .opacity(canSave ? 1 : 0.45)
+            .accessibilityLabel(isEditingExisting ? "保存" : "创建档案")
+            .accessibilityHint("保存昵称和邮箱")
         }
         .cardSurface()
     }
@@ -200,6 +203,7 @@ struct AccountView: View {
                 RoundedRectangle(cornerRadius: 12)
                     .stroke(Color.themeBorder.opacity(0.5), lineWidth: 1.5)
             )
+            .accessibilityLabel(placeholder)
     }
 
     private func save() {
@@ -229,6 +233,8 @@ struct AccountView: View {
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
                     .lineLimit(1)
+                    .accessibilityLabel("Google 状态")
+                    .accessibilityValue(googleState)
             }
 
             Spacer(minLength: 8)
@@ -253,6 +259,7 @@ struct AccountView: View {
                 googleButtonLabel("解除")
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("解除 Google 绑定")
         } else {
             Button {
                 startGoogleSignIn()
@@ -262,6 +269,7 @@ struct AccountView: View {
             .buttonStyle(.plain)
             .disabled(googleBusy || !googleConfigured || account.profile == nil)
             .opacity(googleBusy || !googleConfigured || account.profile == nil ? 0.45 : 1)
+            .accessibilityLabel(googleBusy ? "正在登录 Google" : "登录 Google")
         }
     }
 

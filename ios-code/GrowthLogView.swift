@@ -95,6 +95,9 @@ struct GrowthLogView: View {
                 .cornerRadius(8)
         }
         .cardSurface()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("成长汇总")
+        .accessibilityValue("近 \(windowDays) 天共 \(totalExp) 经验，当前等级 \(exp.levelInfo.level) 级")
     }
 
     // MARK: - 每天一张卡
@@ -112,15 +115,18 @@ struct GrowthLogView: View {
                     .font(.system(.caption, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeGreen)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(dayTitle(group.day))
+            .accessibilityValue("共 \(group.total) 经验")
 
             ForEach(group.items) { record in
-                row(record)
+                row(record, day: group.day)
             }
         }
         .cardSurface()
     }
 
-    private func row(_ record: ExpAwardRecord) -> some View {
+    private func row(_ record: ExpAwardRecord, day: Date) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon(for: record))
                 .font(.system(size: 14, weight: .semibold))
@@ -145,6 +151,8 @@ struct GrowthLogView: View {
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText.opacity(0.75))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(dayTitle(day)) \(title(for: record))，加 \(record.amount) 经验")
     }
 
     // MARK: - 空态
