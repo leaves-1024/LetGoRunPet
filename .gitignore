@@ -39,3 +39,9 @@ yarn-error.*
 # Xcode
 LetGoRunPet.xcodeproj/xcuserdata/
 LetGoRunPet.xcodeproj/project.xcworkspace/xcuserdata/
+
+# 本地草稿（不随仓库分发）
+_audit/
+_mock/
+_*.png
+docs/升级方案.md

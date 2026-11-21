@@ -2,7 +2,10 @@
 
 <div align="center">
 
-<img src="docs/logo.png" alt="LetGoRunPet" width="96" height="96">
+<picture>
+  <source srcset="docs/cat-happy.webp" type="image/webp">
+  <img src="docs/cat-happy.gif" alt="橘猫伙伴" width="104" height="104">
+</picture>
 
 # LetGoRunPet
 
@@ -12,7 +15,7 @@
 
 ![iOS](https://img.shields.io/badge/iOS-16.0%2B-000000?style=flat-square&logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-5.0-F05138?style=flat-square&logo=swift&logoColor=white)
-![SwiftUI](https://img.shields.io/badge/SwiftUI-✓-1E90FF?style=flat-square)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-declarative-1E90FF?style=flat-square)
 ![Xcode](https://img.shields.io/badge/Xcode-14.3.1%2B-147EFB?style=flat-square&logo=xcode&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/第三方依赖-0-3ddc84?style=flat-square)
 
@@ -55,6 +58,10 @@
 | 设备 | iPhone 模拟器即可，真机也行 |
 
 **1. 拿到代码**
+
+> [!IMPORTANT]
+> 仓库目前是**私有**的。需要先让负责人把你的 GitHub 账号加成 collaborator，
+> 否则 clone 会返回 404（不是仓库不存在，是没有权限）。
 
 ```bash
 git clone https://github.com/leaves-1024/LetGoRunPet.git
@@ -131,7 +138,8 @@ open LetGoRunPet.xcodeproj
 
 ```
 LetGoRunPet.xcodeproj   工程文件
-LetGoRunPet/            资源（Assets、Info.plist、皮肤 PNG）
+LetGoRunPet/            Assets、Info.plist、默认灰模 PNG
+Resources/Skins/        四套皮肤素材与 character.json（占体积最大）
 ios-code/               全部 Swift 源码
   ├─ ExpStore / ExpRules       事件表 + 经验账本 + 规则
   ├─ EnergyRules / EnergyStore 活力值
@@ -160,6 +168,34 @@ docs/                   产品与需求文档
 - [ ] 真机截图与演示 GIF
 
 <p align="right">(<a href="#readme-top">回到顶部</a>)</p>
+
+## 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| Google 登录 | 需要自己在 Google Cloud 建一个 iOS 类型的 OAuth 客户端，把 clientID 填进 `ios-code/GoogleAuthService.swift`。不配置也能用全部功能，账号页只是显示「未配置」 |
+| 双语 | 只有 Tab 与设置页接了 `L10n` 词表，其余页面仍是中文 |
+| 数据只存本机 | 卸载 App 数据就没了。换机请先用「我的 → 导出数据」，在新设备「导入数据」恢复 |
+| 地图定位 | 模拟器默认位置在 Cupertino，要在 `Features → Location` 里设成香港坐标才会看到附近地点 |
+| 编译验证 | `测试` 分支上的最新改动尚未在 Xcode 编译验证，`main` 保持在上一次验证过的状态 |
+
+## 素材与授权
+
+代码可以自由参考，素材的版权归各自作者。
+
+| 素材 | 来源 | 说明 |
+|---|---|---|
+| `Resources/Skins/cat` | 本项目自制 | 可随仓库使用 |
+| `Resources/DefaultPet` | [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) 官方灰模 | 默认占位形象，版权归原作者 |
+| `Resources/Skins/blonde`、`frieren` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；版权归 linkiwwi，本项目仅用于课程学习与演示 |
+
+> 角色包取自 BUG Clicker 渠道，作者为 **linkiwwi**。许可证为「个人的：仅限个人、非商业和非盈利用途」，
+> 并要求公共用途注明作者；条款同时不允许把资产文件按原样再分发。
+>
+> 本仓库目前是**私有**的，仅供三人团队与课程评审使用，不构成对外分发。
+> 如果以后要转公开，请先把 `Resources/Skins/blonde`、`frieren` 移出仓库
+> （加进 `.gitignore`，本机自己放进 `Resources/Skins/`）；App 有回落机制，
+> 素材缺失时会自动用默认灰模，不会崩，也不会偷偷改掉用户的选择。
 
 ## 文档
 
