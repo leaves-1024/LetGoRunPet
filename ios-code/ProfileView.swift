@@ -29,6 +29,9 @@ struct ProfileView: View {
     @State private var showingImporter = false
     @State private var importMessage = ""
     @State private var showImportAlert = false
+    /// 选完文件先存着，等用户确认「会覆盖当前数据」再真的导入
+    @State private var pendingImportURL: URL?
+    @State private var showImportConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -70,7 +73,27 @@ struct ProfileView: View {
             }
             .fileImporter(isPresented: $showingImporter,
                           allowedContentTypes: [.json]) { result in
-                handleImport(result)
+                switch result {
+                case .success(let url):
+                    pendingImportURL = url
+                    showImportConfirm = true
+                case .failure:
+                    importMessage = "没有选到文件。"
+                    showImportAlert = true
+                }
+            }
+            .confirmationDialog("导入会覆盖当前数据",
+                                isPresented: $showImportConfirm,
+                                titleVisibility: .visible) {
+                Button("覆盖并导入", role: .destructive) {
+                    if let url = pendingImportURL {
+                        performImport(url)
+                    }
+                    pendingImportURL = nil
+                }
+                Button("取消", role: .cancel) { pendingImportURL = nil }
+            } message: {
+                Text("当前的经验、专注记录和成长日志会被这份备份替换，无法撤回。")
             }
             .alert("导入数据", isPresented: $showImportAlert) {
                 Button("好", role: .cancel) { }
@@ -379,6 +402,14 @@ struct ProfileView: View {
         .buttonStyle(.plain)
     }
 
+    /// 导出文件名里的日期：2026-11-22-0430
+    private static let backupDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd-HHmm"
+        return formatter
+    }()
+
     // MARK: - 导出
 
     private func exportData() {
@@ -387,8 +418,9 @@ struct ProfileView: View {
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(exp.database) else { return }
 
+        let stamp = Self.backupDateFormatter.string(from: Date())
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LetGoRunPet-backup.json")
+            .appendingPathComponent("LetGoRunPet-backup-\(stamp).json")
         do {
             try data.write(to: url, options: .atomic)
             exportedURL = url
@@ -398,18 +430,13 @@ struct ProfileView: View {
         }
     }
 
-    /// 从备份文件恢复。成功时覆盖当前数据（旧数据会留在 .bak 里），失败只说原因不覆盖。
-    private func handleImport(_ result: Result<URL, Error>) {
-        switch result {
-        case .success(let url):
-            do {
-                let count = try exp.importDatabase(from: url)
-                importMessage = "已恢复 \(count) 条经验记录。"
-            } catch {
-                importMessage = error.localizedDescription
-            }
-        case .failure:
-            importMessage = "没有选到文件。"
+    /// 真正执行导入。成功时覆盖当前数据（旧数据会留在 .bak 里），失败只说原因不覆盖。
+    private func performImport(_ url: URL) {
+        do {
+            let count = try exp.importDatabase(from: url)
+            importMessage = "已恢复 \(count) 条经验记录。"
+        } catch {
+            importMessage = error.localizedDescription
         }
         showImportAlert = true
     }
