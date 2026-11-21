@@ -189,9 +189,14 @@ struct ProfileView: View {
 
     private var weeklyOverview: some View {
         let days = weekDays
+        let lastWeek = previousWeekDays
         let minutes = days.reduce(0) { $0 + store.focusMinutes(on: $1) }
         let goals = days.reduce(0) { $0 + store.completionCount(on: $1) }
         let expGained = days.reduce(0) { $0 + store.exp.expEarned(on: $1) }
+        // 上周同口径，用来给三个数字做参照
+        let minutesBefore = lastWeek.reduce(0) { $0 + store.focusMinutes(on: $1) }
+        let goalsBefore = lastWeek.reduce(0) { $0 + store.completionCount(on: $1) }
+        let expBefore = lastWeek.reduce(0) { $0 + store.exp.expEarned(on: $1) }
 
         return VStack(alignment: .leading, spacing: 10) {
             // 四个数字都是「本周」口径：以前没有任何地方写，靠布局补上这一行
@@ -203,12 +208,36 @@ struct ProfileView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
                                 GridItem(.flexible(), spacing: 12)],
                       spacing: 12) {
-                tile(title: "专注", value: "\(minutes)", unit: "分钟")
-                tile(title: "完成目标", value: "\(goals)", unit: "个")
-                tile(title: "获得经验", value: "\(expGained)", unit: "exp")
+                tile(title: "专注", value: "\(minutes)", unit: "分钟",
+                     delta: weekDelta(current: minutes, previous: minutesBefore))
+                tile(title: "完成目标", value: "\(goals)", unit: "个",
+                     delta: weekDelta(current: goals, previous: goalsBefore))
+                tile(title: "获得经验", value: "\(expGained)", unit: "exp",
+                     delta: weekDelta(current: expGained, previous: expBefore))
                 tile(title: "连续天数", value: "\(streak)", unit: "天")
             }
         }
+    }
+
+    struct WeekDelta {
+        let text: String
+        let isUp: Bool
+    }
+
+    /// 和上周比：上周没有数据就不显示，避免出现「+∞%」这种没意义的东西
+    private func weekDelta(current: Int, previous: Int) -> WeekDelta? {
+        guard previous > 0 else { return nil }
+        guard previous != current else { return WeekDelta(text: "持平", isUp: true) }
+        let change = Int((Double(current - previous) / Double(previous) * 100).rounded())
+        guard change != 0 else { return WeekDelta(text: "持平", isUp: true) }
+        return WeekDelta(text: change > 0 ? "↑\(change)%" : "↓\(abs(change))%",
+                         isUp: change > 0)
+    }
+
+    /// 上周的同样七天（周一到周日）
+    private var previousWeekDays: [Date] {
+        let calendar = Calendar.current
+        return weekDays.compactMap { calendar.date(byAdding: .day, value: -7, to: $0) }
     }
 
     private var weekDays: [Date] {
@@ -241,7 +270,10 @@ struct ProfileView: View {
         return count
     }
 
-    private func tile(title: String, value: String, unit: String) -> some View {
+    private func tile(title: String,
+                     value: String,
+                     unit: String,
+                     delta: WeekDelta? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(.caption, design: .rounded))
@@ -255,6 +287,13 @@ struct ProfileView: View {
                 Text(unit)
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
+
+                // 和上周同口径比，只在有上周数据时出现
+                if let delta {
+                    Text(delta.text)
+                        .font(.system(.caption2, design: .rounded).weight(.semibold))
+                        .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.45))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
