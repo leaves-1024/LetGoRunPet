@@ -16,6 +16,7 @@ struct ProfileView: View {
     @EnvironmentObject var store: AppStore
     @ObservedObject var exp = ExpStore.shared
     @ObservedObject var account = AccountStore.shared
+    @EnvironmentObject private var router: AppRouter
 
     @State private var showAccount = false
     @State private var showAppSettings = false
@@ -32,7 +33,8 @@ struct ProfileView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
-                        profileCard
+                        userCard
+                        petCard
                         overviewGrid
                         HeatmapView()
                         StatsView(embedded: true)
@@ -72,37 +74,56 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 档案卡
+    // MARK: - 用户卡（我的页顶部：这里放"人"，不是宠物）
 
-    private var profileCard: some View {
+    private var userCard: some View {
         HStack(spacing: 14) {
-            AccountAvatarView(urlString: account.profile?.google?.pictureURL,
-                              symbol: "pawprint.fill",
+            AccountAvatarView(localImage: account.avatarImage,
+                              urlString: account.profile?.google?.pictureURL,
+                              symbol: "person.fill",
                               size: 62)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Text(store.pet.name)
+                    Text(account.profile?.displayName ?? "未创建档案")
                         .font(.system(.title3, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeText)
 
-                    Text("Lv.\(store.pet.level)")
-                        .font(.system(.caption, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeCard)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.themeGreen)
-                        .cornerRadius(8)
+                    if account.isSignedInWithGoogle {
+                        Text("Google")
+                            .font(.system(.caption2, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeGreen)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.themeGreen.opacity(0.16))
+                            .cornerRadius(6)
+                    }
                 }
 
-                ProgressView(value: progress)
-                    .tint(Color.themeGreen)
-                    .scaleEffect(x: 1, y: 1.4, anchor: .center)
-
-                Text("\(store.pet.exp) / \(store.pet.maxExp) exp")
-                    .font(.system(.caption2, design: .rounded))
+                Text(account.profile == nil ? "点右边「编辑」创建档案" : account.identitySummary)
+                    .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.6))
+                    .lineLimit(1)
             }
+
+            Spacer(minLength: 0)
+
+            Button {
+                showAccount = true
+            } label: {
+                Text("编辑")
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .foregroundColor(Color.themeText)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.themeBg)
+                    .cornerRadius(10)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.themeBorder, lineWidth: 1.5)
+                    )
+            }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .background(Color.themeCard)
@@ -111,6 +132,68 @@ struct ProfileView: View {
             RoundedRectangle(cornerRadius: 22)
                 .stroke(Color.themeBorder, lineWidth: 2)
         )
+    }
+
+    // MARK: - 宠物小卡（一行，点一下跳到「伙伴」页）
+
+    private var petCard: some View {
+        Button {
+            router.tab = .pet
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().fill(Color.themeBg)
+                    Circle().stroke(Color.themeBorder, lineWidth: 1.5)
+                    Image(systemName: "pawprint.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(Color.themeGreen)
+                }
+                .frame(width: 38, height: 38)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text(store.pet.name)
+                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeText)
+
+                        Text("Lv.\(store.pet.level)")
+                            .font(.system(.caption2, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeCard)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.themeGreen)
+                            .cornerRadius(6)
+                    }
+
+                    ProgressView(value: progress)
+                        .tint(Color.themeGreen)
+                        .scaleEffect(x: 1, y: 1.3, anchor: .center)
+                }
+
+                Spacer(minLength: 0)
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(store.pet.exp) / \(store.pet.maxExp)")
+                        .font(.system(.caption2, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.55))
+                    Text("我的宠物")
+                        .font(.system(size: 9, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.35))
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color.themeBorder)
+            }
+            .padding(14)
+            .background(Color.themeCard)
+            .cornerRadius(20)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(Color.themeBorder, lineWidth: 2)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var progress: Double {

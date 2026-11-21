@@ -200,37 +200,44 @@ enum GoalStorage {
 // MARK: - 主框架（5 個 Tab，保留原工程結構）
 
 struct ContentView: View {
+    @EnvironmentObject private var router: AppRouter
+
     var body: some View {
-        TabView {
+        TabView(selection: $router.tab) {
             GoalsPageView()
                 .tabItem {
                     Image(systemName: "sun.max.fill")
                     Text(L10n.string("Today"))
                 }
+                .tag(AppRouter.Tab.today)
 
             FocusView()
                 .tabItem {
                     Image(systemName: "timer")
                     Text(L10n.string("Focus"))
                 }
+                .tag(AppRouter.Tab.focus)
 
             MapView()
                 .tabItem {
                     Image(systemName: "map.fill")
                     Text(L10n.string("Places"))
                 }
+                .tag(AppRouter.Tab.places)
 
             PetView()
                 .tabItem {
                     Image(systemName: "pawprint.fill")
                     Text(L10n.string("Pet"))
                 }
+                .tag(AppRouter.Tab.pet)
 
             ProfileView()
                 .tabItem {
                     Image(systemName: "person.crop.circle")
                     Text(L10n.string("Me"))
                 }
+                .tag(AppRouter.Tab.me)
         }
         .tint(Color.themeGreen)
     }
