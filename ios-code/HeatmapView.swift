@@ -228,7 +228,7 @@ struct HeatmapView: View {
             VStack(spacing: 4) {
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdayLabels[row])
-                        .font(.system(size: 8, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.45))
                         .frame(width: 12, height: cellSize - 4)
                 }
@@ -260,7 +260,7 @@ struct HeatmapView: View {
         if let firstDay = column.first ?? nil,
            calendar.component(.day, from: firstDay) <= 7 {
             Text("\(calendar.component(.month, from: firstDay))月")
-                .font(.system(size: 8, weight: .medium, design: .rounded))
+                .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
                 .frame(width: cellSize, height: 12, alignment: .leading)
         } else {
@@ -298,7 +298,7 @@ struct HeatmapView: View {
     private var legend: some View {
         HStack(spacing: 5) {
             Text("少")
-                .font(.system(size: 9, design: .rounded))
+                .font(.system(size: 11, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
 
             ForEach(1..<5, id: \.self) { level in
@@ -308,7 +308,7 @@ struct HeatmapView: View {
             }
 
             Text("多")
-                .font(.system(size: 9, design: .rounded))
+                .font(.system(size: 11, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
 
             Spacer(minLength: 0)
@@ -392,7 +392,7 @@ struct HeatmapView: View {
     private func detailTile(_ title: String, _ value: String, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 10, design: .rounded))
+                .font(.system(size: 12, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.55))
             Text("\(value) \(unit)")
                 .font(.system(.footnote, design: .rounded).weight(.bold))
