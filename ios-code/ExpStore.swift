@@ -275,8 +275,12 @@ final class ExpStore: ObservableObject {
         }
 
         // 经验算完再加活力；升级则直接回满（顺序不能反，否则倍率会用到这次刚加的点数）
+        // 切 Tab / 离开页面会记成 .killed，那仍然是一段真实专注；只有按「跳过」才算放弃
         if kind == .focus {
-            EnergyStore.shared.applyFocusGain(realMinutes: realMinutes, at: endedAt)
+            let countsForEnergy = (endReason != .skipped)
+            if countsForEnergy {
+                EnergyStore.shared.applyFocusGain(realMinutes: realMinutes, at: endedAt)
+            }
             if levelInfo.level > levelBefore {
                 EnergyStore.shared.refillToMax(at: endedAt)
             }

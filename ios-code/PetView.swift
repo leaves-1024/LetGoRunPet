@@ -163,6 +163,8 @@ struct PetView: View {
     @State private var happyUntil: Date?
     /// 是否正处在"被摸头"状态
     @State private var isPetted = false
+    /// 状态台词每次启动只说一遍
+    @State private var hasSpokenEnergyLine = false
     /// 连点计数（判断 3 连击）
     @State private var bodyTapCount = 0
     @State private var lastBodyTapAt: Date = .distantPast
@@ -256,9 +258,13 @@ struct PetView: View {
 
             // 活力是懒加载的：把离开这段时间的自然回归补上
             energy.settleIfNeeded()
-            let line = PetLines.energy(tier: energy.tier, excluding: lastSpokenLine)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                if bubbleText == nil { presentBubble(line) }
+            // 状态台词每次启动只说一次，来回切 Tab 不再重复
+            if !hasSpokenEnergyLine {
+                hasSpokenEnergyLine = true
+                let line = PetLines.energy(tier: energy.tier, excluding: lastSpokenLine)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    if bubbleText == nil { presentBubble(line) }
+                }
             }
         }
         .onChange(of: selectedSkinID) { _ in
