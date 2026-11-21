@@ -93,6 +93,56 @@ final class ExpStore: ObservableObject {
         }
     }
 
+    // MARK: - 备份导入
+
+    enum ImportFailure: LocalizedError {
+        case unreadable
+        case unsupportedVersion(Int)
+        case corrupted
+
+        var errorDescription: String? {
+            switch self {
+            case .unreadable:
+                return "读不到这个文件，换一个再试。"
+            case .unsupportedVersion(let version):
+                return "这份备份来自更新的版本（v\(version)），当前 App 打不开。"
+            case .corrupted:
+                return "这个文件不是 LetGoRunPet 的备份。"
+            }
+        }
+    }
+
+    /// 从导出的 JSON 备份恢复。解析成功才覆盖；覆盖前旧数据会先存成 .bak。
+    /// 返回恢复后账本里的记录条数。
+    @discardableResult
+    func importDatabase(from url: URL) throws -> Int {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        guard let data = try? Data(contentsOf: url) else {
+            throw ImportFailure.unreadable
+        }
+
+        // 导出用 ISO8601 日期，内部落盘用默认时间戳，两种都认
+        var decoded = try? JSONDecoder().decode(ExpDatabase.self, from: data)
+        if decoded == nil {
+            let iso = JSONDecoder()
+            iso.dateDecodingStrategy = .iso8601
+            decoded = try? iso.decode(ExpDatabase.self, from: data)
+        }
+        guard let imported = decoded else {
+            throw ImportFailure.corrupted
+        }
+        guard imported.schemaVersion <= Self.schemaVersion else {
+            throw ImportFailure.unsupportedVersion(imported.schemaVersion)
+        }
+
+        install(imported)
+        // 走正常落盘：当前主文件会先复制成 .bak，导错了还能退回
+        persist()
+        return imported.ledger.count
+    }
+
     // MARK: - 落盘
 
     private func persist(replacingPrimary: Bool = false) {
