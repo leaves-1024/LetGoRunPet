@@ -10,7 +10,6 @@ name: Build
 #   因为 GitHub 已于 2026-11-02 停用 macOS 14 镜像。改用 macos-15 后恢复正常执行。
 
 on:
-  workflow_dispatch:
   push:
     branches: [ "测试", main, "实验/**" ]
   pull_request:
