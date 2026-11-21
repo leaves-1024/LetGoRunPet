@@ -122,7 +122,8 @@ jobs:
 
       - name: Launch app
         run: |
-          xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet
+          # 截图的运行环境固定成简体中文，避免截图里出现英文 Tab（App 本身的文案没动）
+          xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet -AppleLanguages "(zh-Hans)"
           sleep 6
 
       - name: Screenshot
