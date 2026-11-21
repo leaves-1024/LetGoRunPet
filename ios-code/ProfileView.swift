@@ -76,16 +76,9 @@ struct ProfileView: View {
 
     private var profileCard: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(Color.themeCard)
-                Circle()
-                    .stroke(Color.themeBorder, lineWidth: 2)
-                Image(systemName: "pawprint.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundColor(Color.themeGreen)
-            }
-            .frame(width: 62, height: 62)
+            AccountAvatarView(urlString: account.profile?.google?.pictureURL,
+                              symbol: "pawprint.fill",
+                              size: 62)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
