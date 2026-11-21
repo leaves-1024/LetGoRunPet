@@ -10,12 +10,6 @@ name: Build
 #   因为 GitHub 已于 2026-11-02 停用 macOS 14 镜像。改用 macos-15 后恢复正常执行。
 
 on:
-  workflow_dispatch:
-    inputs:
-      tab:
-        description: '启动后停在哪个 Tab（today / focus / places / pet / me）'
-        required: false
-        default: 'today'
   push:
     branches: [ "测试", main, "实验/**" ]
   pull_request:
@@ -129,9 +123,11 @@ jobs:
       - name: Launch app
         run: |
           # 截图的运行环境固定成简体中文，避免截图里出现英文 Tab（App 本身的文案没动）
-          # -startTab 让 App 直接停在指定页面，simctl 没法模拟点击
+          # 停在哪个 Tab 由 .github/screenshot-tab 决定（simctl 没法模拟点击，只能靠启动参数）
+          TAB=$(cat .github/screenshot-tab 2>/dev/null || echo today)
+          echo "截图停在: $TAB"
           xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet \
-            -AppleLanguages "(zh-Hans)" -startTab "${{ github.event.inputs.tab || 'today' }}"
+            -AppleLanguages "(zh-Hans)" -startTab "$TAB"
           sleep 6
 
       - name: Screenshot
