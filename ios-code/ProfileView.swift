@@ -11,6 +11,7 @@
 
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @EnvironmentObject var store: AppStore
@@ -25,6 +26,9 @@ struct ProfileView: View {
     @State private var showDeleteData = false
     @State private var exportedURL: URL?
     @State private var showShare = false
+    @State private var showingImporter = false
+    @State private var importMessage = ""
+    @State private var showImportAlert = false
 
     var body: some View {
         NavigationStack {
@@ -63,6 +67,15 @@ struct ProfileView: View {
                 if let exportedURL {
                     ShareSheet(items: [exportedURL])
                 }
+            }
+            .fileImporter(isPresented: $showingImporter,
+                          allowedContentTypes: [.json]) { result in
+                handleImport(result)
+            }
+            .alert("导入数据", isPresented: $showImportAlert) {
+                Button("好", role: .cancel) { }
+            } message: {
+                Text(importMessage)
             }
         }
     }
@@ -276,6 +289,12 @@ struct ProfileView: View {
 
             divider
 
+            row(icon: "square.and.arrow.down", title: "导入数据") {
+                showingImporter = true
+            }
+
+            divider
+
             row(icon: "trash", title: "删除我的数据", danger: true) {
                 showDeleteData = true
             }
@@ -338,6 +357,22 @@ struct ProfileView: View {
         } catch {
             exportedURL = nil
         }
+    }
+
+    /// 从备份文件恢复。成功时覆盖当前数据（旧数据会留在 .bak 里），失败只说原因不覆盖。
+    private func handleImport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            do {
+                let count = try exp.importDatabase(from: url)
+                importMessage = "已恢复 \(count) 条经验记录。"
+            } catch {
+                importMessage = error.localizedDescription
+            }
+        case .failure:
+            importMessage = "没有选到文件。"
+        }
+        showImportAlert = true
     }
 }
 
