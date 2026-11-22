@@ -15,6 +15,18 @@ on:
   pull_request:
     branches: [ "测试", main ]
   workflow_dispatch:
+    # 截图模式做成手动输入，别再改文件：改一次文件就要一条提交，纯噪音。
+    inputs:
+      shot_tab:
+        description: '截图哪一页（tour = 五个页面 + 每套皮肤都拍一遍）'
+        type: choice
+        options: [today, focus, places, pet, me, tour]
+        default: today
+      record_video:
+        description: '录一段演示视频 demo.mp4'
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
 
 jobs:
   preflight:
@@ -136,7 +148,10 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shot-$NAME.png"
           }
 
-          TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
+          # 手动触发时用下拉选的那一页；push 触发不会走到这里（macOS 任务只跑手动）
+          TAB="${{ github.event.inputs.shot_tab }}"
+          TAB="${TAB:-today}"
+          echo "screenshot target: $TAB"
           if [ "$TAB" = "tour" ]; then
             # 每次重新启动一次，皮肤用 -forceSkin 在启动前就定好，避免截图截在换肤中途
             shoot 1-today        -startTab today
@@ -166,6 +181,53 @@ jobs:
           cp "$CONTAINER/Documents/fullpage.png" fullpage.png && ls -la fullpage.png \
             || echo "这次没有整页图（当前页没实现导出）"
 
+      - name: Record demo video
+        # 模拟器没法注入点击，所以由 App 自己用 -autoTour 走一遍五个页面，
+        # 这里只负责把屏幕录下来，产出 demo.mp4
+        if: ${{ github.event.inputs.record_video != 'false' }}
+        run: |
+          UDID="${{ steps.device.outputs.udid }}"
+          BUNDLE=LetGoRunPet.LetGoRunPet
+          xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+          sleep 1
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force demo.mp4 > record.log 2>&1 &
+          RECORDER=$!
+          sleep 3
+          xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "(zh-Hans)" -startTab today -autoTour >/dev/null
+          # 巡演脚本约 40 秒，多录 8 秒当片尾
+          sleep 48
+          kill -INT "$RECORDER" || true
+          wait "$RECORDER" 2>/dev/null || true
+          ls -la demo.mp4 || (cat record.log; exit 1)
+
+      - name: Extract video frames
+        # 从 demo.mp4 里抽几帧当封面/抽查：视频好不好得看得见，光有文件不算验证
+        if: ${{ github.event.inputs.record_video != 'false' }}
+        run: |
+          cat > frames.swift <<'SWIFT'
+          import AVFoundation
+          import AppKit
+
+          let url = URL(fileURLWithPath: "demo.mp4")
+          let asset = AVURLAsset(url: url)
+          let generator = AVAssetImageGenerator(asset: asset)
+          generator.appliesPreferredTrackTransform = true
+          generator.requestedTimeToleranceBefore = CMTime(seconds: 0.2, preferredTimescale: 600)
+          generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
+
+          for second in [2.0, 7.0, 13.0, 20.0, 28.0, 36.0, 44.0] {
+              let time = CMTime(seconds: second, preferredTimescale: 600)
+              guard let cg = try? generator.copyCGImage(at: time, actualTime: nil) else { continue }
+              let rep = NSBitmapImageRep(cgImage: cg)
+              guard let data = rep.representation(using: .png, properties: [:]) else { continue }
+              let name = String(format: "frame-%02.0f.png", second)
+              try? data.write(to: URL(fileURLWithPath: name))
+              print("wrote", name)
+          }
+          SWIFT
+          xcrun swift frames.swift || echo "抽帧失败，视频本身仍然可用"
+          ls -la frame-*.png 2>/dev/null || true
+
       - name: Upload build log and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -176,4 +238,7 @@ jobs:
             launch.png
             fullpage.png
             shot-*.png
+            demo.mp4
+            frame-*.png
+            record.log
           if-no-files-found: ignore
