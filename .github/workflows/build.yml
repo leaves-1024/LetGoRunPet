@@ -147,6 +147,7 @@ jobs:
             shoot 6-pet-blonde   -startTab pet -forceSkin blonde
             shoot 7-pet-frieren  -startTab pet -forceSkin frieren
             shoot 8-me           -startTab me -exportFullPage
+            shoot 9-pet-customize -startTab pet -forceSkin cat -openCustomize
           else
             shoot "$TAB" -startTab "$TAB" -exportFullPage
           fi

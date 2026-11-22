@@ -235,6 +235,10 @@ struct PetView: View {
             }
 
             #if DEBUG
+            // 截图用：`-openCustomize` 直接把自定义面板打开，方便 CI 拍到这个 Sheet
+            if ProcessInfo.processInfo.arguments.contains("-openCustomize") {
+                showCustomize = true
+            }
             PageSnapshot.exportIfRequested(
                 ZStack {
                     CozyBackground()
