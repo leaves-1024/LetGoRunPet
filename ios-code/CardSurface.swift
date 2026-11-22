@@ -40,18 +40,14 @@ struct SoftCard: ViewModifier {
     var padding: CGFloat = 16
     var cornerRadius: CGFloat = 22
 
-    /// 暖白而非主题卡的米色：主题卡（#FFF8E7）和页面底（#EFF7E6）明度太接近，
-    /// 去掉描边后就分不出层次了
-    private let surface = Color(hex: "#FFFDF7")
-
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(surface)
+                    .fill(Color.themeSurface)
             )
-            .shadow(color: Color.themeText.opacity(0.04), radius: 8, x: 0, y: 2)
+            .shadow(color: Color.themeShadow, radius: 8, x: 0, y: 2)
     }
 }
 

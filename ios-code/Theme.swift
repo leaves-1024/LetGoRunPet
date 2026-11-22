@@ -5,6 +5,29 @@
 //  v4 default palette preserved as Garden; three optional variants.
 //  Themes are read through Color.theme* so existing v4 views do not change.
 //
+//  ─────────────────────────────────────────────────────────────
+//  我的页 / 全局视觉规范（2026-11 定稿）
+//
+//  用途                    token                   取值
+//  页面背景                 themeBg                 #EFF7E6（浅绿）
+//  卡片底                   themeSurface            #FFFDF7（暖白）
+//  主题卡（旧页面用）        themeCard               #FFF8E7（米色）
+//  主文字                   themeText               #4B3F36
+//  次文字（邮箱、经验值）     themeTextSecondary      themeText 60%
+//  标签（指标名、月份）       themeTextTertiary       themeText 50%
+//  单位 / 图例 / 星期        themeTextQuaternary     themeText 42%
+//  分隔线                   themeHairline           themeText 6%
+//  箭头                     themeChevron            themeText 30%
+//  主题强调绿                themeGreen              #5BB28A
+//  经验条底轨                themeExpTrack           themeGreen 12%
+//  热力图空格               themeHeatmapEmpty       themeText 7%
+//  卡片投影                 themeShadow             themeText 4%（blur 8, y 2）
+//  危险操作                 themeDanger             #D9615A
+//
+//  规矩：新页面只用 token，不写字面色值和魔法百分比；
+//  要整体调色调，改这一组就够，其它文件不用动。
+//  ─────────────────────────────────────────────────────────────
+//
 
 import SwiftUI
 
@@ -135,8 +158,31 @@ extension Color {
     static var themeCream: Color { ThemePalette.forTheme(ThemeManager.shared.current).cream }
     static var themeSage: Color { ThemePalette.forTheme(ThemeManager.shared.current).sage }
     static var themeCoral: Color { ThemePalette.forTheme(ThemeManager.shared.current).coral }
+
+    // MARK: 我的页视觉规范（2026-11 定稿，改外观优先只改这一组）
+
+    /// 卡片底：暖白。比主题卡的米色（#FFF8E7）更浅，才能和浅绿页面底拉出层次
+    static var themeSurface: Color { Color(hex: "#FFFDF7") }
     /// 危险操作红：比系统红低饱和一档，和治愈绿同框不刺眼
     static var themeDanger: Color { Color(hex: "#D9615A") }
+
+    /// 次文字（邮箱、经验值）：主文字 60%
+    static var themeTextSecondary: Color { themeText.opacity(0.6) }
+    /// 标签文字（指标名、月份）：主文字 50%
+    static var themeTextTertiary: Color { themeText.opacity(0.5) }
+    /// 单位 / 图例 / 星期：主文字 42%
+    static var themeTextQuaternary: Color { themeText.opacity(0.42) }
+    /// 分隔线：主文字 6%
+    static var themeHairline: Color { themeText.opacity(0.06) }
+    /// 箭头：主文字 30%
+    static var themeChevron: Color { themeText.opacity(0.3) }
+
+    /// 经验条底轨：主题绿 12%
+    static var themeExpTrack: Color { themeGreen.opacity(0.12) }
+    /// 热力图「没有记录」的空格：主文字 7%
+    static var themeHeatmapEmpty: Color { themeText.opacity(0.07) }
+    /// 卡片投影：主文字 4%（配合 blur 8 / y 2）
+    static var themeShadow: Color { themeText.opacity(0.04) }
 }
 
 // MARK: - Type

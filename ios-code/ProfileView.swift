@@ -103,9 +103,10 @@ struct ProfileView: View {
             topCard
             weeklyOverview
             HeatmapView()
-            // 多留一点空：下面的时间切换器只管统计图表，不该看着像管上面这张热力图
+            // 多留一点空：下面的时间切换器只管统计图表，不该看着像管上面这张热力图；
+            // 这段间距也刚好让首屏底边完整露出周切换器，不被 TabBar 咬掉
             StatsView(embedded: true)
-                .padding(.top, 10)
+                .padding(.top, 22)
             settingsCard
         }
         .padding(20)
@@ -150,7 +151,7 @@ struct ProfileView: View {
             profileRow
 
             Rectangle()
-                .fill(Color.themeText.opacity(0.06))
+                .fill(Color.themeHairline)
                 .frame(height: 1)
                 .padding(.leading, 90)
 
@@ -194,7 +195,7 @@ struct ProfileView: View {
                     if let mail = account.profile?.email, !mail.isEmpty {
                         Text(mail)
                             .font(.system(.caption, design: .rounded))
-                            .foregroundColor(Color.themeText.opacity(0.55))
+                            .foregroundColor(Color.themeTextSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -203,7 +204,7 @@ struct ProfileView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color.themeText.opacity(0.22))
+                    .foregroundColor(Color.themeChevron)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
@@ -244,11 +245,11 @@ struct ProfileView: View {
                     Text("\(store.pet.exp) / \(store.pet.maxExp)")
                         .font(.system(.caption2, design: .rounded).weight(.semibold))
                         .monospacedDigit()
-                        .foregroundColor(Color.themeText.opacity(0.65))
+                        .foregroundColor(Color.themeTextSecondary)
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color.themeText.opacity(0.3))
+                        .foregroundColor(Color.themeChevron)
                         .accessibilityHidden(true)
                 }
 
@@ -270,7 +271,7 @@ struct ProfileView: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.themeGreen.opacity(0.12))
+                    .fill(Color.themeExpTrack)
 
                 Capsule()
                     .fill(Color.themeGreen)
@@ -391,12 +392,12 @@ struct ProfileView: View {
 
                 Text(unit)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.42))
+                    .foregroundColor(Color.themeTextQuaternary)
             }
 
             Text(title)
                 .font(.system(size: 11, design: .rounded).weight(.medium))
-                .foregroundColor(Color.themeText.opacity(0.5))
+                .foregroundColor(Color.themeTextTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
 
@@ -405,7 +406,7 @@ struct ProfileView: View {
                 Text(delta.text)
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.4))
+                    .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeTextQuaternary)
             }
         }
         .frame(maxWidth: .infinity)
@@ -457,7 +458,7 @@ struct ProfileView: View {
 
     private var divider: some View {
         Rectangle()
-            .fill(Color.themeText.opacity(0.06))
+            .fill(Color.themeHairline)
             .frame(height: 1)
             .padding(.leading, 52)
     }
@@ -485,7 +486,7 @@ struct ProfileView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Color.themeText.opacity(0.22))
+                    .foregroundColor(Color.themeChevron)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)

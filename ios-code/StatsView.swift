@@ -178,7 +178,7 @@ struct StatsView: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color.themeText)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.themeText.opacity(0.05)))
+                    .background(Circle().fill(Color.themeHairline))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("上一周")
@@ -190,7 +190,7 @@ struct StatsView: View {
 
                 Text("第 \(weekNumber) 周 · \(weekRangeText)")
                     .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.5))
+                    .foregroundColor(Color.themeTextTertiary)
             }
             .frame(maxWidth: .infinity)
 
@@ -199,9 +199,9 @@ struct StatsView: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(weekOffset >= 0 ? Color.themeText.opacity(0.3) : Color.themeText)
+                    .foregroundColor(weekOffset >= 0 ? Color.themeChevron : Color.themeText)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.themeText.opacity(0.05)))
+                    .background(Circle().fill(Color.themeHairline))
             }
             .buttonStyle(.plain)
             .disabled(weekOffset >= 0)
@@ -225,12 +225,12 @@ struct StatsView: View {
                         Text(style.title)
                             .font(.system(.caption, design: .rounded).weight(.semibold))
                     }
-                    .foregroundColor(chartStyle == style ? Color.themeCard : Color.themeText.opacity(0.6))
+                    .foregroundColor(chartStyle == style ? Color.themeCard : Color.themeTextSecondary)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 7)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(chartStyle == style ? Color.themeGreen : Color.themeText.opacity(0.05))
+                            .fill(chartStyle == style ? Color.themeGreen : Color.themeHairline)
                     )
                 }
                 .buttonStyle(.plain)
@@ -456,7 +456,7 @@ struct StatsView: View {
 
             Text(hint)
                 .font(.system(.footnote, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.55))
+                .foregroundColor(Color.themeTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -480,7 +480,7 @@ struct StatsView: View {
 
                 Text(weekOffset == 0 ? "本周" : "该周")
                     .font(.system(.caption, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.5))
+                    .foregroundColor(Color.themeTextTertiary)
             }
 
             if hasFocus, let bestDay {
@@ -502,7 +502,7 @@ struct StatsView: View {
 
                     Text("这周还没有专注记录，点亮第一根柱子吧～")
                         .font(.system(.footnote, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.6))
+                        .foregroundColor(Color.themeTextSecondary)
                 }
                 .padding(.vertical, 6)
             }
@@ -517,7 +517,7 @@ struct StatsView: View {
 
             Text(title)
                 .font(.system(.caption, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
+                .foregroundColor(Color.themeTextSecondary)
 
             Text(value)
                 .font(.system(.title3, design: .rounded).weight(.bold))
@@ -527,7 +527,7 @@ struct StatsView: View {
 
             Text(detail)
                 .font(.system(.caption2, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.5))
+                .foregroundColor(Color.themeTextTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
