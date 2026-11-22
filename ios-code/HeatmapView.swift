@@ -191,6 +191,8 @@ struct HeatmapView: View {
                         .font(.system(size: 9, weight: .medium, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.45))
                         .frame(width: weekdayLabelWidth, height: cellSize)
+                        // 汉字字形中心比框中心低一点，上移 1pt 才和格子对得上
+                        .offset(y: -1)
                 }
             }
             .accessibilityHidden(true)

@@ -103,7 +103,9 @@ struct ProfileView: View {
             topCard
             weeklyOverview
             HeatmapView()
+            // 多留一点空：下面的时间切换器只管统计图表，不该看着像管上面这张热力图
             StatsView(embedded: true)
+                .padding(.top, 10)
             settingsCard
         }
         .padding(20)
