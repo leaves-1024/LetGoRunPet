@@ -39,16 +39,10 @@ struct ProfileView: View {
                 Color.themeBg.ignoresSafeArea()
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        topCard
-                        weeklyOverview
-                        HeatmapView()
-                        StatsView(embedded: true)
-                        settingsCard
-                    }
-                    .padding(20)
+                    pageContent
                 }
             }
+            .onAppear(perform: exportFullPageIfNeeded)
             .navigationTitle("我的")
             .navigationBarTitleDisplayMode(.large)
             .toolbarBackground(Color.themeBg, for: .navigationBar)
@@ -100,6 +94,49 @@ struct ProfileView: View {
                 Text(importMessage)
             }
         }
+    }
+
+    // MARK: - 页面内容（ScrollView 与整页导出共用）
+
+    private var pageContent: some View {
+        VStack(spacing: 16) {
+            topCard
+            weeklyOverview
+            HeatmapView()
+            StatsView(embedded: true)
+            settingsCard
+        }
+        .padding(20)
+    }
+
+    // MARK: - 整页导出（仅 Debug）
+
+    /// 启动参数 `-exportFullPage`：把「我的」页整页渲染成一张长图写进 Documents。
+    /// 模拟器没法滚动，CI 截图只看得到首屏；有了它就能一次看完整页。
+    private func exportFullPageIfNeeded() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-exportFullPage") else { return }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            let content = ZStack {
+                Color.themeBg
+                pageContent
+            }
+            .frame(width: UIScreen.main.bounds.width)
+
+            let renderer = ImageRenderer(content: content
+                .environmentObject(store)
+                .environmentObject(router)
+                .environment(\.colorScheme, .light))
+            renderer.scale = 2
+
+            guard let image = renderer.uiImage, let data = image.pngData() else { return }
+
+            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("fullpage.png")
+            try? data.write(to: url)
+        }
+        #endif
     }
 
     // MARK: - 顶部个人中心卡
