@@ -304,7 +304,7 @@ struct PetView: View {
                         showRename = true
                     } label: {
                         Image(systemName: "pencil")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(Color.themeGreen)
                             .frame(width: 28, height: 28)
                             .background(Circle().fill(Color.themeSurface))
