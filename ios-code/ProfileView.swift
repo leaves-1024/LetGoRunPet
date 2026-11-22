@@ -42,7 +42,7 @@ struct ProfileView: View {
                     pageContent
                 }
             }
-            .onAppear(perform: exportFullPageIfNeeded)
+            .onAppear(perform: requestFullPageExport)
             .navigationTitle("我的")
             .navigationBarTitleDisplayMode(.large)
             .toolbarBackground(Color.themeBg, for: .navigationBar)
@@ -112,33 +112,18 @@ struct ProfileView: View {
         .padding(20)
     }
 
-    // MARK: - 整页导出（仅 Debug）
+    // MARK: - 整页导出（仅 Debug，实现在 PageSnapshot.swift）
 
-    /// 启动参数 `-exportFullPage`：把「我的」页整页渲染成一张长图写进 Documents。
-    /// 模拟器没法滚动，CI 截图只看得到首屏；有了它就能一次看完整页。
-    private func exportFullPageIfNeeded() {
+    private func requestFullPageExport() {
         #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-exportFullPage") else { return }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            let content = ZStack {
+        PageSnapshot.exportIfRequested(
+            ZStack {
                 Color.themeBg
                 pageContent
             }
-            .frame(width: UIScreen.main.bounds.width)
-
-            let renderer = ImageRenderer(content: content
-                .environmentObject(store)
-                .environmentObject(router)
-                .environment(\.colorScheme, .light))
-            renderer.scale = 2
-
-            guard let image = renderer.uiImage, let data = image.pngData() else { return }
-
-            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("fullpage.png")
-            try? data.write(to: url)
-        }
+            .environmentObject(store)
+            .environmentObject(router)
+        )
         #endif
     }
 
