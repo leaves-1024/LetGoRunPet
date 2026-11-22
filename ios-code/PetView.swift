@@ -201,59 +201,7 @@ struct PetView: View {
             energyAmbient
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    // 给右上角工具按钮留位置
-                    Spacer(minLength: 56)
-
-                    // 气泡（在宠物上方）
-                    bubbleLayer
-
-                    // 宠物展示：身体 + 头部
-                    petStage
-
-                    // 名字 + 等级（名字旁边的铅笔可以改名）
-                    VStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            Text(store.pet.name)
-                                .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                                .foregroundColor(Color.themeText)
-
-                            Button {
-                                nameDraft = store.pet.name
-                                showRename = true
-                            } label: {
-                                Image(systemName: "pencil")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(Color.themeText.opacity(0.55))
-                                    .frame(width: 28, height: 28)
-                                    .background(Color.themeCard)
-                                    .clipShape(Circle())
-                                    .overlay(
-                                        Circle().stroke(Color.themeBorder, lineWidth: 1.5)
-                                    )
-                                    // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
-                                    .padding(8)
-                                    .contentShape(Rectangle())
-                                    .padding(-8)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("给伙伴改名")
-                        }
-
-                        Text("Lv.\(store.pet.level)")
-                            .font(.system(.headline, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeCard)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Color.themeGreen)
-                            .cornerRadius(14)
-                    }
-
-                    expCard
-
-                    Spacer(minLength: 24)
-                }
-                .padding(.horizontal, 20)
+                pageContent
             }
 
             topButtons
@@ -280,6 +228,16 @@ struct PetView: View {
                     if bubbleText == nil { presentBubble(line) }
                 }
             }
+
+            #if DEBUG
+            PageSnapshot.exportIfRequested(
+                ZStack {
+                    CozyBackground()
+                    pageContent
+                }
+                .environmentObject(store)
+            )
+            #endif
         }
         .onChange(of: selectedSkinID) { _ in
             syncSkinAssets()
@@ -319,6 +277,64 @@ struct PetView: View {
         } message: {
             Text("名字留空不会生效。")
         }
+    }
+
+    // MARK: - 页面内容（ScrollView 与整页导出共用）
+
+    private var pageContent: some View {
+        VStack(spacing: 16) {
+            // 给右上角工具按钮留位置
+            Spacer(minLength: 56)
+
+            // 气泡（在宠物上方）
+            bubbleLayer
+
+            // 宠物展示：身体 + 头部
+            petStage
+
+            // 名字 + 等级（名字旁边的铅笔可以改名）
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(store.pet.name)
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText)
+
+                    Button {
+                        nameDraft = store.pet.name
+                        showRename = true
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(Color.themeTextSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.themeCard)
+                            .clipShape(Circle())
+                            .overlay(
+                                Circle().stroke(Color.themeBorder, lineWidth: 1.5)
+                            )
+                            // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
+                            .padding(8)
+                            .contentShape(Rectangle())
+                            .padding(-8)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("给伙伴改名")
+                }
+
+                Text("Lv.\(store.pet.level)")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeCard)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.themeGreen)
+                    .cornerRadius(14)
+            }
+
+            expCard
+
+            Spacer(minLength: 24)
+        }
+        .padding(.horizontal, 20)
     }
 
     // MARK: - 气泡层
