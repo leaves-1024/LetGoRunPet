@@ -122,20 +122,8 @@ struct PetView: View {
     /// 旧键：只读，用于把老用户的选择迁移过来（cat / official）
     @AppStorage("selectedDefaultSkin") private var selectedSkin: String = "cat"
 
-    /// 自定义图片功能开关（实验分支：已打开）
-    private let customSkinEnabled = true
-
-    // MARK: 自定义部件几何
-    /// 与默认皮肤（橘猫）同尺寸，切内置 / 自定义时大小位置不跳
-    private let customCanvas: CGFloat = 230
-    private let customBodyOffsetY: CGFloat = 55
-    private let customHeadOffsetY: CGFloat = -81
-    private let customHitSize: CGFloat = 210
-
-    // MARK: 三部件沙盒路径
-    @AppStorage("customBodyPath") private var customBodyPath: String = ""
-    @AppStorage("customHeadNormalPath") private var customHeadNormalPath: String = ""
-    @AppStorage("customHeadClickPath") private var customHeadClickPath: String = ""
+    /// 自定义皮肤的素材仓（用户从相册选的图）
+    @ObservedObject private var customSkin = CustomSkinStore.shared
 
     // MARK: 断签记录
     @AppStorage("lastOpenDate") private var lastOpenDate: Double = 0
@@ -147,8 +135,6 @@ struct PetView: View {
     @State private var isHeadDown = false
     /// 连点/回弹时作废上一轮延时任务用
     @State private var pressToken = 0
-    /// 自定义图片入场缩放（0.9 → 1.0）
-    @State private var customScale: CGFloat = 1.0
     @State private var bubbleText: String?
     @State private var bubbleID = UUID()
     @State private var pendingAbsenceDays: Int?
@@ -196,10 +182,6 @@ struct PetView: View {
     /// 长按兜底任务
     @State private var longPressTask: DispatchWorkItem?
 
-    @State private var bodyImage: UIImage?
-    @State private var headNormalImage: UIImage?
-    @State private var headClickImage: UIImage?
-
     var body: some View {
         ZStack(alignment: .topTrailing) {
             CozyBackground()
@@ -212,7 +194,6 @@ struct PetView: View {
             topButtons
         }
         .onAppear {
-            if customSkinEnabled { loadCustomImages() }
             syncSkinAssets()
             prepareAbsenceRecord()
             lastLedgerCount = store.exp.database.ledger.count
@@ -238,6 +219,10 @@ struct PetView: View {
             // 截图用：`-openCustomize` 直接把自定义面板打开，方便 CI 拍到这个 Sheet
             if ProcessInfo.processInfo.arguments.contains("-openCustomize") {
                 showCustomize = true
+            }
+            // 截图用：`-openSkinPicker` 打开皮肤列表，拍五套皮肤的选择器
+            if ProcessInfo.processInfo.arguments.contains("-openSkinPicker") {
+                showSkinPicker = true
             }
             PageSnapshot.exportIfRequested(
                 ZStack {
@@ -267,15 +252,10 @@ struct PetView: View {
             }
             lastLedgerCount = newCount
         }
-        .onChange(of: hasAnyCustomImage) { hasCustom in
-            guard hasCustom else { return }
-            // 自定义图片入场：先缩到 0.9，再用弹簧“啵”地回到 1.0
-            customScale = 0.9
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.62)) {
-                    customScale = 1.0
-                }
-            }
+        .onChange(of: customSkin.isReady) { _ in
+            // 上传 / 清空自定义图之后，丢掉缓存重新读图
+            SkinCatalog.shared.invalidate(id: SkinCatalog.customID)
+            syncSkinAssets()
         }
         .alert("给伙伴改个名字", isPresented: $showRename) {
             TextField("名字", text: $nameDraft)
@@ -364,11 +344,8 @@ struct PetView: View {
     private var petStage: some View {
         ZStack {
             ZStack {
-                // 传了自定义图就整只替换；否则统一走 SkinCharacter + SkinDefinition
-                if hasAnyCustomImage {
-                    customPetView
-                        .scaleEffect(customScale)
-                } else if let skinAssets {
+                // 内置皮肤和自定义皮肤走同一条路：都是 SkinCharacter + SkinDefinition
+                if let skinAssets {
                     SkinCharacter(
                         skin: currentSkin,
                         assets: skinAssets,
@@ -475,71 +452,6 @@ struct PetView: View {
         }
     }
 
-    /// 三个部件是否至少选了一张图（功能关闭时恒为 false，整套自定义分支不参与布局）
-    private var hasAnyCustomImage: Bool {
-        customSkinEnabled && (bodyImage != nil || headNormalImage != nil || headClickImage != nil)
-    }
-
-    /// 自定义部件：身体 + 双层头部，头 / 身命中区同样独立
-    private var customPetView: some View {
-        ZStack {
-            // 视觉层
-            ZStack {
-                if let bodyImage {
-                    Image(uiImage: bodyImage)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: customCanvas, height: customCanvas)
-                        .offset(y: customBodyOffsetY)
-                } else {
-                    DefaultPlaceholderView(part: .body)
-                        .frame(width: customCanvas, height: customCanvas)
-                        .offset(y: customBodyOffsetY)
-                }
-
-                ZStack {
-                    if let headNormalImage {
-                        headImage(headNormalImage)
-                    } else {
-                        DefaultPlaceholderView(part: .headNormal)
-                            .frame(width: customCanvas, height: customCanvas)
-                    }
-
-                    // 没配点击头时沿用常态头，按下不会闪白膜
-                    if let clickImage = headClickImage ?? headNormalImage {
-                        headImage(clickImage)
-                            .opacity(isPressed ? 1 : 0)
-                            .animation(.easeInOut(duration: 0.1), value: isPressed)
-                    }
-                }
-                .offset(y: customHeadOffsetY)
-            }
-            .allowsHitTesting(false)
-
-            // 交互层：身体铺底，头部圆形盖在上面
-            Color.clear
-                .contentShape(Rectangle())
-                .gesture(TapGesture().onEnded { handleBodyTap() })
-
-            Color.clear
-                .frame(width: customHitSize, height: customHitSize)
-                .contentShape(Circle())
-                .offset(y: customHeadOffsetY)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { _ in handleHeadDown() }
-                        .onEnded { _ in handleHeadUp() }
-                )
-        }
-    }
-
-    private func headImage(_ image: UIImage) -> some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFit()
-            .frame(width: customCanvas, height: customCanvas)
-    }
-
     // MARK: - 顶部按钮
 
     private var topButtons: some View {
@@ -563,7 +475,7 @@ struct PetView: View {
         }
     }
 
-    /// 打开皮肤选择器（4 套内置皮肤，缺素材的显示为「未安装」）
+    /// 打开皮肤选择器（4 套内置皮肤 + 自定义，缺素材的显示为「未安装」）
     private var skinButton: some View {
         roundButton("paintpalette.fill") { showSkinPicker = true }
             .accessibilityLabel("选择皮肤")
@@ -572,21 +484,19 @@ struct PetView: View {
             }
     }
 
-    // MARK: - 自定义入口
+    // MARK: - 自定义入口（自定义皮肤的图从这里上传）
 
-    @ViewBuilder
     private var customizeButton: some View {
-        if customSkinEnabled {
-            roundButton("slider.horizontal.3") { showCustomize = true }
-                .accessibilityLabel("自定义宠物")
-                .sheet(isPresented: $showCustomize) {
-                    PetCustomizeSheet(onSave: { image, key in
-                        saveImageToSandbox(image, key: key)
-                    }, onReset: {
-                        resetCustomImages()
-                    })
+        roundButton("slider.horizontal.3") { showCustomize = true }
+            .accessibilityLabel("自定义皮肤的三张图")
+            .sheet(isPresented: $showCustomize) {
+                PetCustomizeSheet(store: customSkin) {
+                    // 传完直接切到自定义皮肤，不用再去列表里挑一次
+                    SkinCatalog.shared.invalidate(id: SkinCatalog.customID)
+                    selectedSkinID = SkinCatalog.customID
+                    syncSkinAssets()
                 }
-        }
+            }
     }
 
     // MARK: - 经验值
@@ -760,7 +670,7 @@ struct PetView: View {
         }
     }
 
-    // MARK: - 身体交互（只弹跳，不碰头部变脸）
+    // MARK: - 身体交互（只说话，不碰头部变脸）
 
     private func handleBodyTap() {
         // 3 连击（每次间隔 < 0.9s）→ 开心表情 1.2 秒
@@ -914,67 +824,6 @@ struct PetView: View {
         lastOpenDate = now
     }
 
-    // MARK: - 沙盒存图 / 读图
-
-    private func loadCustomImages() {
-        bodyImage = loadImage(at: customBodyPath)
-        headNormalImage = loadImage(at: customHeadNormalPath)
-        headClickImage = loadImage(at: customHeadClickPath)
-    }
-
-    private func loadImage(at path: String) -> UIImage? {
-        guard !path.isEmpty,
-              FileManager.default.fileExists(atPath: path) else { return nil }
-        return UIImage(contentsOfFile: path)
-    }
-
-    /// 把相册图片写入沙盒，并把路径写进对应的 @AppStorage
-    private func saveImageToSandbox(_ image: UIImage, key: String) {
-        guard let data = image.jpegData(compressionQuality: 0.9) else { return }
-
-        let fileManager = FileManager.default
-        let directory = fileManager
-            .urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PetCustom", isDirectory: true)
-
-        do {
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-
-            let url = directory.appendingPathComponent("\(key).jpg")
-            try data.write(to: url, options: .atomic)
-
-            switch key {
-            case "customBodyPath":
-                customBodyPath = url.path
-            case "customHeadNormalPath":
-                customHeadNormalPath = url.path
-            case "customHeadClickPath":
-                customHeadClickPath = url.path
-            default:
-                break
-            }
-
-            loadCustomImages()
-        } catch {
-            // 写入失败时保持原配置不变
-        }
-    }
-
-    /// 清空三张自定义图：删文件 + 清路径，画面回落到内置皮肤
-    private func resetCustomImages() {
-        let fileManager = FileManager.default
-        for path in [customBodyPath, customHeadNormalPath, customHeadClickPath] where !path.isEmpty {
-            try? fileManager.removeItem(atPath: path)
-        }
-
-        customBodyPath = ""
-        customHeadNormalPath = ""
-        customHeadClickPath = ""
-
-        bodyImage = nil
-        headNormalImage = nil
-        headClickImage = nil
-    }
 }
 
 // MARK: - 自定义面板（Sheet）
@@ -982,10 +831,10 @@ struct PetView: View {
 struct PetCustomizeSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    /// (选中图片, 目标 key)
-    let onSave: (UIImage, String) -> Void
-    /// 清空已上传的三张图
-    let onReset: () -> Void
+    /// 自定义皮肤的素材仓
+    @ObservedObject var store: CustomSkinStore
+    /// 传完图之后回调（父视图用它切到自定义皮肤）
+    var onChange: () -> Void = {}
 
     @State private var bodyItem: PhotosPickerItem?
     @State private var headNormalItem: PhotosPickerItem?
@@ -994,61 +843,76 @@ struct PetCustomizeSheet: View {
     @State private var showBodyPicker = false
     @State private var showHeadNormalPicker = false
     @State private var showHeadClickPicker = false
-    @State private var showResetConfirm = false
+    @State private var showClearConfirm = false
+
+    private var uploaded: Set<String> { store.uploadedKeys }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.themeBg.ignoresSafeArea()
 
-                VStack(spacing: 14) {
-                    customizeRow(title: "修改身体",
-                                 subtitle: "整只宠物的底部",
-                                 icon: "figure.stand") {
-                        showBodyPicker = true
-                    }
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 14) {
+                        Text("三张图都用同一尺寸的画布（320×320），画的时候自己留好白边，App 直接叠在一起。身体和常态头都传了，这套皮肤就能用。")
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundColor(Color.themeTextSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 2)
 
-                    customizeRow(title: "修改常态头",
-                                 subtitle: "平时显示的头部",
-                                 icon: "face.smiling") {
-                        showHeadNormalPicker = true
-                    }
-
-                    customizeRow(title: "修改点击头",
-                                 subtitle: "按住时替换的头部",
-                                 icon: "hand.tap") {
-                        showHeadClickPicker = true
-                    }
-
-                    Button {
-                        showResetConfirm = true
-                    } label: {
-                        Text("恢复默认形象")
-                            .font(.system(.subheadline, design: .rounded))
-                            .fontWeight(.semibold)
-                            .foregroundColor(Color.themeText.opacity(0.6))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("恢复默认形象，清空自定义图")
-                    .confirmationDialog("恢复默认形象？",
-                                        isPresented: $showResetConfirm,
-                                        titleVisibility: .visible) {
-                        Button("清空自定义图", role: .destructive) {
-                            onReset()
-                            dismiss()
+                        customizeRow(title: "身体",
+                                     subtitle: "整只宠物的底部",
+                                     icon: "figure.stand",
+                                     done: uploaded.contains(CustomSkinStore.bodyKey)) {
+                            showBodyPicker = true
                         }
-                        Button("取消", role: .cancel) { }
-                    } message: {
-                        Text("已上传的三张图会被清掉。")
-                    }
 
-                    Spacer()
+                        customizeRow(title: "常态头",
+                                     subtitle: "平时显示的头部",
+                                     icon: "face.smiling",
+                                     done: uploaded.contains(CustomSkinStore.headNormalKey)) {
+                            showHeadNormalPicker = true
+                        }
+
+                        customizeRow(title: "点击头",
+                                     subtitle: "按住时替换的头部；不传就沿用常态头",
+                                     icon: "hand.tap",
+                                     done: uploaded.contains(CustomSkinStore.headClickKey)) {
+                            showHeadClickPicker = true
+                        }
+
+                        if !uploaded.isEmpty {
+                            Button {
+                                showClearConfirm = true
+                            } label: {
+                                Text("清空这三张图")
+                                    .font(.system(.subheadline, design: .rounded))
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(Color.themeDanger.opacity(0.85))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("清空这三张图")
+                            .confirmationDialog("清空这三张图？",
+                                                isPresented: $showClearConfirm,
+                                                titleVisibility: .visible) {
+                                Button("清空", role: .destructive) {
+                                    store.clear()
+                                    onChange()
+                                }
+                                Button("取消", role: .cancel) { }
+                            } message: {
+                                Text("清空后这套皮肤会变回「未上传」，已选的内置皮肤不受影响。")
+                            }
+                        }
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(20)
                 }
-                .padding(20)
             }
-            .navigationTitle("自定义宠物")
+            .navigationTitle("自定义皮肤")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1068,19 +932,20 @@ struct PetCustomizeSheet: View {
                       selection: $headClickItem,
                       matching: .images)
         .onChange(of: bodyItem) { newItem in
-            handle(newItem, key: "customBodyPath")
+            handle(newItem, key: CustomSkinStore.bodyKey)
         }
         .onChange(of: headNormalItem) { newItem in
-            handle(newItem, key: "customHeadNormalPath")
+            handle(newItem, key: CustomSkinStore.headNormalKey)
         }
         .onChange(of: headClickItem) { newItem in
-            handle(newItem, key: "customHeadClickPath")
+            handle(newItem, key: CustomSkinStore.headClickKey)
         }
     }
 
     private func customizeRow(title: String,
                               subtitle: String,
                               icon: String,
+                              done: Bool,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
@@ -1103,6 +968,13 @@ struct PetCustomizeSheet: View {
 
                 Spacer()
 
+                if done {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(Color.themeGreen)
+                        .accessibilityLabel("已上传")
+                }
+
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(Color.themeChevron)
@@ -1119,7 +991,9 @@ struct PetCustomizeSheet: View {
             if let data = try? await item.loadTransferable(type: Data.self),
                let image = UIImage(data: data) {
                 await MainActor.run {
-                    onSave(image, key)
+                    if store.save(image, key: key) {
+                        onChange()
+                    }
                 }
             }
         }
