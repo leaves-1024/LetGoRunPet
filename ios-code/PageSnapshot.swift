@@ -40,4 +40,58 @@ enum PageSnapshot {
         }
     }
 }
+
+// MARK: - 自动巡览（仅 Debug）
+
+/// 启动参数 `-autoTour`：每 3.5 秒换一个页面 / 一套皮肤，并把当前进度写进
+/// Documents/tour.txt（`序号|名字`）。CI 轮询这个文件来同步截图，
+/// 一次运行就能把 5 个 Tab + 4 套皮肤全拍下来，不用为每张图跑一遍构建。
+@MainActor
+final class DebugTour {
+    static let shared = DebugTour()
+
+    private struct Step {
+        let tab: AppRouter.Tab
+        let label: String
+        let skin: String?
+    }
+
+    private let steps: [Step] = [
+        Step(tab: .today, label: "today", skin: nil),
+        Step(tab: .focus, label: "focus", skin: nil),
+        Step(tab: .places, label: "places", skin: nil),
+        Step(tab: .pet, label: "pet-cat", skin: "cat"),
+        Step(tab: .pet, label: "pet-official", skin: "official"),
+        Step(tab: .pet, label: "pet-blonde", skin: "blonde"),
+        Step(tab: .pet, label: "pet-frieren", skin: "frieren"),
+        Step(tab: .me, label: "me", skin: nil)
+    ]
+
+    private var task: Task<Void, Never>?
+
+    func startIfRequested(router: AppRouter) {
+        guard task == nil,
+              ProcessInfo.processInfo.arguments.contains("-autoTour") else { return }
+
+        task = Task { @MainActor in
+            // 先等首页数据和入场动画稳定
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+
+            for (index, step) in steps.enumerated() {
+                if let skin = step.skin {
+                    UserDefaults.standard.set(skin, forKey: "selectedSkinID")
+                }
+                router.tab = step.tab
+                write(index: index + 1, label: step.label)
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+            }
+        }
+    }
+
+    private func write(index: Int, label: String) {
+        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = dir.appendingPathComponent("tour.txt")
+        try? "\(index)|\(label)".write(to: url, atomically: true, encoding: .utf8)
+    }
+}
 #endif
