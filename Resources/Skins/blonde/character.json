@@ -7,13 +7,15 @@
   "body": "BODY.png",
   "headNormal": "HEAD1.png",
   "headPressed": "HEAD2.png",
+  "headBlink": "HEAD3.png",
+  "headPet": "HEAD4.png",
   "tuning": {
     "bodyScale": 1.0,
     "bodyOffset": [
       0,
       0
     ],
-    "headScale": 0.68,
+    "headScale": 1.0,
     "headOffset": [
       0,
       0
@@ -24,56 +26,5 @@
       -55
     ]
   },
-  "thumb": "thumb.png",
-  "layers": [
-    {
-      "image": "BACK1.png",
-      "z": 0,
-      "motion": "none"
-    },
-    {
-      "image": "tail.png",
-      "z": 1,
-      "motion": "sway",
-      "pivot": [
-        0.5,
-        0.92
-      ],
-      "amplitude": 3
-    },
-    {
-      "image": "BODY.png",
-      "z": 2,
-      "motion": "breathe"
-    },
-    {
-      "image": "EAR.png",
-      "z": 3,
-      "motion": "twitch",
-      "pivot": [
-        0.5,
-        0.9
-      ],
-      "amplitude": 4,
-      "mirrored": true
-    },
-    {
-      "image": "HEAD1.png",
-      "z": 4,
-      "motion": "headFollow"
-    },
-    {
-      "image": "side1.png",
-      "z": 5,
-      "motion": "headFollow"
-    },
-    {
-      "image": "head-top.png",
-      "z": 6,
-      "motion": "bob",
-      "blinkImage": "head-top-blink.png"
-    }
-  ],
-  "headBlink": "HEAD3.png",
-  "headPet": "HEAD4.png"
+  "thumb": "thumb.png"
 }
