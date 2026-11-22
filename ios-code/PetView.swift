@@ -577,12 +577,12 @@ struct PetView: View {
     private var expCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                // 图标 + 数字已说明这是经验，不再配「经验值」旁白
+                // 光有「0 / 40」看不出是什么，补上单位（和我的一页的 exp 口径一致）
                 Image(systemName: "sparkles")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Color.themeGreen)
 
-                Text("\(store.pet.exp) / \(store.pet.maxExp)")
+                Text("\(store.pet.exp) / \(store.pet.maxExp) exp")
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.7))
 
