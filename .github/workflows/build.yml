@@ -125,7 +125,7 @@ jobs:
           # 截图的运行环境固定成简体中文，避免截图里出现英文 Tab（App 本身的文案没动）
           # 停在哪个 Tab 由 .github/screenshot-tab 决定（simctl 没法模拟点击，只能靠启动参数）
           # 写 tour 时改用 -autoTour：App 自己轮播 5 个 Tab + 4 套皮肤
-          TAB=$(cat .github/screenshot-tab 2>/dev/null || echo today)
+          TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
           echo "截图停在: $TAB"
           if [ "$TAB" = "tour" ]; then EXTRA="-autoTour"; else EXTRA=""; fi
           xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet \
@@ -135,7 +135,7 @@ jobs:
       - name: Tour screenshots
         # tour 模式：App 每换一页就把进度写进 Documents/tour.txt，这里轮询它来同步截图
         run: |
-          TAB=$(cat .github/screenshot-tab 2>/dev/null || echo today)
+          TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
           if [ "$TAB" != "tour" ]; then
             echo "非 tour 模式，跳过"
             exit 0
