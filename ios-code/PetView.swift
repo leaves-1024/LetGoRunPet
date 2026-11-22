@@ -73,7 +73,7 @@ struct DefaultPlaceholderView: View {
 
 // MARK: - 应用内气泡
 
-/// 深色半透明圆角气泡 + 小尾巴 + 白字
+/// 白色圆角气泡 + 小尾巴 + 主文字色，和「我的」页的卡片同一套质感
 struct BubbleView: View {
     let text: String
 
@@ -81,22 +81,22 @@ struct BubbleView: View {
         VStack(spacing: -1) {
             Text(text)
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundColor(.white)
+                .foregroundColor(Color.themeText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.black.opacity(0.78))
+                        .fill(Color.themeSurface)
                 )
 
             BubbleTailShape()
-                .fill(Color.black.opacity(0.78))
+                .fill(Color.themeSurface)
                 .frame(width: 16, height: 9)
         }
         .frame(maxWidth: 300)
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .shadow(color: Color.themeShadow, radius: 10, x: 0, y: 4)
     }
 }
 
@@ -305,13 +305,10 @@ struct PetView: View {
                     } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(Color.themeTextSecondary)
+                            .foregroundColor(Color.themeGreen)
                             .frame(width: 28, height: 28)
-                            .background(Color.themeCard)
-                            .clipShape(Circle())
-                            .overlay(
-                                Circle().stroke(Color.themeBorder, lineWidth: 1.5)
-                            )
+                            .background(Circle().fill(Color.themeSurface))
+                            .shadow(color: Color.themeShadow, radius: 6, x: 0, y: 2)
                             // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
                             .padding(8)
                             .contentShape(Rectangle())
@@ -548,19 +545,15 @@ struct PetView: View {
         .padding(.trailing, 20)
     }
 
-    /// 右上角圆形工具按钮：尺寸、描边、阴影只写一次
+    /// 右上角圆形工具按钮：尺寸、底色、阴影只写一次；不描边，和「我的」页同一套质感
     private func roundButton(_ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(Color.themeText)
+                .foregroundColor(Color.themeGreen)
                 .frame(width: 44, height: 44)
-                .background(Color.themeCard)
-                .clipShape(Circle())
-                .overlay(
-                    Circle().stroke(Color.themeBorder, lineWidth: 2)
-                )
-                .shadow(color: Color.themeText.opacity(0.1), radius: 6, y: 3)
+                .background(Circle().fill(Color.themeSurface))
+                .shadow(color: Color.themeShadow, radius: 8, x: 0, y: 2)
         }
     }
 
@@ -599,8 +592,9 @@ struct PetView: View {
                     .foregroundColor(Color.themeGreen)
 
                 Text("\(store.pet.exp) / \(store.pet.maxExp) exp")
-                    .font(.system(.footnote, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.7))
+                    .font(.system(.footnote, design: .rounded).weight(.medium))
+                    .monospacedDigit()
+                    .foregroundColor(Color.themeTextSecondary)
 
                 Spacer()
             }
@@ -608,20 +602,14 @@ struct PetView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.themeBorder.opacity(0.18))
+                        .fill(Color.themeExpTrack)
 
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.themeGreen.opacity(0.45), Color.themeGreen],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .fill(Color.themeGreen)
                         .frame(width: expProgress * geometry.size.width)
                 }
             }
-            .frame(height: 12)
+            .frame(height: 8)
             .animation(.easeInOut(duration: 0.5), value: store.pet.exp)
 
             // 成长日志入口：经验从哪来的，点开就能看
@@ -642,8 +630,7 @@ struct PetView: View {
                 GrowthLogView()
             }
         }
-        .cardSurface(padding: 18, cornerRadius: 22)
-        .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
+        .softCard(padding: 18, cornerRadius: 22)
     }
 
     private var expProgress: CGFloat {
@@ -1070,16 +1057,16 @@ struct PetCustomizeSheet: View {
 
                     Text(subtitle)
                         .font(.system(.caption, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.6))
+                        .foregroundColor(Color.themeTextSecondary)
                 }
 
                 Spacer()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(Color.themeBorder)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color.themeChevron)
             }
-            .cardSurface(padding: 14, cornerRadius: 18)
+            .softCard(padding: 14, cornerRadius: 18)
         }
         .buttonStyle(.plain)
     }
@@ -1141,7 +1128,8 @@ private struct CozyBackground: View {
                             .frame(width: geometry.size.width * 1.25, height: 250)
                             .offset(x: 135, y: 150)
                     }
-                    .frame(height: 230)
+                    // 草地抬高 15pt：让猫脚下露出完整一块草地，TabBar 也没那么贴
+                    .frame(height: 245)
                 }
             }
             .clipped()
