@@ -46,3 +46,8 @@ _shot*/
 _pet*/
 _ghcache/
 _log*.txt
+_tour*/
+_tmp_*.cmd
+_tmp_*.ps1
+_assets-sheet*.png
+_v-*.png
