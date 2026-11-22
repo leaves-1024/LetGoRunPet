@@ -11,6 +11,116 @@
 import SwiftUI
 import UIKit
 
+// MARK: - 自定义皮肤的素材仓
+
+/// 「自定义」皮肤和内置皮肤的唯一区别：图片不是随仓库来的，而是用户从相册选的。
+/// 三张图（身体 / 常态头 / 点击头）都存在 Documents/PetCustom 下，路径写进 UserDefaults。
+/// 画布按 320×320 处理，和灰模 / 金发 / 芙莉莲同一套尺寸，所以角色包素材能直接搬过来。
+final class CustomSkinStore: ObservableObject {
+
+    static let shared = CustomSkinStore()
+
+    static let bodyKey = "customBodyPath"
+    static let headNormalKey = "customHeadNormalPath"
+    static let headClickKey = "customHeadClickPath"
+
+    @Published private(set) var bodyPath: String
+    @Published private(set) var headNormalPath: String
+    @Published private(set) var headClickPath: String
+
+    private init() {
+        let defaults = UserDefaults.standard
+        bodyPath = defaults.string(forKey: Self.bodyKey) ?? ""
+        headNormalPath = defaults.string(forKey: Self.headNormalKey) ?? ""
+        headClickPath = defaults.string(forKey: Self.headClickKey) ?? ""
+    }
+
+    /// 已经上传了哪几个部件（面板里打勾用）
+    var uploadedKeys: Set<String> {
+        var keys: Set<String> = []
+        if Self.exists(bodyPath) { keys.insert(Self.bodyKey) }
+        if Self.exists(headNormalPath) { keys.insert(Self.headNormalKey) }
+        if Self.exists(headClickPath) { keys.insert(Self.headClickKey) }
+        return keys
+    }
+
+    /// 身体 + 常态头齐了才算这套皮肤可用；点击头缺省时沿用常态头
+    var isReady: Bool {
+        Self.exists(bodyPath) && Self.exists(headNormalPath)
+    }
+
+    func path(for key: String) -> String {
+        switch key {
+        case Self.bodyKey:       return bodyPath
+        case Self.headNormalKey: return headNormalPath
+        case Self.headClickKey:  return headClickPath
+        default:                 return ""
+        }
+    }
+
+    /// 相册选完图 → 写文件 → 落路径。返回是否写成功。
+    @discardableResult
+    func save(_ image: UIImage, key: String) -> Bool {
+        guard let data = image.jpegData(compressionQuality: 0.9) else { return false }
+
+        let fileManager = FileManager.default
+        let directory = fileManager
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PetCustom", isDirectory: true)
+
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("\(key).jpg")
+            try data.write(to: url, options: .atomic)
+            apply(path: url.path, for: key)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// 清空三张图：删文件 + 清路径，这套皮肤回到「未上传」
+    func clear() {
+        let fileManager = FileManager.default
+        for path in [bodyPath, headNormalPath, headClickPath] where !path.isEmpty {
+            try? fileManager.removeItem(atPath: path)
+        }
+        apply(path: "", for: Self.bodyKey)
+        apply(path: "", for: Self.headNormalKey)
+        apply(path: "", for: Self.headClickKey)
+    }
+
+    private func apply(path: String, for key: String) {
+        UserDefaults.standard.set(path, forKey: key)
+        switch key {
+        case Self.bodyKey:       bodyPath = path
+        case Self.headNormalKey: headNormalPath = path
+        case Self.headClickKey:  headClickPath = path
+        default:                 break
+        }
+    }
+
+    private static func exists(_ path: String) -> Bool {
+        !path.isEmpty && FileManager.default.fileExists(atPath: path)
+    }
+
+    #if DEBUG
+    /// 截图用：把内置灰模的三张图拷成「自定义」皮肤，这样 CI 能拍到自定义皮肤真的在跑
+    func seedFromDefaultPet() {
+        let names = [(Self.bodyKey, "body.png"),
+                     (Self.headNormalKey, "head1.png"),
+                     (Self.headClickKey, "head2.png")]
+        for (key, file) in names {
+            guard let url = Bundle.main.url(forResource: file,
+                                            withExtension: nil,
+                                            subdirectory: "DefaultPet"),
+                  let image = UIImage(contentsOfFile: url.path) else { continue }
+            save(image, key: key)
+        }
+    }
+    #endif
+}
+
 // MARK: - 调参
 
 /// 每套皮肤自己的对齐参数（画师比例不同，不做全局归一化）。
@@ -160,6 +270,25 @@ final class SkinCatalog: ObservableObject {
     /// 展示顺序（也是兜底顺序：第一项是出厂默认）
     static let orderedIDs = ["cat", "official", "frieren", "blonde"]
     static let defaultID = "cat"
+    /// 自定义皮肤固定排最后
+    static let customID = "custom"
+
+    /// 自定义皮肤的定义：图片来自沙盒，尺寸对齐灰模那套 320 画布
+    static var customDefinition: SkinDefinition {
+        SkinDefinition(id: customID,
+                       displayName: "自定义",
+                       canvas: 320,
+                       source: "local",
+                       dir: "",
+                       bodyName: CustomSkinStore.bodyKey,
+                       headNormalName: CustomSkinStore.headNormalKey,
+                       headPressedName: CustomSkinStore.headClickKey,
+                       headBlinkName: nil,
+                       headPetName: nil,
+                       thumbName: "",
+                       tuning: SkinTuning(custom: true),
+                       layers: nil)
+    }
 
     @Published private(set) var skins: [SkinDefinition] = []
 
@@ -194,6 +323,9 @@ final class SkinCatalog: ObservableObject {
             result = [Self.fallbackDefinition]
         }
 
+        // 自定义皮肤永远排在最后：没上传时显示「未上传」，点进去就能选图
+        result.append(Self.customDefinition)
+
         skins = result
     }
 
@@ -225,13 +357,16 @@ final class SkinCatalog: ObservableObject {
 
     // MARK: 安装状态
 
-    /// 图片是否齐全。只做存在性检查，不解码，可在列表里对 4 套皮肤逐一调用。
+    /// 图片是否齐全。只做存在性检查，不解码，可在列表里对每套皮肤逐一调用。
     func isInstalled(_ skin: SkinDefinition) -> Bool {
         switch skin.source {
         case "asset":
             return UIImage(named: skin.bodyName) != nil
                 && UIImage(named: skin.headNormalName) != nil
                 && UIImage(named: skin.headPressedName) != nil
+        case "local":
+            // 自定义皮肤：身体 + 常态头齐了就能用，点击头缺省时沿用常态头
+            return CustomSkinStore.shared.isReady
         default:
             guard !skin.bundleDir.isEmpty else { return false }
             let files = [skin.bodyName, skin.headNormalName, skin.headPressedName]
@@ -245,6 +380,9 @@ final class SkinCatalog: ObservableObject {
 
     /// 素材放在哪、缺什么，给「未安装」提示用。
     func installHint(for skin: SkinDefinition) -> String {
+        if skin.source == "local" {
+            return "还没上传自定义图。身体和常态头都选好，这套皮肤就能用了。"
+        }
         if skin.source == "asset" {
             return "这套皮肤依赖工程内置资源，请检查 Assets.xcassets 是否完整。"
         }
@@ -271,10 +409,11 @@ final class SkinCatalog: ObservableObject {
 
     private func loadAssets(_ skin: SkinDefinition) -> SkinAssets? {
         guard let body = loadImage(skin, name: skin.bodyName),
-              let headNormal = loadImage(skin, name: skin.headNormalName),
-              let headPressed = loadImage(skin, name: skin.headPressedName) else {
+              let headNormal = loadImage(skin, name: skin.headNormalName) else {
             return nil
         }
+        // 点击头可选：自定义皮肤经常只传两张头，缺了就用常态头顶着，不会闪白
+        let headPressed = loadImage(skin, name: skin.headPressedName) ?? headNormal
 
         var loaded: [LoadedLayer] = []
         var hasHeadLayer = false
@@ -324,6 +463,11 @@ final class SkinCatalog: ObservableObject {
         switch skin.source {
         case "asset":
             return UIImage(named: name)
+        case "local":
+            // 自定义皮肤：name 就是 UserDefaults 的键，真实路径从素材仓取
+            let path = CustomSkinStore.shared.path(for: name)
+            guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
+            return UIImage(contentsOfFile: path)
         default:
             guard let url = Bundle.main.url(forResource: name,
                                             withExtension: nil,
@@ -332,6 +476,15 @@ final class SkinCatalog: ObservableObject {
             }
             return UIImage(contentsOfFile: url.path)
         }
+    }
+
+    /// 自定义图换过之后调用：丢掉缓存，下次取图重新读
+    func invalidate(id: String) {
+        if currentID == id {
+            currentAssets = nil
+            currentID = nil
+        }
+        thumbnailCache.removeValue(forKey: id)
     }
 
     /// 切换后调用，交给系统回收上一套皮肤的位图。
@@ -354,9 +507,16 @@ final class SkinCatalog: ObservableObject {
 
     // MARK: 缩略图
 
-    /// 选择器用的 160×160 缩略图（构建期生成，存在皮肤目录里）。
+    /// 选择器用的缩略图：内置皮肤读构建期生成的 thumb.png，自定义皮肤现拼一张
     func thumbnail(for skin: SkinDefinition) -> UIImage? {
         if let cached = thumbnailCache[skin.id] { return cached }
+
+        if skin.source == "local" {
+            guard let composed = customThumbnail() else { return nil }
+            thumbnailCache[skin.id] = composed
+            return composed
+        }
+
         // 缩略图永远放在 Skins/<id>/ 下（与图片目录无关）
         guard !skin.thumbName.isEmpty,
               let url = Bundle.main.url(forResource: skin.thumbName,
@@ -367,6 +527,23 @@ final class SkinCatalog: ObservableObject {
         }
         thumbnailCache[skin.id] = image
         return image
+    }
+
+    /// 自定义皮肤没有预生成的缩略图：把身体和头按同一张画布叠一张出来
+    private func customThumbnail() -> UIImage? {
+        let store = CustomSkinStore.shared
+        guard let body = UIImage(contentsOfFile: store.bodyPath),
+              let head = UIImage(contentsOfFile: store.headNormalPath) else {
+            return nil
+        }
+
+        let side = Self.customDefinition.canvas
+        let size = CGSize(width: side, height: side)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { _ in
+            body.draw(in: CGRect(origin: .zero, size: size))
+            head.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 }
 
@@ -381,5 +558,15 @@ extension SkinTuning {
         self.headOffset = [0, -81]
         self.hitSize = 210
         self.hitOffset = [0, -81]
+    }
+
+    /// 自定义皮肤：画布 320，和灰模同一套位置，不做额外缩放
+    init(custom: Bool) {
+        self.bodyScale = 1
+        self.bodyOffset = [0, 0]
+        self.headScale = 1
+        self.headOffset = [0, 0]
+        self.hitSize = 230
+        self.hitOffset = [0, -55]
     }
 }

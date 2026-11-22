@@ -15,9 +15,12 @@ struct SkinPickerView: View {
     @Binding var selectedID: String
 
     @ObservedObject private var catalog = SkinCatalog.shared
+    @ObservedObject private var customSkin = CustomSkinStore.shared
 
     /// 非空时弹出「未安装」提示
     @State private var installHint: String?
+    /// 点「自定义」且还没上传时，直接开上传面板
+    @State private var showCustomize = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
@@ -52,6 +55,12 @@ struct SkinPickerView: View {
             } message: {
                 Text(installHint ?? "")
             }
+            .sheet(isPresented: $showCustomize) {
+                PetCustomizeSheet(store: customSkin) {
+                    SkinCatalog.shared.invalidate(id: SkinCatalog.customID)
+                    if customSkin.isReady { selectedID = SkinCatalog.customID }
+                }
+            }
         }
     }
 
@@ -65,8 +74,14 @@ struct SkinPickerView: View {
     private func skinCell(_ skin: SkinDefinition) -> some View {
         let installed = catalog.isInstalled(skin)
         let selected = skin.id == selectedID
+        let isCustom = skin.id == SkinCatalog.customID
 
         return Button {
+            // 自定义皮肤还没图时，点了直接去上传，而不是弹一句「未安装」
+            if isCustom, !installed {
+                showCustomize = true
+                return
+            }
             guard installed else {
                 installHint = catalog.installHint(for: skin)
                 return
@@ -111,12 +126,18 @@ struct SkinPickerView: View {
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(installed ? Color.themeText : Color.themeText.opacity(0.45))
 
-                Text(installed ? "已安装" : "未安装")
+                Text(statusText(installed: installed, isCustom: isCustom))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(installed ? Color.themeText.opacity(0.55) : Color.themeText.opacity(0.35))
             }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(installed ? "\(skin.displayName)，已安装" : "\(skin.displayName)，未安装")
+    }
+
+    /// 自定义皮肤的「未安装」其实是「还没上传」，说法要跟着变
+    private func statusText(installed: Bool, isCustom: Bool) -> String {
+        if installed { return isCustom ? "自己的图" : "已安装" }
+        return isCustom ? "点这里上传" : "未安装"
     }
 }
