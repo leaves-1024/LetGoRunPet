@@ -111,11 +111,16 @@ struct HeatmapView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             header
-            insightCard
+
+            // 有数据才给洞察块；没数据时那句提示已经作为副标题写在标题下面了
+            if !data.sortedNonZero.isEmpty {
+                insightCard
+            }
+
             grid(data)
             legend
         }
-        .cardSurface(cornerRadius: 22)
+        .softCard(cornerRadius: 24)
         .sheet(item: selectedDayBinding) { day in
             dayDetail(day)
         }
@@ -124,9 +129,18 @@ struct HeatmapView: View {
     // MARK: - 头部
 
     private var header: some View {
-        Text("专注热力图")
-            .font(.system(.headline, design: .rounded).weight(.bold))
-            .foregroundColor(Color.themeText)
+        VStack(alignment: .leading, spacing: 3) {
+            Text("专注热力图")
+                .font(.system(.headline, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeText)
+
+            if gridData.sortedNonZero.isEmpty {
+                Text("还没有专注记录，专注满 6 分钟就会亮一格")
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.45))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     // MARK: - 洞察卡
@@ -141,7 +155,7 @@ struct HeatmapView: View {
             miniHourStrip
         }
         .padding(12)
-        .background(Color.themeBg)
+        .background(Color.themeText.opacity(0.035))
         .cornerRadius(14)
     }
 
@@ -223,23 +237,27 @@ struct HeatmapView: View {
     // MARK: - 格子矩阵
 
     private func grid(_ data: GridData) -> some View {
-        HStack(alignment: .top, spacing: 4) {
+        HStack(alignment: .top, spacing: 6) {
             // 星期标签：格子代表"哪一天"由它说明，不用再写一行解释
-            VStack(spacing: 4) {
+            // 顶部留出跟月份行一样高的空位，七行才能和格子严格对齐
+            VStack(spacing: gridSpacing) {
+                Color.clear
+                    .frame(width: 12, height: 12)
+
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdayLabels[row])
                         .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.45))
-                        .frame(width: 12, height: cellSize - 4)
+                        .frame(width: 12, height: cellSize)
                 }
             }
             .accessibilityHidden(true)
 
             // 周列
-            HStack(spacing: 3) {
+            HStack(spacing: gridSpacing) {
                 ForEach(columns.indices, id: \.self) { index in
                     let column = columns[index]
-                    VStack(spacing: 3) {
+                    VStack(spacing: gridSpacing) {
                         monthText(for: column)
 
                         ForEach(0..<7, id: \.self) { row in
@@ -249,9 +267,11 @@ struct HeatmapView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
-    private var cellSize: CGFloat { 18 }
+    private var cellSize: CGFloat { 20 }
+    private var gridSpacing: CGFloat { 3 }
 
     private var weekdayLabels: [String] { ["一", "二", "三", "四", "五", "六", "日"] }
 
@@ -261,9 +281,12 @@ struct HeatmapView: View {
         if let firstDay = column.first ?? nil,
            calendar.component(.day, from: firstDay) <= 7 {
             Text("\(calendar.component(.month, from: firstDay))月")
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.45))
-                .frame(width: cellSize, height: 12, alignment: .leading)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.5))
+                // 先 fixedSize 再定宽：列宽仍按格子走，文字不被截成「1…」
+                .fixedSize()
+                .frame(width: cellSize, alignment: .leading)
+                .frame(height: 12)
                 .accessibilityHidden(true)
         } else {
             Color.clear
@@ -275,7 +298,7 @@ struct HeatmapView: View {
     private func cell(_ day: Date?, _ data: GridData) -> some View {
         if let day {
             let minutes = data.values[day] ?? 0
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(color(for: minutes, level: data.level(for: minutes)))
                 .frame(width: cellSize, height: cellSize)
                 .onTapGesture { selectedDay = day }
@@ -285,10 +308,8 @@ struct HeatmapView: View {
                 .accessibilityHint("双击查看当天明细")
                 .accessibilityAddTraits(.isButton)
         } else {
-            // 未来日期：虚线空框，和"没有记录"明确区分
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(Color.themeBorder.opacity(0.5),
-                              style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            // 未来日期：留空。虚线空框会把整块看出「线框原型」，而且和空格子分不清
+            Color.clear
                 .frame(width: cellSize, height: cellSize)
                 .accessibilityHidden(true)
         }
@@ -297,7 +318,7 @@ struct HeatmapView: View {
     // MARK: - 色阶（分位数 5 档，样本不足时退回绝对阈值）
 
     private func color(for minutes: Int, level: Int) -> Color {
-        guard minutes > 0 else { return Color.themeBorder.opacity(0.28) }
+        guard minutes > 0 else { return Color.themeText.opacity(0.07) }
         return colorForLevel(level)
     }
 
@@ -411,7 +432,7 @@ struct HeatmapView: View {
                 .foregroundColor(Color.themeText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(padding: 10, cornerRadius: 12)
+        .softCard(padding: 10, cornerRadius: 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(value) \(unit)")

@@ -212,7 +212,7 @@ struct ContentView: View {
         TabView(selection: $router.tab) {
             GoalsPageView()
                 .tabItem {
-                    Image(systemName: "sun.max.fill")
+                    Image(systemName: "sun.max")
                     Text(L10n.string("Today"))
                 }
                 .tag(AppRouter.Tab.today)
@@ -226,14 +226,14 @@ struct ContentView: View {
 
             MapView()
                 .tabItem {
-                    Image(systemName: "map.fill")
+                    Image(systemName: "mappin.and.ellipse")
                     Text(L10n.string("Places"))
                 }
                 .tag(AppRouter.Tab.places)
 
             PetView()
                 .tabItem {
-                    Image(systemName: "pawprint.fill")
+                    Image(systemName: "pawprint")
                     Text(L10n.string("Pet"))
                 }
                 .tag(AppRouter.Tab.pet)
