@@ -184,6 +184,33 @@ jobs:
           wait "$RECORDER" 2>/dev/null || true
           ls -la demo.mp4 || (cat record.log; exit 1)
 
+      - name: Extract video frames
+        # 从 demo.mp4 里抽几帧当封面/抽查：视频好不好得看得见，光有文件不算验证
+        run: |
+          cat > frames.swift <<'SWIFT'
+          import AVFoundation
+          import AppKit
+
+          let url = URL(fileURLWithPath: "demo.mp4")
+          let asset = AVURLAsset(url: url)
+          let generator = AVAssetImageGenerator(asset: asset)
+          generator.appliesPreferredTrackTransform = true
+          generator.requestedTimeToleranceBefore = CMTime(seconds: 0.2, preferredTimescale: 600)
+          generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
+
+          for second in [2.0, 7.0, 13.0, 20.0, 28.0, 36.0, 44.0] {
+              let time = CMTime(seconds: second, preferredTimescale: 600)
+              guard let cg = try? generator.copyCGImage(at: time, actualTime: nil) else { continue }
+              let rep = NSBitmapImageRep(cgImage: cg)
+              guard let data = rep.representation(using: .png, properties: [:]) else { continue }
+              let name = String(format: "frame-%02.0f.png", second)
+              try? data.write(to: URL(fileURLWithPath: name))
+              print("wrote", name)
+          }
+          SWIFT
+          xcrun swift frames.swift || echo "抽帧失败，视频本身仍然可用"
+          ls -la frame-*.png 2>/dev/null || true
+
       - name: Upload build log and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -195,5 +222,6 @@ jobs:
             fullpage.png
             shot-*.png
             demo.mp4
+            frame-*.png
             record.log
           if-no-files-found: ignore
