@@ -83,7 +83,8 @@ final class DebugTour {
                 }
                 router.tab = step.tab
                 write(index: index + 1, label: step.label)
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                // 停留 5.5 秒：CI 那边每张图要截图 + 轮询，间隔太短会漏拍
+                try? await Task.sleep(nanoseconds: 5_500_000_000)
             }
         }
     }

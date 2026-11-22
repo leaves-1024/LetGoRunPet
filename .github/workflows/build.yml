@@ -155,8 +155,9 @@ jobs:
               if [ "$CUR" -ge "$i" ] 2>/dev/null; then break; fi
               sleep 0.25
             done
-            sleep 0.7
+            # 名字在「刚发现这一格」时就定下来，别等截完再去读（那时 App 可能已经翻页）
             NAME=$(cut -d'|' -f2 "$CONTAINER/Documents/tour.txt" 2>/dev/null || echo "step$i")
+            sleep 0.5
             echo "shot $i -> $NAME"
             xcrun simctl io "$UDID" screenshot "shot-$i-$NAME.png"
           done
