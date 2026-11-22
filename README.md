@@ -71,7 +71,26 @@
 | 伙伴 | 皮肤、待机动画、摸头反应、台词、等级与活力 |
 | 我的 | 本周统计、专注热力图、成长日志、设置、账号、导入导出与删除数据 |
 
-> 截图待补：需要在真机或模拟器上跑起来后录制（见[路线](#路线)最后一项）。
+<table>
+  <tr>
+    <td><img src="docs/shot-today.webp" width="180" alt="今天"></td>
+    <td><img src="docs/shot-focus.webp" width="180" alt="专注"></td>
+    <td><img src="docs/shot-pet.webp" width="180" alt="伙伴"></td>
+    <td><img src="docs/shot-me.webp" width="180" alt="我的"></td>
+  </tr>
+  <tr align="center">
+    <td>今天</td><td>专注</td><td>伙伴</td><td>我的</td>
+  </tr>
+</table>
+
+伙伴页右上角滑杆按钮可以上传自己的三张图（身体 / 常态头 / 点击头）换掉整只宠物：
+
+<p>
+  <img src="docs/shot-customize.webp" width="220" alt="自定义宠物">
+</p>
+
+> 这些图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动截图（`.github/workflows/build.yml` 的 `simulator-preview`），
+> 不是手拍的。要重新生成，手动跑一次 workflow 即可。
 
 ## 下载与运行
 
@@ -166,7 +185,7 @@ ios-code/               全部 Swift 源码
   ├─ Pet* / Skin*              宠物、皮肤、台词
   └─ ProfileView / Heatmap / GrowthLog  我的页
 scripts/preflight.py    提交前静态检查
-docs/                   产品与需求文档
+docs/                   产品与需求文档、数据模型、界面截图
 ```
 
 ## 路线
@@ -180,7 +199,7 @@ docs/                   产品与需求文档
 - [x] 本机档案与 Google 登录
 - [ ] 全量双语（目前只有 Tab 与设置页接了词表）
 - [ ] 收藏地点并入「删除我的数据」
-- [ ] 真机截图与演示 GIF
+- [ ] 真机截图与演示 GIF（模拟器截图已补，真机等有设备再拍）
 
 ## 已知限制
 
