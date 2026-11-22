@@ -148,6 +148,8 @@ jobs:
             shoot 7-pet-frieren  -startTab pet -forceSkin frieren
             shoot 8-me           -startTab me -exportFullPage
             shoot 9-pet-customize -startTab pet -forceSkin cat -openCustomize
+            shoot 10-pet-custom  -startTab pet -forceSkin custom -seedCustomSkin
+            shoot 11-skins       -startTab pet -forceSkin cat -openSkinPicker
           else
             shoot "$TAB" -startTab "$TAB" -exportFullPage
           fi
