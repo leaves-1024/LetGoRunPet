@@ -166,6 +166,24 @@ jobs:
           cp "$CONTAINER/Documents/fullpage.png" fullpage.png && ls -la fullpage.png \
             || echo "这次没有整页图（当前页没实现导出）"
 
+      - name: Record demo video
+        # 模拟器没法注入点击，所以由 App 自己用 -autoTour 走一遍五个页面，
+        # 这里只负责把屏幕录下来，产出 demo.mp4
+        run: |
+          UDID="${{ steps.device.outputs.udid }}"
+          BUNDLE=LetGoRunPet.LetGoRunPet
+          xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+          sleep 1
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force demo.mp4 > record.log 2>&1 &
+          RECORDER=$!
+          sleep 3
+          xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "(zh-Hans)" -startTab today -autoTour >/dev/null
+          # 巡演脚本约 40 秒，多录 8 秒当片尾
+          sleep 48
+          kill -INT "$RECORDER" || true
+          wait "$RECORDER" 2>/dev/null || true
+          ls -la demo.mp4 || (cat record.log; exit 1)
+
       - name: Upload build log and screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -176,4 +194,6 @@ jobs:
             launch.png
             fullpage.png
             shot-*.png
+            demo.mp4
+            record.log
           if-no-files-found: ignore
