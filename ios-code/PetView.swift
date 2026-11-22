@@ -140,8 +140,6 @@ struct PetView: View {
     @State private var isHeadDown = false
     /// 连点/回弹时作废上一轮延时任务用
     @State private var pressToken = 0
-    /// 身体点击缩放弹跳
-    @State private var bodyBounce = false
     /// 自定义图片入场缩放（0.9 → 1.0）
     @State private var customScale: CGFloat = 1.0
     @State private var bubbleText: String?
@@ -375,7 +373,6 @@ struct PetView: View {
                         .scaleEffect(customScale)
                 }
             }
-            .scaleEffect(bodyBounce ? 1.05 : 1.0)
 
             // 困倦时头顶冒 Zzz
             if energy.tier == .sleepy {
@@ -770,16 +767,6 @@ struct PetView: View {
         }
 
         speakGreetingOrDaily()
-
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.45)) {
-            bodyBounce = true
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.5)) {
-                bodyBounce = false
-            }
-        }
     }
 
     /// 开心表情 1.2 秒
