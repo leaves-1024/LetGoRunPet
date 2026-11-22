@@ -14,6 +14,11 @@ struct LetGoRunPetApp: App {
         // 截图用：`-forceSkin blonde` 在启动前就把皮肤定下来，
         // 比截图时再切皮肤可靠（切完要等图和动效都重绘）。
         let args = ProcessInfo.processInfo.arguments
+        // 截图用：`-seedCustomSkin` 把内置灰模的三张图写成「自定义」皮肤，
+        // 这样 CI 不用真的去相册选图，也能拍到自定义皮肤在跑。
+        if args.contains("-seedCustomSkin") {
+            CustomSkinStore.shared.seedFromDefaultPet()
+        }
         if let index = args.firstIndex(of: "-forceSkin"), index + 1 < args.count {
             UserDefaults.standard.set(args[index + 1], forKey: "selectedSkinID")
         }
