@@ -103,7 +103,9 @@ struct ProfileView: View {
             topCard
             weeklyOverview
             HeatmapView()
+            // 多留一点空：下面的时间切换器只管统计图表，不该看着像管上面这张热力图
             StatsView(embedded: true)
+                .padding(.top, 10)
             settingsCard
         }
         .padding(20)
@@ -240,19 +242,17 @@ struct ProfileView: View {
                     Spacer(minLength: 0)
 
                     Text("\(store.pet.exp) / \(store.pet.maxExp)")
-                        .font(.system(.caption2, design: .rounded))
+                        .font(.system(.caption2, design: .rounded).weight(.semibold))
                         .monospacedDigit()
-                        .foregroundColor(Color.themeText.opacity(0.45))
+                        .foregroundColor(Color.themeText.opacity(0.65))
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(Color.themeText.opacity(0.22))
+                        .foregroundColor(Color.themeText.opacity(0.3))
                         .accessibilityHidden(true)
                 }
 
-                ProgressView(value: progress)
-                    .tint(Color.themeGreen)
-                    .scaleEffect(x: 1, y: 1.2, anchor: .center)
+                expBar
             }
             .padding(.horizontal, 16)
             .padding(.top, 13)
@@ -263,6 +263,22 @@ struct ProfileView: View {
         .accessibilityLabel("宠物 \(store.pet.name)，等级 \(store.pet.level)")
         .accessibilityValue("经验 \(store.pet.exp) / \(store.pet.maxExp)")
         .accessibilityHint("打开伙伴页")
+    }
+
+    /// 经验条：自己画（ProgressView 默认底轨偏灰、颜色也不可控）
+    private var expBar: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.themeGreen.opacity(0.12))
+
+                Capsule()
+                    .fill(Color.themeGreen)
+                    .frame(width: max(0, geometry.size.width * progress))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 
     private var progress: Double {
@@ -284,16 +300,14 @@ struct ProfileView: View {
         let expBefore = lastWeek.reduce(0) { $0 + store.exp.expEarned(on: $1) }
 
         return VStack(alignment: .leading, spacing: 14) {
-            // 四个数字都是「本周」口径：以前没有任何地方写，靠布局补上这一行
-            Text("本周")
+            // 「本周看板」固定看当前这一周，不受下面图表的时间切换器影响：
+            // 名字里带「看板」就是为了和「第 N 周」那个切换器区分开
+            Text("本周看板")
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText.opacity(0.75))
                 .accessibilityHidden(true)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14),
-                                GridItem(.flexible(), spacing: 14)],
-                      alignment: .leading,
-                      spacing: 16) {
+            HStack(alignment: .top, spacing: 8) {
                 tile(title: "专注", value: "\(minutes)", unit: "分钟",
                      delta: weekDelta(current: minutes, previous: minutesBefore))
                 tile(title: "完成目标", value: "\(goals)", unit: "个",
@@ -368,33 +382,35 @@ struct ProfileView: View {
                      value: String,
                      unit: String,
                      delta: WeekDelta? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(.caption2, design: .rounded).weight(.medium))
-                .foregroundColor(Color.themeText.opacity(0.5))
-
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .font(.system(size: 24, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(Color.themeText)
 
                 Text(unit)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.42))
+            }
 
-                // 和上周同口径比，只在有上周数据时出现
-                if let delta {
-                    Text(delta.text)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.4))
-                }
+            Text(title)
+                .font(.system(size: 11, design: .rounded).weight(.medium))
+                .foregroundColor(Color.themeText.opacity(0.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            // 和上周同口径比，只在有上周数据时出现
+            if let delta {
+                Text(delta.text)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.4))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("本周\(title)")
+        .accessibilityLabel("本周看板\(title)")
         .accessibilityValue("\(value) \(unit)" + (delta.map { "，\($0.spokenText)" } ?? ""))
     }
 
@@ -455,14 +471,15 @@ struct ProfileView: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(danger ? .red : Color.themeGreen)
+                    .foregroundColor(danger ? Color.themeDanger : Color.themeGreen)
                     .frame(width: 28, height: 28)
                     .background(Color.themeBg)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 Text(title)
-                    .font(.system(.subheadline, design: .rounded).weight(.medium))
-                    .foregroundColor(danger ? .red : Color.themeText)
+                    .font(.system(.subheadline, design: .rounded)
+                        .weight(danger ? .regular : .medium))
+                    .foregroundColor(danger ? Color.themeDanger : Color.themeText)
 
                 Spacer()
 

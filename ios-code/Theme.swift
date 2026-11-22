@@ -135,6 +135,8 @@ extension Color {
     static var themeCream: Color { ThemePalette.forTheme(ThemeManager.shared.current).cream }
     static var themeSage: Color { ThemePalette.forTheme(ThemeManager.shared.current).sage }
     static var themeCoral: Color { ThemePalette.forTheme(ThemeManager.shared.current).coral }
+    /// 危险操作红：比系统红低饱和一档，和治愈绿同框不刺眼
+    static var themeDanger: Color { Color(hex: "#D9615A") }
 }
 
 // MARK: - Type

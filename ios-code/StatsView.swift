@@ -252,7 +252,7 @@ struct StatsView: View {
     private var summaryCard: some View {
         HStack(spacing: 12) {
             Text("🐱")
-                .font(.system(size: 32))
+                .font(.system(size: 24))
 
             Text(weeklySummary)
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -450,9 +450,9 @@ struct StatsView: View {
     // MARK: - 空状态
 
     private func emptyState(icon: String, hint: String) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             Text(icon)
-                .font(.system(size: 46))
+                .font(.system(size: 28))
 
             Text(hint)
                 .font(.system(.footnote, design: .rounded))
@@ -460,7 +460,7 @@ struct StatsView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 26)
+        .padding(.vertical, 12)
     }
 
     // MARK: - 本周最佳数据
@@ -498,7 +498,7 @@ struct StatsView: View {
             } else {
                 HStack(spacing: 10) {
                     Text("🌱")
-                        .font(.system(size: 24))
+                        .font(.system(size: 20))
 
                     Text("这周还没有专注记录，点亮第一根柱子吧～")
                         .font(.system(.footnote, design: .rounded))

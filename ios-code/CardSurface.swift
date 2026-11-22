@@ -51,7 +51,7 @@ struct SoftCard: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(surface)
             )
-            .shadow(color: Color.themeText.opacity(0.07), radius: 12, x: 0, y: 5)
+            .shadow(color: Color.themeText.opacity(0.04), radius: 8, x: 0, y: 2)
     }
 }
 
