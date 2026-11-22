@@ -83,6 +83,9 @@ final class DebugTour {
                 }
                 router.tab = step.tab
 
+                // 先等这一页（尤其是皮肤图）真的画出来，再写进度给 CI 拍
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+
                 let number = index + 1
                 write(index: number, label: step.label)
                 // 等 CI 拍完这一张（它会把序号写进 ack.txt），再翻下一页；
