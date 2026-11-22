@@ -122,8 +122,15 @@ struct PetView: View {
     /// 旧键：只读，用于把老用户的选择迁移过来（cat / official）
     @AppStorage("selectedDefaultSkin") private var selectedSkin: String = "cat"
 
-    /// 自定义图片功能开关：方案 B —— 暂时关闭，代码保留，随时可开
-    private let customSkinEnabled = false
+    /// 自定义图片功能开关（实验分支：已打开）
+    private let customSkinEnabled = true
+
+    // MARK: 自定义部件几何
+    /// 与默认皮肤（橘猫）同尺寸，切内置 / 自定义时大小位置不跳
+    private let customCanvas: CGFloat = 230
+    private let customBodyOffsetY: CGFloat = 55
+    private let customHeadOffsetY: CGFloat = -81
+    private let customHitSize: CGFloat = 210
 
     // MARK: 三部件沙盒路径
     @AppStorage("customBodyPath") private var customBodyPath: String = ""
@@ -353,8 +360,11 @@ struct PetView: View {
     private var petStage: some View {
         ZStack {
             ZStack {
-                // 统一渲染：所有内置皮肤都走 SkinCharacter + SkinDefinition 的调参
-                if let skinAssets {
+                // 传了自定义图就整只替换；否则统一走 SkinCharacter + SkinDefinition
+                if hasAnyCustomImage {
+                    customPetView
+                        .scaleEffect(customScale)
+                } else if let skinAssets {
                     SkinCharacter(
                         skin: currentSkin,
                         assets: skinAssets,
@@ -365,12 +375,6 @@ struct PetView: View {
                     )
                     .id(currentSkin.id)
                     .scaleEffect(skinScale)
-                }
-
-                // 自定义部件（功能暂时关闭，见 customSkinEnabled）
-                if customSkinEnabled && hasAnyCustomImage {
-                    customPetView
-                        .scaleEffect(customScale)
                 }
             }
 
@@ -481,10 +485,12 @@ struct PetView: View {
                     Image(uiImage: bodyImage)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 250, height: 250)
+                        .frame(width: customCanvas, height: customCanvas)
+                        .offset(y: customBodyOffsetY)
                 } else {
                     DefaultPlaceholderView(part: .body)
-                        .frame(width: 230, height: 250)
+                        .frame(width: customCanvas, height: customCanvas)
+                        .offset(y: customBodyOffsetY)
                 }
 
                 ZStack {
@@ -492,7 +498,7 @@ struct PetView: View {
                         headImage(headNormalImage)
                     } else {
                         DefaultPlaceholderView(part: .headNormal)
-                            .frame(width: 150, height: 150)
+                            .frame(width: customCanvas, height: customCanvas)
                     }
 
                     // 没配点击头时沿用常态头，按下不会闪白膜
@@ -502,7 +508,7 @@ struct PetView: View {
                             .animation(.easeInOut(duration: 0.1), value: isPressed)
                     }
                 }
-                .offset(y: -50)                // ← 头部位置初始值（微调这里）
+                .offset(y: customHeadOffsetY)
             }
             .allowsHitTesting(false)
 
@@ -512,9 +518,9 @@ struct PetView: View {
                 .gesture(TapGesture().onEnded { handleBodyTap() })
 
             Color.clear
-                .frame(width: 150, height: 150)
+                .frame(width: customHitSize, height: customHitSize)
                 .contentShape(Circle())
-                .offset(y: -50)
+                .offset(y: customHeadOffsetY)
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in handleHeadDown() }
@@ -527,8 +533,7 @@ struct PetView: View {
         Image(uiImage: image)
             .resizable()
             .scaledToFit()
-            .frame(width: 150, height: 150)
-            .clipShape(Circle())
+            .frame(width: customCanvas, height: customCanvas)
     }
 
     // MARK: - 顶部按钮
@@ -563,7 +568,7 @@ struct PetView: View {
             }
     }
 
-    // MARK: - 自定义入口（方案 B：暂时关闭，保留代码）
+    // MARK: - 自定义入口
 
     @ViewBuilder
     private var customizeButton: some View {
@@ -571,9 +576,11 @@ struct PetView: View {
             roundButton("slider.horizontal.3") { showCustomize = true }
                 .accessibilityLabel("自定义宠物")
                 .sheet(isPresented: $showCustomize) {
-                    PetCustomizeSheet { image, key in
+                    PetCustomizeSheet(onSave: { image, key in
                         saveImageToSandbox(image, key: key)
-                    }
+                    }, onReset: {
+                        resetCustomImages()
+                    })
                 }
         }
     }
@@ -948,6 +955,22 @@ struct PetView: View {
             // 写入失败时保持原配置不变
         }
     }
+
+    /// 清空三张自定义图：删文件 + 清路径，画面回落到内置皮肤
+    private func resetCustomImages() {
+        let fileManager = FileManager.default
+        for path in [customBodyPath, customHeadNormalPath, customHeadClickPath] where !path.isEmpty {
+            try? fileManager.removeItem(atPath: path)
+        }
+
+        customBodyPath = ""
+        customHeadNormalPath = ""
+        customHeadClickPath = ""
+
+        bodyImage = nil
+        headNormalImage = nil
+        headClickImage = nil
+    }
 }
 
 // MARK: - 自定义面板（Sheet）
@@ -957,6 +980,8 @@ struct PetCustomizeSheet: View {
 
     /// (选中图片, 目标 key)
     let onSave: (UIImage, String) -> Void
+    /// 清空已上传的三张图
+    let onReset: () -> Void
 
     @State private var bodyItem: PhotosPickerItem?
     @State private var headNormalItem: PhotosPickerItem?
@@ -965,6 +990,7 @@ struct PetCustomizeSheet: View {
     @State private var showBodyPicker = false
     @State private var showHeadNormalPicker = false
     @State private var showHeadClickPicker = false
+    @State private var showResetConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -988,6 +1014,30 @@ struct PetCustomizeSheet: View {
                                  subtitle: "按住时替换的头部",
                                  icon: "hand.tap") {
                         showHeadClickPicker = true
+                    }
+
+                    Button {
+                        showResetConfirm = true
+                    } label: {
+                        Text("恢复默认形象")
+                            .font(.system(.subheadline, design: .rounded))
+                            .fontWeight(.semibold)
+                            .foregroundColor(Color.themeText.opacity(0.6))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("恢复默认形象，清空自定义图")
+                    .confirmationDialog("恢复默认形象？",
+                                        isPresented: $showResetConfirm,
+                                        titleVisibility: .visible) {
+                        Button("清空自定义图", role: .destructive) {
+                            onReset()
+                            dismiss()
+                        }
+                        Button("取消", role: .cancel) { }
+                    } message: {
+                        Text("已上传的三张图会被清掉。")
                     }
 
                     Spacer()
