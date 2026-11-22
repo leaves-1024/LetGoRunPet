@@ -2,8 +2,8 @@
 //  HeatmapView.swift
 //  LetGoRunPet
 //
-//  近 12 周专注热力图（一格 = 一天，7 行 × ≤12 列）。
-//  顶部是「黄金时段」洞察：把同一批会话按开始小时聚合，回答"我什么时候最专注"。
+//  近 16 周专注热力图（一格 = 一天，7 行 × 16 列，GitHub 个人页同款密度）。
+//  顶部那句灰字是「黄金时段」洞察：把同一批会话按开始小时聚合，回答"我什么时候最专注"。
 //
 //  为什么不是 7×24 的 168 格：手机竖屏太挤、冷启动大半空白；
 //  打卡感来自「连续」，作息分析交给洞察卡与 24 小时分布条。
@@ -19,9 +19,8 @@ import SwiftUI
 struct HeatmapView: View {
     @ObservedObject var exp = ExpStore.shared
 
-    /// 最多往回看 16 周，最少铺 4 列（避免上线首周只有一两列像坏了）
-    private let maxWeeks = 16
-    private let minWeeks = 4
+    /// 固定铺满 16 周（≈4 个月）：格子小了，整块刚好填满一张卡
+    private let weekCount = 16
 
     @State private var selectedDay: Date?
 
@@ -33,26 +32,11 @@ struct HeatmapView: View {
 
     private var today: Date { calendar.startOfDay(for: Date()) }
 
-    private var firstRecordDate: Date? {
-        exp.database.sessions
-            .filter { $0.kind == .focus }
-            .map(\.startedAt)
-            .min()
-            .map { calendar.startOfDay(for: $0) }
-    }
-
     private func weekStart(of date: Date) -> Date {
         calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
     }
 
     private var currentWeekStart: Date { weekStart(of: today) }
-
-    private var weekCount: Int {
-        guard let firstRecordDate else { return minWeeks }
-        let firstWeek = weekStart(of: firstRecordDate)
-        let diff = calendar.dateComponents([.weekOfYear], from: firstWeek, to: currentWeekStart).weekOfYear ?? 0
-        return min(maxWeeks, max(minWeeks, diff + 1))
-    }
 
     private var windowStart: Date {
         calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: currentWeekStart) ?? currentWeekStart
