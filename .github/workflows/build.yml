@@ -146,20 +146,21 @@ jobs:
           CONTAINER=$(xcrun simctl get_app_container "$UDID" LetGoRunPet.LetGoRunPet data)
           echo "container: $CONTAINER"
           for i in 1 2 3 4 5 6 7 8 9; do
-            # 等到 tour 进度 >= 当前序号（错过了也直接拍，不干等）
-            for try in $(seq 1 80); do
+            # 轮询 App 写出的进度，等到当前序号（最多等 90 秒）
+            for try in $(seq 1 180); do
               CUR=0
               if [ -f "$CONTAINER/Documents/tour.txt" ]; then
                 CUR=$(cut -d'|' -f1 "$CONTAINER/Documents/tour.txt" 2>/dev/null || echo 0)
               fi
               if [ "$CUR" -ge "$i" ] 2>/dev/null; then break; fi
-              sleep 0.25
+              sleep 0.5
             done
-            # 名字在「刚发现这一格」时就定下来，别等截完再去读（那时 App 可能已经翻页）
             NAME=$(cut -d'|' -f2 "$CONTAINER/Documents/tour.txt" 2>/dev/null || echo "step$i")
-            sleep 0.5
+            sleep 0.6
             echo "shot $i -> $NAME"
             xcrun simctl io "$UDID" screenshot "shot-$i-$NAME.png"
+            # 告诉 App 这一张拍完了，它可以翻下一页
+            echo "$i" > "$CONTAINER/Documents/ack.txt"
           done
           ls -la shot-*.png
 

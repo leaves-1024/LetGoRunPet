@@ -75,24 +75,45 @@ final class DebugTour {
 
         task = Task { @MainActor in
             // 先等首页数据和入场动画稳定
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
 
             for (index, step) in steps.enumerated() {
                 if let skin = step.skin {
                     UserDefaults.standard.set(skin, forKey: "selectedSkinID")
                 }
                 router.tab = step.tab
-                write(index: index + 1, label: step.label)
-                // 停留 5.5 秒：CI 那边每张图要截图 + 轮询，间隔太短会漏拍
-                try? await Task.sleep(nanoseconds: 5_500_000_000)
+
+                let number = index + 1
+                write(index: number, label: step.label)
+                // 等 CI 拍完这一张（它会把序号写进 ack.txt），再翻下一页；
+                // 靠固定 sleep 对不齐截图节奏，会漏拍或错位
+                await waitForAck(number: number)
             }
         }
     }
 
+    private var documents: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    }
+
     private func write(index: Int, label: String) {
-        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let url = dir.appendingPathComponent("tour.txt")
-        try? "\(index)|\(label)".write(to: url, atomically: true, encoding: .utf8)
+        guard let dir = documents else { return }
+        try? "\(index)|\(label)".write(to: dir.appendingPathComponent("tour.txt"),
+                                       atomically: true, encoding: .utf8)
+    }
+
+    /// 轮询 Documents/ack.txt，等到 CI 写回同一个序号（最多等 60 秒）
+    private func waitForAck(number: Int) async {
+        guard let dir = documents else { return }
+        let url = dir.appendingPathComponent("ack.txt")
+
+        for _ in 0..<300 {
+            if let text = try? String(contentsOf: url, encoding: .utf8),
+               text.trimmingCharacters(in: .whitespacesAndNewlines) == "\(number)" {
+                return
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
     }
 }
 #endif
