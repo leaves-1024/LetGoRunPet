@@ -120,20 +120,39 @@ jobs:
           fi
           xcrun simctl install "${{ steps.device.outputs.udid }}" "$APP"
 
-      - name: Launch app
+      - name: Screenshots
         run: |
-          # 截图的运行环境固定成简体中文，避免截图里出现英文 Tab（App 本身的文案没动）
-          # 停在哪个 Tab 由 .github/screenshot-tab 决定（simctl 没法模拟点击，只能靠启动参数）
-          TAB=$(cat .github/screenshot-tab 2>/dev/null || echo today)
-          echo "截图停在: $TAB"
-          xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet \
-            -AppleLanguages "(zh-Hans)" -startTab "$TAB" -exportFullPage
-          sleep 6
+          UDID="${{ steps.device.outputs.udid }}"
+          BUNDLE=LetGoRunPet.LetGoRunPet
+          # 先授定位权限，否则「地点」页会弹系统弹窗，把后面的图全糊住
+          xcrun simctl privacy "$UDID" grant location $BUNDLE || true
 
-      - name: Screenshot
-        run: |
-          xcrun simctl io "${{ steps.device.outputs.udid }}" screenshot launch.png
-          ls -la launch.png
+          shoot() {
+            NAME=$1; shift
+            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+            sleep 0.5
+            xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "(zh-Hans)" "$@" >/dev/null
+            sleep 4
+            xcrun simctl io "$UDID" screenshot "shot-$NAME.png"
+          }
+
+          TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
+          if [ "$TAB" = "tour" ]; then
+            # 每次重新启动一次，皮肤用 -forceSkin 在启动前就定好，避免截图截在换肤中途
+            shoot 1-today        -startTab today
+            shoot 2-focus        -startTab focus
+            shoot 3-places       -startTab places
+            shoot 4-pet-cat      -startTab pet -forceSkin cat
+            shoot 5-pet-official -startTab pet -forceSkin official
+            shoot 6-pet-blonde   -startTab pet -forceSkin blonde
+            shoot 7-pet-frieren  -startTab pet -forceSkin frieren
+            shoot 8-me           -startTab me -exportFullPage
+          else
+            shoot "$TAB" -startTab "$TAB" -exportFullPage
+          fi
+
+          cp shot-1-today.png launch.png 2>/dev/null || cp "$(ls shot-*.png | head -1)" launch.png
+          ls -la shot-*.png launch.png
 
       - name: Pull full-page render
         # Debug 构建收到 -exportFullPage 后会把整页渲染进 Documents/fullpage.png，
@@ -153,4 +172,5 @@ jobs:
             sim-build.log
             launch.png
             fullpage.png
+            shot-*.png
           if-no-files-found: ignore
