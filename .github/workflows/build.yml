@@ -127,10 +127,12 @@ jobs:
           # 写 tour 时改用 -autoTour：App 自己轮播 5 个 Tab + 4 套皮肤
           TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
           echo "截图停在: $TAB"
-          if [ "$TAB" = "tour" ]; then EXTRA="-autoTour"; else EXTRA=""; fi
+          if [ "$TAB" = "tour" ]; then EXTRA="-autoTour"; WAIT=1; else EXTRA=""; WAIT=6; fi
+          # 先把定位权限批掉，否则轮播到「地点」会弹系统弹窗，把后面每张图都糊住
+          xcrun simctl privacy "${{ steps.device.outputs.udid }}" grant location LetGoRunPet.LetGoRunPet || true
           xcrun simctl launch "${{ steps.device.outputs.udid }}" LetGoRunPet.LetGoRunPet \
             -AppleLanguages "(zh-Hans)" -startTab "$TAB" $EXTRA -exportFullPage
-          sleep 6
+          sleep $WAIT
 
       - name: Tour screenshots
         # tour 模式：App 每换一页就把进度写进 Documents/tour.txt，这里轮询它来同步截图
@@ -144,15 +146,18 @@ jobs:
           CONTAINER=$(xcrun simctl get_app_container "$UDID" LetGoRunPet.LetGoRunPet data)
           echo "container: $CONTAINER"
           for i in 1 2 3 4 5 6 7 8 9; do
-            for try in $(seq 1 150); do
+            # 等到 tour 进度 >= 当前序号（错过了也直接拍，不干等）
+            for try in $(seq 1 80); do
+              CUR=0
               if [ -f "$CONTAINER/Documents/tour.txt" ]; then
-                CUR=$(cut -d'|' -f1 "$CONTAINER/Documents/tour.txt")
-                if [ "$CUR" = "$i" ]; then break; fi
+                CUR=$(cut -d'|' -f1 "$CONTAINER/Documents/tour.txt" 2>/dev/null || echo 0)
               fi
-              sleep 0.2
+              if [ "$CUR" -ge "$i" ] 2>/dev/null; then break; fi
+              sleep 0.25
             done
-            sleep 0.8
+            sleep 0.7
             NAME=$(cut -d'|' -f2 "$CONTAINER/Documents/tour.txt" 2>/dev/null || echo "step$i")
+            echo "shot $i -> $NAME"
             xcrun simctl io "$UDID" screenshot "shot-$i-$NAME.png"
           done
           ls -la shot-*.png
