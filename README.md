@@ -71,7 +71,26 @@
 | 伙伴 | 皮肤、待机动画、摸头反应、台词、等级与活力 |
 | 我的 | 本周统计、专注热力图、成长日志、设置、账号、导入导出与删除数据 |
 
-> 截图待补：需要在真机或模拟器上跑起来后录制（见[路线](#路线)最后一项）。
+<table>
+  <tr>
+    <td><img src="docs/shot-today.webp" width="180" alt="今天"></td>
+    <td><img src="docs/shot-focus.webp" width="180" alt="专注"></td>
+    <td><img src="docs/shot-pet.webp" width="180" alt="伙伴"></td>
+    <td><img src="docs/shot-me.webp" width="180" alt="我的"></td>
+  </tr>
+  <tr align="center">
+    <td>今天</td><td>专注</td><td>伙伴</td><td>我的</td>
+  </tr>
+</table>
+
+伙伴页右上角滑杆按钮可以上传自己的三张图（身体 / 常态头 / 点击头）换掉整只宠物：
+
+<p>
+  <img src="docs/shot-customize.webp" width="220" alt="自定义宠物">
+</p>
+
+> 这些图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动截图（`.github/workflows/build.yml` 的 `simulator-preview`），
+> 不是手拍的。要重新生成，手动跑一次 workflow 即可。
 
 ## 下载与运行
 
@@ -166,7 +185,7 @@ ios-code/               全部 Swift 源码
   ├─ Pet* / Skin*              宠物、皮肤、台词
   └─ ProfileView / Heatmap / GrowthLog  我的页
 scripts/preflight.py    提交前静态检查
-docs/                   产品与需求文档
+docs/                   产品与需求文档、数据模型、界面截图
 ```
 
 ## 路线
@@ -180,7 +199,7 @@ docs/                   产品与需求文档
 - [x] 本机档案与 Google 登录
 - [ ] 全量双语（目前只有 Tab 与设置页接了词表）
 - [ ] 收藏地点并入「删除我的数据」
-- [ ] 真机截图与演示 GIF
+- [ ] 真机截图与演示 GIF（模拟器截图已补，真机等有设备再拍）
 
 ## 已知限制
 
@@ -205,16 +224,17 @@ docs/                   产品与需求文档
 > 角色包取自 BUG Clicker 渠道，作者为 **linkiwwi**。许可证为「个人的：仅限个人、非商业和非盈利用途」，
 > 并要求公共用途注明作者；条款同时不允许把资产文件按原样再分发。
 >
-> 本仓库目前是**私有**的，仅供三人团队与课程评审使用，不构成对外分发。
-> 如果以后要转公开，请先把 `Resources/Skins/blonde`、`frieren` 移出仓库
-> （加进 `.gitignore`，本机自己放进 `Resources/Skins/`）；App 有回落机制，
-> 素材缺失时会自动用默认灰模，不会崩，也不会偷偷改掉用户的选择。
+> 本仓库是**公开**仓库，仅供课程学习与演示使用，不构成对素材的再分发授权。
+> 其中 `Resources/Skins/blonde`、`frieren` 来自 BUG Clicker 角色包，版权归 linkiwwi；
+> 仓库公开只是为了利用 GitHub 的免费 CI 额度，**不是**把这些素材按原样对外发布。
+> 如果作者提出异议，我们会立刻把两个目录移出仓库（加进 `.gitignore`，本机自己放进 `Resources/Skins/`）；
+> App 有回落机制，素材缺失时会自动用默认灰模，不会崩，也不会偷偷改掉用户的选择。
 
 ## 文档
 
 - [产品定义与愿景](./docs/LetGoRunPet-产品定义与愿景.md)
 - [需求挖掘与痛点分析](./docs/LetGoRunPet-需求挖掘与痛点分析.md)
-- [数据模型（Week 1 设计稿）](./docs/data-model.html) — 早期设计，与当前实现的事件表有差异
+- [数据模型](./docs/数据模型.md) — 对着 `ios-code/` 的实际结构写：存储位置、关系图、字段与关键规则
 
 ## 参与开发
 
@@ -231,8 +251,9 @@ python3 scripts/preflight.py
 |---|---|
 | `main` | 稳定线，只合入编译验证过的代码 |
 | `测试` | 集成分支，日常开发在这里 |
-| `实验/自定义宠物` | 宠物自定义的实验分支 |
-| `实验/动森视觉` | 动森风视觉与动效实验，见 [说明](./docs/实验-动森视觉.md) |
+
+> 曾经的两条实验分支已经处理掉：`实验/自定义宠物` 的自定义上传已合进 `测试`（伙伴页右上角滑杆按钮），
+> `实验/动森视觉` 已删除——UI 已经按新风格重做完，那条分支留在那里只会误导。
 
 | | 负责 |
 |---|---|
