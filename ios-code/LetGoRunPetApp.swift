@@ -53,5 +53,63 @@ struct RootView: View {
             .onChange(of: appTheme) { newValue in
                 ThemeManager.shared.apply(newValue)
             }
+            .onAppear {
+                #if DEBUG
+                // 录屏用：simctl 没法注入点击，所以 `-autoTour` 由 App 自己把页面走一遍，
+                // 外面的 recordVideo 只负责把屏幕录下来。
+                if ProcessInfo.processInfo.arguments.contains("-autoTour") {
+                    Task { await runAutoTour() }
+                }
+                #endif
+            }
     }
+
+    #if DEBUG
+    /// 自动巡演：五个 Tab 各停几秒，伙伴页里顺带换皮肤、点一下身体。
+    /// 只在 `-autoTour` 时跑，正常启动完全不触发。
+    private func runAutoTour() async {
+        func wait(_ seconds: Double) async {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        }
+        func skin(_ id: String) {
+            UserDefaults.standard.set(id, forKey: "selectedSkinID")
+        }
+
+        await wait(1.0)
+
+        router.tab = .today
+        await wait(4.0)
+
+        router.tab = .focus
+        await wait(4.5)
+
+        router.tab = .places
+        await wait(5.0)
+
+        router.tab = .pet
+        skin("cat")
+        await wait(3.5)
+        NotificationCenter.default.post(name: .debugPetTap, object: nil)
+        await wait(3.0)
+
+        skin("official")
+        await wait(3.5)
+        skin("blonde")
+        await wait(3.5)
+        skin("frieren")
+        await wait(3.5)
+
+        router.tab = .me
+        await wait(5.0)
+
+        router.tab = .today
+    }
+    #endif
 }
+
+#if DEBUG
+extension Notification.Name {
+    /// 录屏/演示用：让伙伴页当作被点了一下身体
+    static let debugPetTap = Notification.Name("letgorunpet.debugPetTap")
+}
+#endif

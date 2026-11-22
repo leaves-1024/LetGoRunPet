@@ -183,6 +183,18 @@ struct PetView: View {
     @State private var longPressTask: DispatchWorkItem?
 
     var body: some View {
+        #if DEBUG
+        // 录屏时外面没法注入点击，靠一条通知让伙伴页「被点了一下」
+        petContent
+            .onReceive(NotificationCenter.default.publisher(for: .debugPetTap)) { _ in
+                handleBodyTap()
+            }
+        #else
+        petContent
+        #endif
+    }
+
+    private var petContent: some View {
         ZStack(alignment: .topTrailing) {
             CozyBackground()
             energyAmbient
