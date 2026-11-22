@@ -59,9 +59,10 @@ final class CustomSkinStore: ObservableObject {
     }
 
     /// 相册选完图 → 写文件 → 落路径。返回是否写成功。
+    /// 存 PNG 不存 JPEG：JPEG 没有 alpha 通道，角色包那种透明背景的图会被刷成白底。
     @discardableResult
     func save(_ image: UIImage, key: String) -> Bool {
-        guard let data = image.jpegData(compressionQuality: 0.9) else { return false }
+        guard let data = image.pngData() else { return false }
 
         let fileManager = FileManager.default
         let directory = fileManager
@@ -70,7 +71,7 @@ final class CustomSkinStore: ObservableObject {
 
         do {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            let url = directory.appendingPathComponent("\(key).jpg")
+            let url = directory.appendingPathComponent("\(key).png")
             try data.write(to: url, options: .atomic)
             apply(path: url.path, for: key)
             return true
