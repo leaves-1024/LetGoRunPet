@@ -19,8 +19,8 @@ import SwiftUI
 struct HeatmapView: View {
     @ObservedObject var exp = ExpStore.shared
 
-    /// 最多往回看 12 周，最少铺 4 列（避免上线首周只有一两列像坏了）
-    private let maxWeeks = 12
+    /// 最多往回看 16 周，最少铺 4 列（避免上线首周只有一两列像坏了）
+    private let maxWeeks = 16
     private let minWeeks = 4
 
     @State private var selectedDay: Date?
@@ -109,14 +109,8 @@ struct HeatmapView: View {
     var body: some View {
         let data = gridData
 
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 12) {
             header
-
-            // 有数据才给洞察块；没数据时那句提示已经作为副标题写在标题下面了
-            if !data.sortedNonZero.isEmpty {
-                insightCard
-            }
-
             grid(data)
             legend
         }
@@ -126,7 +120,7 @@ struct HeatmapView: View {
         }
     }
 
-    // MARK: - 头部
+    // MARK: - 头部（标题 + 一句灰字副标题）
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -134,30 +128,15 @@ struct HeatmapView: View {
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
-            if gridData.sortedNonZero.isEmpty {
-                Text("还没有专注记录，专注满 6 分钟就会亮一格")
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.45))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    // MARK: - 洞察卡
-
-    private var insightCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(insightText)
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
-                .foregroundColor(Color.themeText)
+            Text(subtitleText)
+                .font(.system(size: 12, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.45))
                 .fixedSize(horizontal: false, vertical: true)
-
-            miniHourStrip
         }
-        .padding(12)
-        .background(Color.themeText.opacity(0.035))
-        .cornerRadius(14)
     }
+
+    /// 有数据就说一句事实，没数据就说怎么亮格
+    private var subtitleText: String { insightText }
 
     /// 24 小时分布（窗口内所有专注会话，按开始小时累加）
     private var hourMinutes: [Int] {
@@ -214,41 +193,20 @@ struct HeatmapView: View {
         }
     }
 
-    /// 24 小时迷你分布条，主峰高亮（不配文字，峰在哪里一眼就看得到）
-    private var miniHourStrip: some View {
-        let hours = hourMinutes
-        let peak = hours.max() ?? 0
-
-        return HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<24, id: \.self) { hour in
-                let ratio = peak > 0 ? Double(hours[hour]) / Double(peak) : 0
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(hours[hour] == peak && peak > 0
-                          ? Color.themeGreen
-                          : Color.themeGreen.opacity(0.25 + 0.6 * ratio))
-                    .frame(height: max(2, 26 * ratio))
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .frame(height: 28, alignment: .bottom)
-        .accessibilityLabel("24 小时专注分布")
-    }
-
-    // MARK: - 格子矩阵
+    // MARK: - 格子矩阵（GitHub 风：左对齐、小格、月份只在换月那列标）
 
     private func grid(_ data: GridData) -> some View {
         HStack(alignment: .top, spacing: 6) {
-            // 星期标签：格子代表"哪一天"由它说明，不用再写一行解释
-            // 顶部留出跟月份行一样高的空位，七行才能和格子严格对齐
+            // 星期标签只标 一 / 三 / 五 / 日，七行全标会挤成一列小字
             VStack(spacing: gridSpacing) {
                 Color.clear
-                    .frame(width: 12, height: 12)
+                    .frame(width: weekdayLabelWidth, height: monthRowHeight)
 
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdayLabels[row])
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .font(.system(size: 9, weight: .medium, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.45))
-                        .frame(width: 12, height: cellSize)
+                        .frame(width: weekdayLabelWidth, height: cellSize)
                 }
             }
             .accessibilityHidden(true)
@@ -258,7 +216,7 @@ struct HeatmapView: View {
                 ForEach(columns.indices, id: \.self) { index in
                     let column = columns[index]
                     VStack(spacing: gridSpacing) {
-                        monthText(for: column)
+                        monthText(for: index)
 
                         ForEach(0..<7, id: \.self) { row in
                             cell(column[row], data)
@@ -266,31 +224,47 @@ struct HeatmapView: View {
                     }
                 }
             }
+
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
-    private var cellSize: CGFloat { 20 }
-    private var gridSpacing: CGFloat { 3 }
+    private var cellSize: CGFloat { 13 }
+    private var gridSpacing: CGFloat { 3.5 }
+    private var monthRowHeight: CGFloat { 14 }
+    private var weekdayLabelWidth: CGFloat { 14 }
 
-    private var weekdayLabels: [String] { ["一", "二", "三", "四", "五", "六", "日"] }
+    /// 只标 一 / 三 / 五 / 日，其余留空
+    private var weekdayLabels: [String] { ["一", "", "三", "", "五", "", "日"] }
 
-    /// 每个月的第一列上方标一次月份
+    /// 换月的那一列标月份；两列挨太近就跳过前一个，避免「11月12月」叠在一起
+    private var monthMarks: [Int: Int] {
+        var marks: [Int: Int] = [:]
+        var lastIndex = -99
+        for (index, column) in columns.enumerated() {
+            guard let firstDay = column.first ?? nil else { continue }
+            let startsMonth = calendar.component(.day, from: firstDay) <= 7
+            guard (index == 0 || startsMonth), index - lastIndex >= 3 else { continue }
+            marks[index] = calendar.component(.month, from: firstDay)
+            lastIndex = index
+        }
+        return marks
+    }
+
     @ViewBuilder
-    private func monthText(for column: [Date?]) -> some View {
-        if let firstDay = column.first ?? nil,
-           calendar.component(.day, from: firstDay) <= 7 {
-            Text("\(calendar.component(.month, from: firstDay))月")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
+    private func monthText(for index: Int) -> some View {
+        if let month = monthMarks[index] {
+            Text("\(month)月")
+                .font(.system(size: 9, weight: .medium, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.5))
                 // 先 fixedSize 再定宽：列宽仍按格子走，文字不被截成「1…」
                 .fixedSize()
                 .frame(width: cellSize, alignment: .leading)
-                .frame(height: 12)
+                .frame(height: monthRowHeight)
                 .accessibilityHidden(true)
         } else {
             Color.clear
-                .frame(width: cellSize, height: 12)
+                .frame(width: cellSize, height: monthRowHeight)
         }
     }
 
@@ -298,7 +272,7 @@ struct HeatmapView: View {
     private func cell(_ day: Date?, _ data: GridData) -> some View {
         if let day {
             let minutes = data.values[day] ?? 0
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                 .fill(color(for: minutes, level: data.level(for: minutes)))
                 .frame(width: cellSize, height: cellSize)
                 .onTapGesture { selectedDay = day }
@@ -324,22 +298,22 @@ struct HeatmapView: View {
 
     /// 只留 4 档绿色：灰色那格代表"没记录"，不参与渐变，避免和"很少"混在一起
     private var legend: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
+            Spacer(minLength: 0)
+
             Text("少")
-                .font(.system(size: 11, design: .rounded))
+                .font(.system(size: 10, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
 
             ForEach(1..<5, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(colorForLevel(level))
-                    .frame(width: 12, height: 12)
+                    .frame(width: 10, height: 10)
             }
 
             Text("多")
-                .font(.system(size: 11, design: .rounded))
+                .font(.system(size: 10, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.45))
-
-            Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("热力图图例")
