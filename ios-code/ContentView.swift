@@ -246,11 +246,6 @@ struct ContentView: View {
                 .tag(AppRouter.Tab.me)
         }
         .tint(Color.themeGreen)
-        .onAppear {
-            #if DEBUG
-            DebugTour.shared.startIfRequested(router: router)
-            #endif
-        }
     }
 }
 

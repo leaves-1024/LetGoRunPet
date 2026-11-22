@@ -9,6 +9,17 @@ import SwiftUI
 struct LetGoRunPetApp: App {
     @StateObject private var store = AppStore()
 
+    init() {
+        #if DEBUG
+        // 截图用：`-forceSkin blonde` 在启动前就把皮肤定下来，
+        // 比截图时再切皮肤可靠（切完要等图和动效都重绘）。
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-forceSkin"), index + 1 < args.count {
+            UserDefaults.standard.set(args[index + 1], forKey: "selectedSkinID")
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
