@@ -15,6 +15,18 @@ on:
   pull_request:
     branches: [ "测试", main ]
   workflow_dispatch:
+    # 截图模式做成手动输入，别再改文件：改一次文件就要一条提交，纯噪音。
+    inputs:
+      shot_tab:
+        description: '截图哪一页（tour = 五个页面 + 每套皮肤都拍一遍）'
+        type: choice
+        options: [today, focus, places, pet, me, tour]
+        default: today
+      record_video:
+        description: '录一段演示视频 demo.mp4'
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
 
 jobs:
   preflight:
@@ -136,7 +148,10 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shot-$NAME.png"
           }
 
-          TAB=$(cat .github/screenshot-tab 2>/dev/null | tr -d '\357\273\277' || echo today)
+          # 手动触发时用下拉选的那一页；push 触发不会走到这里（macOS 任务只跑手动）
+          TAB="${{ github.event.inputs.shot_tab }}"
+          TAB="${TAB:-today}"
+          echo "screenshot target: $TAB"
           if [ "$TAB" = "tour" ]; then
             # 每次重新启动一次，皮肤用 -forceSkin 在启动前就定好，避免截图截在换肤中途
             shoot 1-today        -startTab today
@@ -169,6 +184,7 @@ jobs:
       - name: Record demo video
         # 模拟器没法注入点击，所以由 App 自己用 -autoTour 走一遍五个页面，
         # 这里只负责把屏幕录下来，产出 demo.mp4
+        if: ${{ github.event.inputs.record_video != 'false' }}
         run: |
           UDID="${{ steps.device.outputs.udid }}"
           BUNDLE=LetGoRunPet.LetGoRunPet
@@ -186,6 +202,7 @@ jobs:
 
       - name: Extract video frames
         # 从 demo.mp4 里抽几帧当封面/抽查：视频好不好得看得见，光有文件不算验证
+        if: ${{ github.event.inputs.record_video != 'false' }}
         run: |
           cat > frames.swift <<'SWIFT'
           import AVFoundation
