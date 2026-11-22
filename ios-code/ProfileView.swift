@@ -40,8 +40,7 @@ struct ProfileView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
-                        userCard
-                        petCard
+                        topCard
                         weeklyOverview
                         HeatmapView()
                         StatsView(embedded: true)
@@ -103,9 +102,25 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 用户卡（整卡可点，进账号页）
+    // MARK: - 顶部个人中心卡
+    //  档案 + 宠物等级合成一张卡：两行各自可点（上行账号页、下行伙伴页），
+    //  中间一条极浅的分隔线，不再是两张描边卡叠在一起。
 
-    private var userCard: some View {
+    private var topCard: some View {
+        VStack(spacing: 0) {
+            profileRow
+
+            Rectangle()
+                .fill(Color.themeText.opacity(0.06))
+                .frame(height: 1)
+                .padding(.leading, 90)
+
+            petRow
+        }
+        .softCard(padding: 0, cornerRadius: 24)
+    }
+
+    private var profileRow: some View {
         Button {
             showAccount = true
         } label: {
@@ -113,9 +128,13 @@ struct ProfileView: View {
                 AccountAvatarView(localImage: account.avatarImage,
                                   urlString: account.profile?.google?.pictureURL,
                                   symbol: "person.fill",
-                                  size: 58)
+                                  size: 62,
+                                  ringWidth: 0,
+                                  fillColor: Color.themeGreen.opacity(0.10),
+                                  contentInset: 2,
+                                  symbolScale: 0.5)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 7) {
                         Text(account.profile?.displayName ?? "未创建档案")
                             .font(.system(.title3, design: .rounded).weight(.bold))
@@ -128,7 +147,7 @@ struct ProfileView: View {
                                 .foregroundColor(Color.themeGreen)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(Color.themeGreen.opacity(0.16))
+                                .background(Color.themeGreen.opacity(0.14))
                                 .cornerRadius(6)
                         }
                     }
@@ -144,11 +163,14 @@ struct ProfileView: View {
                 Spacer(minLength: 0)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color.themeBorder)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color.themeText.opacity(0.22))
                     .accessibilityHidden(true)
             }
-            .cardSurface(cornerRadius: 22)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 14)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("账号，\(account.profile?.displayName ?? "未创建档案")")
@@ -156,54 +178,49 @@ struct ProfileView: View {
         .accessibilityHint("打开账号页")
     }
 
-    // MARK: - 宠物小卡（一行，点一下跳到「伙伴」页）
-
-    private var petCard: some View {
+    private var petRow: some View {
         Button {
             router.tab = .pet
         } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(Color.themeBg)
-                    Circle().stroke(Color.themeBorder, lineWidth: 1.5)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 7) {
                     Image(systemName: "pawprint.fill")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Color.themeGreen)
+
+                    Text(store.pet.name)
+                        .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeText)
+
+                    Text("Lv.\(store.pet.level)")
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .foregroundColor(Color.themeCard)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.themeGreen)
+                        .cornerRadius(6)
+
+                    Spacer(minLength: 0)
+
+                    Text("\(store.pet.exp) / \(store.pet.maxExp)")
+                        .font(.system(.caption2, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(Color.themeText.opacity(0.45))
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Color.themeText.opacity(0.22))
+                        .accessibilityHidden(true)
                 }
-                .frame(width: 38, height: 38)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Text(store.pet.name)
-                            .font(.system(.subheadline, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeText)
-
-                        Text("Lv.\(store.pet.level)")
-                            .font(.system(.caption2, design: .rounded).weight(.bold))
-                            .foregroundColor(Color.themeCard)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.themeGreen)
-                            .cornerRadius(6)
-                    }
-
-                    ProgressView(value: progress)
-                        .tint(Color.themeGreen)
-                        .scaleEffect(x: 1, y: 1.3, anchor: .center)
-                }
-
-                Spacer(minLength: 0)
-
-                Text("\(store.pet.exp) / \(store.pet.maxExp)")
-                    .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.55))
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(Color.themeBorder)
-                    .accessibilityHidden(true)
+                ProgressView(value: progress)
+                    .tint(Color.themeGreen)
+                    .scaleEffect(x: 1, y: 1.2, anchor: .center)
             }
-            .cardSurface(padding: 14)
+            .padding(.horizontal, 16)
+            .padding(.top, 13)
+            .padding(.bottom, 16)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("宠物 \(store.pet.name)，等级 \(store.pet.level)")
@@ -229,17 +246,17 @@ struct ProfileView: View {
         let goalsBefore = lastWeek.reduce(0) { $0 + store.completionCount(on: $1) }
         let expBefore = lastWeek.reduce(0) { $0 + store.exp.expEarned(on: $1) }
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 14) {
             // 四个数字都是「本周」口径：以前没有任何地方写，靠布局补上这一行
             Text("本周")
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText.opacity(0.7))
-                .padding(.leading, 4)
+                .foregroundColor(Color.themeText.opacity(0.75))
                 .accessibilityHidden(true)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
-                                GridItem(.flexible(), spacing: 12)],
-                      spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14),
+                                GridItem(.flexible(), spacing: 14)],
+                      alignment: .leading,
+                      spacing: 16) {
                 tile(title: "专注", value: "\(minutes)", unit: "分钟",
                      delta: weekDelta(current: minutes, previous: minutesBefore))
                 tile(title: "完成目标", value: "\(goals)", unit: "个",
@@ -249,6 +266,7 @@ struct ProfileView: View {
                 tile(title: "连续天数", value: "\(streak)", unit: "天")
             }
         }
+        .softCard(padding: 18, cornerRadius: 24)
     }
 
     struct WeekDelta {
@@ -313,30 +331,31 @@ struct ProfileView: View {
                      value: String,
                      unit: String,
                      delta: WeekDelta? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(.caption, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
+                .font(.system(.caption2, design: .rounded).weight(.medium))
+                .foregroundColor(Color.themeText.opacity(0.5))
 
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundColor(Color.themeText)
 
                 Text(unit)
-                    .font(.system(.caption2, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.5))
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundColor(Color.themeText.opacity(0.42))
 
                 // 和上周同口径比，只在有上周数据时出现
                 if let delta {
                     Text(delta.text)
-                        .font(.system(.caption2, design: .rounded).weight(.semibold))
-                        .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.45))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(delta.isUp ? Color.themeGreen : Color.themeText.opacity(0.4))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(padding: 14, cornerRadius: 18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("本周\(title)")
         .accessibilityValue("\(value) \(unit)" + (delta.map { "，\($0.spokenText)" } ?? ""))
@@ -380,12 +399,12 @@ struct ProfileView: View {
                 showDeleteData = true
             }
         }
-        .cardSurface(padding: 0, cornerRadius: 22)
+        .softCard(padding: 0, cornerRadius: 24)
     }
 
     private var divider: some View {
         Rectangle()
-            .fill(Color.themeBorder.opacity(0.4))
+            .fill(Color.themeText.opacity(0.06))
             .frame(height: 1)
             .padding(.leading, 52)
     }
@@ -411,8 +430,8 @@ struct ProfileView: View {
                 Spacer()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(Color.themeBorder)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Color.themeText.opacity(0.22))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)

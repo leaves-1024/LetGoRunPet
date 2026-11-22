@@ -329,18 +329,30 @@ struct AccountAvatarView: View {
     var urlString: String?
     var symbol: String = "pawprint.fill"
     var size: CGFloat = 62
+    /// 圆环线宽（0 = 不画环）
+    var ringWidth: CGFloat = 2
+    /// 圆环颜色
+    var ringColor: Color = Color.themeBorder
+    /// 圆底填充色（透传 .clear 就只剩一个细环）
+    var fillColor: Color = Color.themeCard
+    /// 圆环与内容之间的留白：越小，头像/图标越饱满
+    var contentInset: CGFloat = 3
+    /// 占位图标相对直径的比例
+    var symbolScale: CGFloat = 0.42
 
     var body: some View {
         ZStack {
-            Circle().fill(Color.themeCard)
-            Circle().stroke(Color.themeBorder, lineWidth: 2)
+            Circle().fill(fillColor)
+            if ringWidth > 0 {
+                Circle().stroke(ringColor, lineWidth: ringWidth)
+            }
 
             if let localImage {
                 Image(uiImage: localImage)
                     .resizable()
                     .scaledToFill()
                     .clipShape(Circle())
-                    .padding(3)
+                    .padding(contentInset)
             } else if let urlString, let url = URL(string: urlString) {
                 AsyncImage(url: url) { phase in
                     switch phase {
@@ -353,7 +365,7 @@ struct AccountAvatarView: View {
                     }
                 }
                 .clipShape(Circle())
-                .padding(3)
+                .padding(contentInset)
             } else {
                 placeholder
             }
@@ -363,7 +375,7 @@ struct AccountAvatarView: View {
 
     private var placeholder: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
+            .font(.system(size: size * symbolScale, weight: .semibold))
             .foregroundColor(Color.themeGreen)
     }
 }

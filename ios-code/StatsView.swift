@@ -177,10 +177,8 @@ struct StatsView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Color.themeText)
-                    .frame(width: 32, height: 32)
-                    .background(Color.themeCard)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.themeText.opacity(0.05)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("上一周")
@@ -202,10 +200,8 @@ struct StatsView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(weekOffset >= 0 ? Color.themeText.opacity(0.3) : Color.themeText)
-                    .frame(width: 32, height: 32)
-                    .background(Color.themeCard)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.themeText.opacity(0.05)))
             }
             .buttonStyle(.plain)
             .disabled(weekOffset >= 0)
@@ -230,13 +226,11 @@ struct StatsView: View {
                             .font(.system(.caption, design: .rounded).weight(.semibold))
                     }
                     .foregroundColor(chartStyle == style ? Color.themeCard : Color.themeText.opacity(0.6))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(chartStyle == style ? Color.themeGreen : Color.themeCard)
-                    .cornerRadius(10)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.themeBorder, lineWidth: chartStyle == style ? 0 : 1.5)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(chartStyle == style ? Color.themeGreen : Color.themeText.opacity(0.05))
                     )
                 }
                 .buttonStyle(.plain)
@@ -267,14 +261,7 @@ struct StatsView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
-        .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
+        .softCard(padding: 16, cornerRadius: 22)
     }
 
     // MARK: - 图表卡片（Swift Charts）
@@ -369,13 +356,7 @@ struct StatsView: View {
                 }
             }
         }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .softCard(padding: 18, cornerRadius: 24)
     }
 
     /// 首尾两根柱子的气泡向内收，避免贴边被裁
@@ -435,11 +416,7 @@ struct StatsView: View {
             .padding(.vertical, 7)
             .background(Color.themeCard)
             .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.themeBorder, lineWidth: 1.5)
-            )
-            .shadow(color: Color.themeText.opacity(0.12), radius: 6, y: 3)
+            .shadow(color: Color.themeText.opacity(0.14), radius: 8, y: 3)
     }
 
     // MARK: - 情绪化文案
@@ -530,13 +507,7 @@ struct StatsView: View {
                 .padding(.vertical, 6)
             }
         }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .softCard(padding: 18, cornerRadius: 24)
     }
 
     private func statTile(icon: String, title: String, value: String, detail: String) -> some View {
