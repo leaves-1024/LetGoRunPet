@@ -151,7 +151,19 @@ struct SkinCharacter: View {
         .animation(.easeInOut(duration: 0.08), value: isBlinking)
         .scaleEffect(skin.tuning.headScale)
         .offset(skin.tuning.headOffsetCG)
+        // 按下时头往下沉一点，比只换图有反馈
+        .offset(y: pressedSink)
     }
+
+    /// 按下时头下沉的距离（画布高度的 3%）
+    private var pressedSink: CGFloat {
+        expression == .pressed ? skin.canvas * 0.03 : 0
+    }
+
+    /// 拼装皮肤（layers 非空）的身体素材已经和头画在同一张画布上，
+    /// 身体再套调参的缩放/偏移会错位，所以只对非拼装皮肤生效。
+    /// 头不受这条限制：头要按各套皮肤微调才能和后发贴齐。
+    private var usesLayers: Bool { !(skin.layers ?? []).isEmpty }
 
     private enum HeadSlot { case normal, pressed, pet, blink }
 
@@ -185,8 +197,8 @@ struct SkinCharacter: View {
         let mirrored = item.layer?.mirrored ?? false
 
         return baseImage(accessoryImage(item))
-            .scaleEffect(isBody ? skin.tuning.bodyScale : 1)
-            .offset(isBody ? skin.tuning.bodyOffsetCG : .zero)
+            .scaleEffect(isBody && !usesLayers ? skin.tuning.bodyScale : 1)
+            .offset(isBody && !usesLayers ? skin.tuning.bodyOffsetCG : .zero)
             .scaleEffect(x: mirrored ? -1 : 1, y: 1)
             .rotationEffect(rotation(for: motion, amplitude: amplitude), anchor: pivot)
             .offset(y: bobOffset(for: motion))
