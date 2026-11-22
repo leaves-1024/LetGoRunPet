@@ -83,14 +83,22 @@
   </tr>
 </table>
 
-伙伴页右上角滑杆按钮可以上传自己的三张图（身体 / 常态头 / 点击头）换掉整只宠物：
+伙伴页一共五套皮肤：橘猫、灰模、芙莉莲、金发，加一套「自定义」。自定义不是开关，就是列表里的第五项——
+和内置皮肤一样选中、一样切回来，只是图由你自己上传（身体 / 常态头 / 点击头，三张同尺寸画布）：
 
-<p>
-  <img src="docs/shot-customize.webp" width="220" alt="自定义宠物">
-</p>
+<table>
+  <tr>
+    <td><img src="docs/shot-skins.webp" width="220" alt="皮肤列表"></td>
+    <td><img src="docs/shot-customize.webp" width="220" alt="自定义皮肤面板"></td>
+    <td><img src="docs/shot-custom.webp" width="220" alt="自定义皮肤效果"></td>
+  </tr>
+  <tr align="center">
+    <td>五套皮肤</td><td>上传三张图</td><td>切成自定义</td>
+  </tr>
+</table>
 
 > 这些图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动截图（`.github/workflows/build.yml` 的 `simulator-preview`），
-> 不是手拍的。要重新生成，手动跑一次 workflow 即可。
+> 不是手拍的。要重新生成，手动跑一次 workflow 即可；第三张里的自定义皮肤是 CI 把内置灰模的三张图当作自定义图喂进去拍出来的。
 
 ## 下载与运行
 
@@ -175,7 +183,7 @@ open LetGoRunPet.xcodeproj
 ```
 LetGoRunPet.xcodeproj   工程文件
 LetGoRunPet/            Assets、Info.plist、默认灰模 PNG
-Resources/Skins/        四套皮肤素材与 character.json（占体积最大）
+Resources/Skins/        四套内置皮肤素材与 character.json（占体积最大）；自定义皮肤在沙盒里
 ios-code/               全部 Swift 源码
   ├─ ExpStore / ExpRules       事件表 + 经验账本 + 规则
   ├─ EnergyRules / EnergyStore 活力值
@@ -194,7 +202,7 @@ docs/                   产品与需求文档、数据模型、界面截图
 - [x] 经验账本、等级派生、防刷上限
 - [x] 错题本与 1/3/7/14 日复习排程
 - [x] 地图、天气、地点收藏与路线
-- [x] 宠物皮肤、待机动画、台词、活力状态
+- [x] 宠物皮肤（内置四套 + 自定义）、待机动画、台词、活力状态
 - [x] 我的页统计、热力图、成长日志
 - [x] 本机档案与 Google 登录
 - [ ] 全量双语（目前只有 Tab 与设置页接了词表）
@@ -252,7 +260,7 @@ python3 scripts/preflight.py
 | `main` | 稳定线，只合入编译验证过的代码 |
 | `测试` | 集成分支，日常开发在这里 |
 
-> 曾经的两条实验分支已经处理掉：`实验/自定义宠物` 的自定义上传已合进 `测试`（伙伴页右上角滑杆按钮），
+> 曾经的两条实验分支已经处理掉：`实验/自定义宠物` 的自定义上传已合进 `测试`，并改成了皮肤列表里的第五套（「自定义」）；
 > `实验/动森视觉` 已删除——UI 已经按新风格重做完，那条分支留在那里只会误导。
 
 | | 负责 |
