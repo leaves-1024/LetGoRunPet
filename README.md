@@ -98,7 +98,9 @@
 </table>
 
 > 这些图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动截图（`.github/workflows/build.yml` 的 `simulator-preview`），
-> 不是手拍的。要重新生成，手动跑一次 workflow 即可；第三张里的自定义皮肤是 CI 把内置灰模的三张图当作自定义图喂进去拍出来的。
+> 不是手拍的。要重新生成，在 Actions 里手动跑一次 workflow：下拉里选拍哪一页（默认「今天」，
+> 选 `tour` 会把五个页面和每套皮肤都拍一遍），要不要录演示视频也在那儿选。
+> 第三张里的自定义皮肤是 CI 把内置灰模的三张图当作自定义图喂进去拍出来的。
 
 ## 下载与运行
 
