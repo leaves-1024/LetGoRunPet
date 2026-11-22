@@ -114,7 +114,7 @@ struct HeatmapView: View {
 
             Text(subtitleText)
                 .font(.system(size: 12, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.45))
+                .foregroundColor(Color.themeTextQuaternary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -189,7 +189,7 @@ struct HeatmapView: View {
                 ForEach(0..<7, id: \.self) { row in
                     Text(weekdayLabels[row])
                         .font(.system(size: 9, weight: .medium, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.45))
+                        .foregroundColor(Color.themeTextQuaternary)
                         .frame(width: weekdayLabelWidth, height: cellSize)
                         // 汉字字形中心比框中心低一点，上移 1pt 才和格子对得上
                         .offset(y: -1)
@@ -242,7 +242,7 @@ struct HeatmapView: View {
         if let month = monthMarks[index] {
             Text("\(month)月")
                 .font(.system(size: 9, weight: .medium, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.5))
+                .foregroundColor(Color.themeTextTertiary)
                 // 先 fixedSize 再定宽：列宽仍按格子走，文字不被截成「1…」
                 .fixedSize()
                 .frame(width: cellSize, alignment: .leading)
@@ -278,7 +278,7 @@ struct HeatmapView: View {
     // MARK: - 色阶（分位数 5 档，样本不足时退回绝对阈值）
 
     private func color(for minutes: Int, level: Int) -> Color {
-        guard minutes > 0 else { return Color.themeText.opacity(0.07) }
+        guard minutes > 0 else { return Color.themeHeatmapEmpty }
         return colorForLevel(level)
     }
 
@@ -289,7 +289,7 @@ struct HeatmapView: View {
 
             Text("少")
                 .font(.system(size: 10, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.45))
+                .foregroundColor(Color.themeTextQuaternary)
 
             ForEach(1..<5, id: \.self) { level in
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
@@ -299,7 +299,7 @@ struct HeatmapView: View {
 
             Text("多")
                 .font(.system(size: 10, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.45))
+                .foregroundColor(Color.themeTextQuaternary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("热力图图例")
@@ -386,7 +386,7 @@ struct HeatmapView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.system(size: 12, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.55))
+                .foregroundColor(Color.themeTextSecondary)
             Text("\(value) \(unit)")
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
