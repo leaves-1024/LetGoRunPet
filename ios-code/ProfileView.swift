@@ -297,17 +297,63 @@ struct ProfileView: View {
                 .foregroundColor(Color.themeText.opacity(0.75))
                 .accessibilityHidden(true)
 
-            HStack(alignment: .top, spacing: 8) {
-                tile(title: "专注", value: "\(minutes)", unit: "分钟",
-                     delta: weekDelta(current: minutes, previous: minutesBefore))
-                tile(title: "完成目标", value: "\(goals)", unit: "个",
-                     delta: weekDelta(current: goals, previous: goalsBefore))
-                tile(title: "获得经验", value: "\(expGained)", unit: "exp",
-                     delta: weekDelta(current: expGained, previous: expBefore))
-                tile(title: "连续天数", value: "\(streak)", unit: "天")
+            if isWeekEmpty {
+                // 全 0 时四个 0 并排只显得像坏数据，直接换成一个入口
+                emptyWeekBoard
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    tile(title: "专注", value: "\(minutes)", unit: "分钟",
+                         delta: weekDelta(current: minutes, previous: minutesBefore))
+                    tile(title: "完成目标", value: "\(goals)", unit: "个",
+                         delta: weekDelta(current: goals, previous: goalsBefore))
+                    tile(title: "获得经验", value: "\(expGained)", unit: "exp",
+                         delta: weekDelta(current: expGained, previous: expBefore))
+                    tile(title: "连续天数", value: "\(streak)", unit: "天")
+                }
             }
         }
         .softCard(padding: 18, cornerRadius: 24)
+    }
+
+    /// 本周三个指标全 0：看板换成入口，别摆四个 0
+    private var isWeekEmpty: Bool {
+        let days = weekDays
+        let minutes = days.reduce(0) { $0 + store.focusMinutes(on: $1) }
+        let goals = days.reduce(0) { $0 + store.completionCount(on: $1) }
+        let expGained = days.reduce(0) { $0 + store.exp.expEarned(on: $1) }
+        return minutes == 0 && goals == 0 && expGained == 0
+    }
+
+    /// 本周还剩几天（含今天）：周一 7 … 周日 1。跟着日期走，不能写死。
+    private var daysLeftInWeek: Int {
+        let weekday = Calendar.current.component(.weekday, from: Date())   // 1 = 周日 … 7 = 周六
+        return 7 - ((weekday + 5) % 7)
+    }
+
+    /// 空态：一句「还剩几天，从一段 25 分钟开始」+ 一个入口。
+    /// 空态允许一句话，只写状态和下一步，不写用法科普。
+    private var emptyWeekBoard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("这周还有 \(daysLeftInWeek) 天，从一段 25 分钟开始")
+                .font(.system(.footnote, design: .rounded))
+                .foregroundColor(Color.themeTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                router.tab = .focus
+            } label: {
+                Text("开始第一段专注")
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .foregroundColor(Color.themeCard)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.themeGreen)
+                    .cornerRadius(14)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("开始第一段专注")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     struct WeekDelta {
