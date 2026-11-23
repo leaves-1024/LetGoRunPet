@@ -5,7 +5,9 @@
     python scripts/contribution.py --out docs/贡献概览.md
 
 只读事实脊柱的表格，不重新跑 git；归属规则与 worklog.py 一致：
-账号是按下提交的人，作者按「改动落在谁的模块」推断。
+- 账号 `punsky5225-cyber`（Hang）= Hang 本人做的；
+- 账号 `leaves-1024`（Leaves）= 默认他本人，落在 Yin 的模块才记 Yin（代提交），
+  落在 Hang 的模块记 Hang（导入队友）。
 """
 
 import argparse
@@ -40,21 +42,21 @@ def main():
 
     rows = load_rows(args.spine)
     out = []
-    out.append("# 贡献概览（按文件域推定）\n")
+    out.append("# 贡献概览（按账号 + 模块归属）\n")
     out.append("> 数据来自 `docs/项目纪事-事实脊柱.md`，由 `scripts/worklog.py` 从 git 全史生成，")
-    out.append("> `scripts/contribution.py` 汇总。**账号是按下提交的人，不是作者**，")
-    out.append("> 这里的归属按「改动落在谁的模块」推断。\n")
+    out.append("> `scripts/contribution.py` 汇总。")
+    out.append("> **Hang 用自己的账号提交，一律记他本人**；只有 `leaves-1024` 的提交会出现代交：")
+    out.append("> 落在 Yin 的模块记 Yin（代提交），落在 Hang 的模块记 Hang（导入队友）。\n")
     out.append(f"- 统计范围：当前主线的 {len(rows)} 条提交\n")
-    out.append("**口径说明**：一条提交如果同时改了两个人的模块，按改动文件数最多的一侧归类，")
-    out.append("所以会有少量偏差。已知例子：活力值系统同时改了 `EnergyRules`（数据）与 `PetView`（宠物），")
-    out.append("被归到了「数据与今日专注」；成长日志同时动了经验账本与「我的页」，被归到了「地图与错题」。")
+    out.append("**口径说明**：模块先看提交信息里的 `feat(模块)` 前缀，没有再按改动文件数最多的一侧。")
+    out.append("一条提交常常同时动到别人的文件，所以模块计数天然带点偏差——")
     out.append("判断某人到底做了什么，看下面的代表提交比看计数更准。\n")
 
     for person in PEOPLE:
         subset = [r for r in rows if r["owner"] == person]
         if not subset:
             continue
-        out.append(f"## {person}（推定 {len(subset)} 条）\n")
+        out.append(f"## {person}（{len(subset)} 条）\n")
         counts = collections.Counter(r["module"] for r in subset)
         out.append("| 模块 | 提交数 |")
         out.append("|---|---|")

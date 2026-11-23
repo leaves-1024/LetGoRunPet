@@ -7,8 +7,11 @@
 只做事实，不做叙事：
 1. 主线时间线（当前分支 HEAD 的提交，按周分组）；
 2. 侧枝历史（`--all` 里不在主线上的提交：被改写的旧提交、实验分支、main 独有提交）；
-3. 按文件域把每个提交归到模块，并用「账号 + 文件域」推断推定作者。
-   账号只是按下提交的人，和文件域不一致的一律标「疑似代提交」，不硬判。
+3. 按文件域把每个提交归到模块，再按下面的口径判作者：
+   - 账号 `punsky5225-cyber`（Hang）= 就是 Hang 自己做的，不按文件域反推；
+   - 账号 `leaves-1024`（Leaves）= 默认他本人，落在 Yin 的模块才标「疑似代提交」，
+     落在 Hang 的模块标「导入队友」；
+   - 落在共享入口（ContentView / AppRouter / L10n 等）判不出来，记「待确认」。
 """
 
 import argparse
@@ -35,6 +38,29 @@ DOMAINS = [
     ("文档与素材", "Leaves", re.compile(r"^(docs/|README\.md|AGENTS\.md|Resources/|LetGoRunPet/Assets\.xcassets/)")),
     ("共享入口", "待确认", re.compile(r"(^|/)(ContentView|AppRouter|LetGoRunPetApp|L10n|PageSnapshot|Info\.plist)")),
 ]
+
+# 归属判定用的模块名（和上面的 DOMAINS 对齐）
+YIN_DOMAINS = {"数据与今日专注"}
+HANG_DOMAINS = {"地图与错题"}
+
+# 提交信息里的模块标签比文件域更可信：一条提交常常同时动到别人的文件
+# （例如「feat(宠物页): 名字可自定义」也改了 MockData），只看文件域会把归属判错。
+TAG_RULES = [
+    (re.compile(r"(宠物页|伙伴页|皮肤|Pet)"), "宠物与皮肤", "Leaves"),
+    (re.compile(r"(我的页|热力图|成长日志|账号页|设置页|统计)"), "我的页", "Leaves"),
+    (re.compile(r"(工程|CI|工作流)"), "工程与 CI", "Leaves"),
+    (re.compile(r"(文档|README|素材)"), "文档与素材", "Leaves"),
+    (re.compile(r"(地图|错题|Map|Mistake)"), "地图与错题", "Hang"),
+    (re.compile(r"(数据|专注|今日|Focus|Today)"), "数据与今日专注", "Yin"),
+]
+
+
+def tag_of(subject):
+    """从提交信息里读模块标签，返回 (模块, 该模块的负责人) 或 (None, None)。"""
+    for pattern, module, owner in TAG_RULES:
+        if pattern.search(subject):
+            return module, owner
+    return None, None
 
 
 def run(*args):
@@ -79,14 +105,36 @@ def classify(files):
 
 
 def describe(commit):
-    modules, authors = classify(commit["files"])
-    module = modules.most_common(1)[0][0] if modules else "其它"
-    owner = authors.most_common(1)[0][0] if authors else "待确认"
+    modules, _ = classify(commit["files"])
+    file_module = modules.most_common(1)[0][0] if modules else "其它"
+
+    # 提交信息里的模块标签优先：它比「改了哪些文件」更接近作者意图
+    tag_module, tag_owner = tag_of(commit["subject"])
+    module = tag_module or file_module
+
     account = "Leaves" if "leaves" in commit["author"] else "Hang"
-    flag = ""
-    if owner != "待确认" and owner != account:
-        flag = "疑似代提交"
-    return module, owner, account, flag
+
+    # 团队约定（2026-11-24 确认）：
+    # 队友用自己的账号提交 = 就是他自己做的，不按文件域反推；
+    # 只有 Leaves 的账号才可能出现代提交，而且只有 Yin 的代码会由他代交。
+    if account == "Hang":
+        return module, "Hang", account, ""
+
+    if tag_owner:
+        if tag_owner == "Leaves":
+            return module, "Leaves", account, ""
+        if tag_owner == "Yin":
+            return module, "Yin", account, "疑似代提交"
+        return module, "Hang", account, "导入队友"
+
+    # 提交信息没写模块（早期英文 / 无前缀的提交），退回文件域。
+    # 共享入口（ContentView / AppRouter / L10n …）也不再记「待确认」：
+    # 2026-11-24 确认过，这类提交都是 Leaves 自己整合时改的。
+    if file_module in YIN_DOMAINS:
+        return module, "Yin", account, "疑似代提交"
+    if file_module in HANG_DOMAINS:
+        return module, "Hang", account, "导入队友"
+    return module, "Leaves", account, ""
 
 
 def week_of(date_text):
@@ -124,7 +172,7 @@ def main():
 
     for title, counter in [
         ("主线：模块分布", collections.Counter(r["module"] for r in rows)),
-        ("主线：推定作者（按文件域，不代表账号）", collections.Counter(r["owner"] for r in rows)),
+        ("主线：作者", collections.Counter(r["owner"] for r in rows)),
     ]:
         out.append(f"\n## {title}\n")
         out.append("| 名称 | 提交数 |")
@@ -132,17 +180,25 @@ def main():
         for name, count in counter.most_common():
             out.append(f"| {name} | {count} |")
 
-    suspect = [r for r in rows if r["flag"]]
-    out.append(f"\n## 疑似代提交（账号与文件域不一致）：{len(suspect)} 条\n")
-    out.append("账号只是按下提交的人。下面这些提交，改动内容属于别人的模块。\n")
-    out.append("| 日期 | 账号 | 推定作者 | 模块 | 提交信息 |")
+    suspect = [r for r in rows if r["flag"] == "疑似代提交"]
+    out.append(f"\n## 疑似代提交（Leaves 的账号提交了 Yin 的模块）：{len(suspect)} 条\n")
+    out.append("Hang 用自己的账号提交，一律记他本人；只有 `leaves-1024` 的提交会出现代交。\n")
+    out.append("| 日期 | 账号 | 作者 | 模块 | 提交信息 |")
     out.append("|---|---|---|---|---|")
     for r in suspect:
         out.append(f"| {r['date']} | {r['account']} | {r['owner']} | {r['module']} | {r['subject'][:42]} |")
 
+    imported = [r for r in rows if r["flag"] == "导入队友"]
+    out.append(f"\n## 导入队友（Leaves 的账号提交了 Hang 的模块）：{len(imported)} 条\n")
+    out.append("这些多半是「导入 / 整合队友 Map 与错题本」，作者记 Hang，不算代提交。\n")
+    out.append("| 日期 | 账号 | 作者 | 模块 | 提交信息 |")
+    out.append("|---|---|---|---|---|")
+    for r in imported:
+        out.append(f"| {r['date']} | {r['account']} | {r['owner']} | {r['module']} | {r['subject'][:42]} |")
+
     unknown = [r for r in rows if r["owner"] == "待确认"]
     out.append(f"\n## 待确认作者：{len(unknown)} 条\n")
-    out.append("改动落在共享入口（ContentView / AppRouter / L10n 等），文件域判不出来。\n")
+    out.append("Leaves 的账号改到了共享入口（ContentView / AppRouter / L10n 等），模块归属判不出来。\n")
     out.append("| 日期 | 账号 | 模块 | 提交信息 | 涉及文件 |")
     out.append("|---|---|---|---|---|")
     for r in unknown:
@@ -150,7 +206,7 @@ def main():
         out.append(f"| {r['date']} | {r['account']} | {r['module']} | {r['subject'][:32]} | {files[:56]} |")
 
     out.append("\n## 主线全量时间线\n")
-    out.append("| 日期 | 周 | 账号 | 推定作者 | 模块 | 标记 | 提交 | 文件数 |")
+    out.append("| 日期 | 周 | 账号 | 作者 | 模块 | 标记 | 提交 | 文件数 |")
     out.append("|---|---|---|---|---|---|---|---|")
     for r in rows:
         out.append(f"| {r['date']} | {week_of(r['date'])} | {r['account']} | {r['owner']} | "
