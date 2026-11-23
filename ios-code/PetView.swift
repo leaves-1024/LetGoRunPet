@@ -115,6 +115,7 @@ struct BubbleTailShape: Shape {
 
 struct PetView: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject private var router: AppRouter
     @ObservedObject private var energy = EnergyStore.shared
 
     /// 当前皮肤 id（新键）
@@ -348,6 +349,11 @@ struct PetView: View {
                     .cornerRadius(14)
             }
 
+            // 今天还没一起专注过：把「宠物」和「专注」连起来。有专注就不再出现，也不留空位
+            if store.exp.todayRealMinutes == 0 {
+                focusInvite
+            }
+
             expCard
 
             Spacer(minLength: 24)
@@ -565,6 +571,45 @@ struct PetView: View {
     }
 
     // MARK: - 经验值
+
+    /// 今天还没专注过时的一个入口：点它切到专注页。
+    /// 样式逐项对齐 `PetCustomizeSheet.customizeRow`（44×44 图标底、.body/.caption、13pt 箭头），
+    /// 不在这里另发明一套行样式。
+    /// 只切 Tab、不直接起计时：默认时长 / 暂停 / 离开结算都在 FocusView 自己的状态机里。
+    private var focusInvite: some View {
+        Button {
+            router.tab = .focus
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "timer")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(Color.themeGreen)
+                    .frame(width: 44, height: 44)
+                    .background(Color.themeBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("今天还没一起专注过")
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .foregroundColor(Color.themeText)
+
+                    Text("点一下去定 25 分钟")
+                        .font(.system(.caption, design: .rounded))
+                        .foregroundColor(Color.themeTextSecondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color.themeChevron)
+            }
+            .softCard(padding: 14, cornerRadius: 18)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("今天还没一起专注过，去专注页")
+        .accessibilityAddTraits(.isButton)
+    }
 
     private var expCard: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1372,5 +1417,6 @@ struct PetView_Previews: PreviewProvider {
     static var previews: some View {
         PetView()
             .environmentObject(AppStore())
+            .environmentObject(AppRouter())
     }
 }
