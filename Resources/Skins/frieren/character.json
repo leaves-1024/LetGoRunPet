@@ -5,10 +5,10 @@
   "source": "bundle",
   "dir": "Skins/frieren",
   "body": "body.png",
-  "headNormal": "merged_head1.png",
-  "headPressed": "merged_head2.png",
-  "headBlink": "merged_head3.png",
-  "headPet": "merged_head5.png",
+  "headNormal": "head1.png",
+  "headPressed": "head2.png",
+  "headBlink": "head3.png",
+  "headPet": "head5.png",
   "tuning": {
     "bodyScale": 1.0,
     "bodyOffset": [
@@ -26,5 +26,22 @@
       -49
     ]
   },
-  "thumb": "thumb.png"
+  "thumb": "thumb.png",
+  "layers": [
+    {
+      "image": "back.png",
+      "z": 0,
+      "motion": "none"
+    },
+    {
+      "image": "body.png",
+      "z": 1,
+      "motion": "breathe"
+    },
+    {
+      "image": "head1.png",
+      "z": 2,
+      "motion": "headFollow"
+    }
+  ]
 }
