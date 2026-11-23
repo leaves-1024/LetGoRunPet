@@ -17,16 +17,27 @@ struct GrowthLogView: View {
 
     private var calendar: Calendar { Calendar.current }
 
+    /// 按来源筛。nil = 全部
+    @State private var sourceFilter: ExpSource?
+
     private var startDate: Date {
         calendar.date(byAdding: .day, value: -(windowDays - 1),
                       to: calendar.startOfDay(for: Date())) ?? Date()
     }
 
+    /// 窗口内全部账本，不管筛选
+    private var windowRecords: [ExpAwardRecord] {
+        exp.database.ledger.filter { $0.at >= startDate }
+    }
+
+    /// 过完筛选的账本：列表和汇总都只认这一份，数字才和看到的一致
+    private var filteredRecords: [ExpAwardRecord] {
+        windowRecords.filter { sourceFilter == nil || sourceFilter == $0.source }
+    }
+
     /// 窗口内的账本，按天分组、天内按时间倒序
     private var groups: [DayGroup] {
-        let records = exp.database.ledger.filter { $0.at >= startDate }
-
-        let byDay = Dictionary(grouping: records) { calendar.startOfDay(for: $0.at) }
+        let byDay = Dictionary(grouping: filteredRecords) { calendar.startOfDay(for: $0.at) }
 
         return byDay
             .map { day, items in
@@ -46,15 +57,20 @@ struct GrowthLogView: View {
             ZStack {
                 Color.themeBg.ignoresSafeArea()
 
-                if groups.isEmpty {
+                if windowRecords.isEmpty {
                     emptyState
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 16) {
+                            filterChips
                             summaryCard
 
-                            ForEach(groups) { group in
-                                dayCard(group)
+                            if groups.isEmpty {
+                                filteredEmpty
+                            } else {
+                                ForEach(groups) { group in
+                                    dayCard(group)
+                                }
                             }
                         }
                         .padding(20)
@@ -73,6 +89,67 @@ struct GrowthLogView: View {
         }
     }
 
+    // MARK: - 来源筛选
+
+    /// 用下标遍历：`ExpSource?` 当 id 不好使，顺序又是固定的
+    private var filterOptions: [ExpSource?] { [nil, .focus, .goal, .review, .task] }
+
+    private func filterTitle(_ source: ExpSource?) -> String {
+        guard let source = source else { return "全部" }
+        switch source {
+        case .focus:  return "专注"
+        case .goal:   return "目标"
+        case .review: return "复习"
+        case .task:   return "任务"
+        }
+    }
+
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(filterOptions.indices, id: \.self) { index in
+                    let option = filterOptions[index]
+                    chip(title: filterTitle(option), selected: sourceFilter == option) {
+                        sourceFilter = option
+                    }
+                }
+            }
+            .padding(.horizontal, 1)
+        }
+    }
+
+    private func chip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(.caption, design: .rounded).weight(.semibold))
+                .foregroundColor(selected ? Color.themeCard : Color.themeText.opacity(0.7))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(selected ? Color.themeGreen : Color.themeCard))
+                .overlay(
+                    Capsule().stroke(selected ? Color.clear : Color.themeBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    /// 有数据、但这一档没数据：说清是「筛掉了」，并给一条退回去的路
+    private var filteredEmpty: some View {
+        VStack(spacing: 8) {
+            Text("近 \(windowDays) 天没有「\(filterTitle(sourceFilter))」的经验")
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeText.opacity(0.7))
+
+            Button("看全部") { sourceFilter = nil }
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .foregroundColor(Color.themeGreen)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+
     // MARK: - 汇总
 
     private var summaryCard: some View {
@@ -80,7 +157,7 @@ struct GrowthLogView: View {
             Text("🌱")
                 .font(.system(size: 26))
 
-            Text("近 \(windowDays) 天 · \(totalExp) exp")
+            Text(summaryText)
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText)
 
@@ -97,7 +174,13 @@ struct GrowthLogView: View {
         .cardSurface()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("成长汇总")
-        .accessibilityValue("近 \(windowDays) 天共 \(totalExp) 经验，当前等级 \(exp.levelInfo.level) 级")
+        .accessibilityValue("\(summaryText)，当前等级 \(exp.levelInfo.level) 级")
+    }
+
+    /// 筛了来源就把「什么来源」写进汇总，否则数字会莫名变小
+    private var summaryText: String {
+        guard sourceFilter != nil else { return "近 \(windowDays) 天 · \(totalExp) exp" }
+        return "近 \(windowDays) 天 · \(filterTitle(sourceFilter)) · \(totalExp) exp"
     }
 
     // MARK: - 每天一张卡
