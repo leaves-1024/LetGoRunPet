@@ -313,14 +313,18 @@ struct ProfileView: View {
         /// VoiceOver 用的说法：↑18% → 比上周上升 18%
         var spokenText: String {
             if text == "持平" { return "与上周持平" }
+            if text == "新增" { return "上周没有记录，本周新增" }
             let percent = text.dropFirst()
             return isUp ? "比上周上升 \(percent)" : "比上周下降 \(percent)"
         }
     }
 
-    /// 和上周比：上周没有数据就不显示，避免出现「+∞%」这种没意义的东西
+    /// 和上周比。上周有数就算百分比；上周是 0 而本周有数，说「新增」而不是什么都不显示
+    /// （0 → 45 分钟正是最该被看见的一次进步，可惜百分比算不出来）。
     private func weekDelta(current: Int, previous: Int) -> WeekDelta? {
-        guard previous > 0 else { return nil }
+        if previous == 0 {
+            return current > 0 ? WeekDelta(text: "新增", isUp: true) : nil
+        }
         guard previous != current else { return WeekDelta(text: "持平", isUp: true) }
         let change = Int((Double(current - previous) / Double(previous) * 100).rounded())
         guard change != 0 else { return WeekDelta(text: "持平", isUp: true) }

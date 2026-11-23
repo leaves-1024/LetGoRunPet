@@ -19,8 +19,11 @@ import SwiftUI
 struct HeatmapView: View {
     @ObservedObject var exp = ExpStore.shared
 
-    /// 固定铺满 16 周（≈4 个月）：格子小了，整块刚好填满一张卡
+    /// 一屏铺满 16 周（≈4 个月）：格子小了，整块刚好填满一张卡
     private let weekCount = 16
+
+    /// 往回翻了几屏。0 = 最近 16 周，1 = 再往前 16 周，依此类推。
+    @State private var pageOffset = 0
 
     @State private var selectedDay: Date?
 
@@ -39,7 +42,17 @@ struct HeatmapView: View {
     private var currentWeekStart: Date { weekStart(of: today) }
 
     private var windowStart: Date {
-        calendar.date(byAdding: .weekOfYear, value: -(weekCount - 1), to: currentWeekStart) ?? currentWeekStart
+        let weeksBack = weekCount - 1 + pageOffset * weekCount
+        return calendar.date(byAdding: .weekOfYear, value: -weeksBack, to: currentWeekStart) ?? currentWeekStart
+    }
+
+    /// 最远能翻几屏：按最早一条记录算，没有记录就不给翻（免得翻进空历史）
+    private var maxPageOffset: Int {
+        guard let earliest = exp.database.sessions.map(\.startedAt).min() else { return 0 }
+        let weeks = calendar.dateComponents([.weekOfYear],
+                                            from: weekStart(of: earliest),
+                                            to: currentWeekStart).weekOfYear ?? 0
+        return max(0, weeks / weekCount)
     }
 
     /// 列 = 周；每列 7 个位置，周一到周日；未来日期为 nil
@@ -96,9 +109,14 @@ struct HeatmapView: View {
         return VStack(alignment: .leading, spacing: 12) {
             header
             grid(data)
+                .gesture(pageGesture)
             legend
         }
         .softCard(cornerRadius: 24)
+        .onChange(of: maxPageOffset) { newValue in
+            // 数据被清空 / 变少时，别把用户留在翻不回去的空屏上
+            if pageOffset > newValue { pageOffset = newValue }
+        }
         .sheet(item: selectedDayBinding) { day in
             dayDetail(day)
         }
@@ -108,15 +126,71 @@ struct HeatmapView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("专注热力图")
-                .font(.system(.headline, design: .rounded).weight(.bold))
-                .foregroundColor(Color.themeText)
+            HStack(spacing: 8) {
+                Text("专注热力图")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Spacer(minLength: 0)
+
+                // 只有往回翻得动的时候才出现箭头：没有更早的数据就别放个按不动的钮
+                if maxPageOffset > 0 {
+                    pageButton(systemName: "chevron.left",
+                               label: "看更早的 \(weekCount) 周",
+                               enabled: pageOffset < maxPageOffset,
+                               action: goEarlier)
+                    pageButton(systemName: "chevron.right",
+                               label: "看更近的 \(weekCount) 周",
+                               enabled: pageOffset > 0,
+                               action: goLater)
+                }
+            }
 
             Text(subtitleText)
                 .font(.system(size: 12, design: .rounded))
                 .foregroundColor(Color.themeTextQuaternary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func pageButton(systemName: String,
+                            label: String,
+                            enabled: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(enabled ? Color.themeTextSecondary : Color.themeTextQuaternary)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.themeBg))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+
+    private func goEarlier() {
+        guard pageOffset < maxPageOffset else { return }
+        pageOffset += 1
+    }
+
+    private func goLater() {
+        guard pageOffset > 0 else { return }
+        pageOffset -= 1
+    }
+
+    /// 左右滑：左滑看更早，右滑看更近。纵向滑动交给外层 ScrollView，不抢。
+    private var pageGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height),
+                      abs(value.translation.width) > 40 else { return }
+                if value.translation.width < 0 {
+                    goEarlier()
+                } else {
+                    goLater()
+                }
+            }
     }
 
     /// 有数据就说一句事实，没数据就说怎么亮格
@@ -140,7 +214,8 @@ struct HeatmapView: View {
         let activeDays = gridData.sortedNonZero.count
 
         guard total > 0 else {
-            return "还没有专注记录，专注满 6 分钟就会亮一格"
+            // 翻到更早的屏里没记录，别说成「还没有专注记录」——那是在说全 App 没数据
+            return pageOffset > 0 ? "这段时间没有专注记录" : "还没有专注记录，专注满 6 分钟就会亮一格"
         }
         guard activeDays >= 3 else {
             return "再攒几天，才看得出你的专注节奏"
