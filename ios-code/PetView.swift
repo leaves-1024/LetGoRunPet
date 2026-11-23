@@ -162,6 +162,8 @@ struct PetView: View {
     @AppStorage("pet.lastSeenLevel") private var lastSeenLevel: Int = 1
     /// 本次启动是否攒了一句「刚刚升级」
     @State private var pendingLevelUp = false
+    /// 升级时头顶那圈星光（只放一次，不循环）
+    @State private var showLevelUpSparkle = false
     /// 连点计数（判断 3 连击）
     @State private var bodyTapCount = 0
     @State private var lastBodyTapAt: Date = .distantPast
@@ -212,16 +214,26 @@ struct PetView: View {
             prepareAbsenceRecord()
             lastLedgerCount = store.exp.database.ledger.count
 
-            // 等级比上次看到的高，就攒一句「升级了」，下次点它时说
+            // 等级比上次看到的高：当场给一次反馈（触感 + 星光 + 一句台词），
+            // 不再等用户点它 —— 升级这件事本身就是要主动说的，且只放一次。
             if store.pet.level > lastSeenLevel {
                 pendingLevelUp = true
+                playLevelUpFeedback()
             }
             lastSeenLevel = store.pet.level
 
             // 活力是懒加载的：把离开这段时间的自然回归补上
             energy.settleIfNeeded()
             // 状态台词每次启动只说一次，来回切 Tab 不再重复
-            if !hasSpokenEnergyLine {
+            if pendingLevelUp {
+                // 升级优先：这次启动只说升级那一句，活力台词让位
+                pendingLevelUp = false
+                hasSpokenEnergyLine = true
+                let line = PetLines.justLeveledUp(excluding: lastSpokenLine)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    if bubbleText == nil { presentBubble(line) }
+                }
+            } else if !hasSpokenEnergyLine {
                 hasSpokenEnergyLine = true
                 let line = PetLines.energy(tier: energy.tier, excluding: lastSpokenLine)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
@@ -239,6 +251,10 @@ struct PetView: View {
             // 截图用：`-openSkinPicker` 打开皮肤列表，拍五套皮肤的选择器
             if ProcessInfo.processInfo.arguments.contains("-openSkinPicker") {
                 showSkinPicker = true
+            }
+            // 自测用：不用真去攒经验，直接放一遍升级反馈（星光 + 触感）
+            if ProcessInfo.processInfo.arguments.contains("-forceLevelUp") {
+                playLevelUpFeedback()
             }
             PageSnapshot.exportIfRequested(
                 ZStack {
@@ -387,8 +403,30 @@ struct PetView: View {
                 .allowsHitTesting(false)
                 .accessibilityLabel("有点困")
             }
+
+            // 升级：头顶亮一圈星光（一次性，不循环）
+            levelUpSparkles
+                .offset(y: -40)
         }
         .frame(width: 300, height: 320)
+    }
+
+    /// 升级用的星光：六个点从中心散开一次。`allowsHitTesting(false)` 保证不挡摸头手势。
+    private var levelUpSparkles: some View {
+        ZStack {
+            ForEach(0..<6, id: \.self) { index in
+                let angle = Double(index) * .pi / 3
+                Image(systemName: "sparkle")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color.themeYellow)
+                    .offset(x: CGFloat(cos(angle)) * (showLevelUpSparkle ? 62 : 12),
+                            y: CGFloat(sin(angle)) * (showLevelUpSparkle ? 44 : 10))
+                    .opacity(showLevelUpSparkle ? 1 : 0)
+                    .scaleEffect(showLevelUpSparkle ? 1 : 0.45)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// 活力带来的环境氛围：高时暖光，低时略暗，中间不加任何东西
@@ -835,6 +873,25 @@ struct PetView: View {
         }
     }
 
+
+    // MARK: - 升级反馈
+
+    /// 升级时的一次性反馈：成功触感 + 头顶星光散开一次。
+    /// 不弹窗、不循环、不重放；下一次升等才会再触发。
+    private func playLevelUpFeedback() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+
+        showLevelUpSparkle = false
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) {
+            showLevelUpSparkle = true
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+            withAnimation(.easeOut(duration: 0.45)) {
+                showLevelUpSparkle = false
+            }
+        }
+    }
 
     // MARK: - 断签
 
