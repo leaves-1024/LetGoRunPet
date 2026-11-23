@@ -1011,7 +1011,7 @@ struct PetCustomizeSheet: View {
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText)
                 Spacer()
-                Text(String(format: "%.2f×", record?.scale ?? 1))
+                Text(String(format: "%.2f×", Double(record?.scale ?? 1)))
                     .font(.system(.caption, design: .rounded).weight(.medium))
                     .monospacedDigit()
                     .foregroundColor(Color.themeTextSecondary)
@@ -1126,7 +1126,7 @@ struct PetCustomizeSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("删除这套皮肤")
-            .confirmationDialog("删除「\(record?.name ?? "这套皮肤")」？",
+            .confirmationDialog(deleteTitle,
                                 isPresented: $showDeleteConfirm,
                                 titleVisibility: .visible) {
                 Button("删除", role: .destructive) {
@@ -1142,6 +1142,11 @@ struct PetCustomizeSheet: View {
     }
 
     // MARK: - 工具
+
+    private var deleteTitle: String {
+        let name = record?.name ?? "这套皮肤"
+        return "删除「\(name)」？"
+    }
 
     private func commitName(force: Bool = false) {
         guard let current = record else { return }

@@ -256,10 +256,10 @@ final class CustomSkinLibrary: ObservableObject {
 
     private func persist() {
         UserDefaults.standard.set(activeID, forKey: Self.activeKey)
-        Self.persist(items)
+        Self.saveToDefaults(items)
     }
 
-    private static func persist(_ items: [CustomSkinRecord]) {
+    private static func saveToDefaults(_ items: [CustomSkinRecord]) {
         guard let data = try? JSONEncoder().encode(items) else { return }
         UserDefaults.standard.set(data, forKey: storageKey)
     }
@@ -284,7 +284,7 @@ final class CustomSkinLibrary: ObservableObject {
         defaults.removeObject(forKey: legacyBodyKey)
         defaults.removeObject(forKey: legacyHeadNormalKey)
         defaults.removeObject(forKey: legacyHeadClickKey)
-        persist(migrated)
+        saveToDefaults(migrated)
         defaults.set("default", forKey: activeKey)
         return migrated
     }
@@ -532,7 +532,7 @@ final class SkinCatalog: ObservableObject {
 
     /// 内置 + 每套自定义皮肤。自定义永远排在后面，顺序就是记录的创建顺序。
     var skins: [SkinDefinition] {
-        builtinSkins + CustomSkinLibrary.shared.items.map(Self.customDefinition(for:))
+        builtinSkins + CustomSkinLibrary.shared.items.map { Self.customDefinition(for: $0) }
     }
 
     private var currentID: String?
