@@ -17,10 +17,17 @@ struct LetGoRunPetApp: App {
         // 截图用：`-seedCustomSkin` 把内置灰模的三张图写成「自定义」皮肤，
         // 这样 CI 不用真的去相册选图，也能拍到自定义皮肤在跑。
         if args.contains("-seedCustomSkin") {
-            CustomSkinStore.shared.seedFromDefaultPet()
+            CustomSkinLibrary.shared.seedFromDefaultPet()
         }
         if let index = args.firstIndex(of: "-forceSkin"), index + 1 < args.count {
-            UserDefaults.standard.set(args[index + 1], forKey: "selectedSkinID")
+            var id = args[index + 1]
+            // 截图脚本里还写着 `-forceSkin custom`：自定义皮肤现在每套一个 id，
+            // 认成「当前那套自定义皮肤」，否则会静默回落到橘猫。
+            if id == "custom" {
+                id = CustomSkinLibrary.shared.activeRecord
+                    .map { SkinCatalog.customSkinID(recordID: $0.id) } ?? id
+            }
+            UserDefaults.standard.set(id, forKey: "selectedSkinID")
         }
         #endif
     }
