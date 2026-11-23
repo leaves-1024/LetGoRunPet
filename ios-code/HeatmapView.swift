@@ -109,7 +109,9 @@ struct HeatmapView: View {
         return VStack(alignment: .leading, spacing: 12) {
             header
             grid(data)
-                .gesture(pageGesture)
+                // 必须 simultaneousGesture：普通 .gesture 会把这个子视图的纵向拖动也吃掉，
+                // 手指落在卡片上就滚不动页面了。翻页那一侧已经用 |dx|>|dy| 挡掉纵向手势。
+                .simultaneousGesture(pageGesture)
             legend
         }
         .softCard(cornerRadius: 24)
@@ -138,11 +140,11 @@ struct HeatmapView: View {
                     pageButton(systemName: "chevron.left",
                                label: "看更早的 \(weekCount) 周",
                                enabled: pageOffset < maxPageOffset,
-                               action: goEarlier)
+                               action: { goEarlier() })
                     pageButton(systemName: "chevron.right",
                                label: "看更近的 \(weekCount) 周",
                                enabled: pageOffset > 0,
-                               action: goLater)
+                               action: { goLater() })
                 }
             }
 

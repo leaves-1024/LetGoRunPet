@@ -18,7 +18,7 @@ struct GrowthLogView: View {
     private var calendar: Calendar { Calendar.current }
 
     /// 按来源筛。nil = 全部
-    @State private var sourceFilter: ExpSource?
+    @State private var sourceFilter: ExpSource? = nil
 
     private var startDate: Date {
         calendar.date(byAdding: .day, value: -(windowDays - 1),
