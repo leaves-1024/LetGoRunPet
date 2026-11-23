@@ -50,8 +50,9 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15
     timeout-minutes: 25
-    # 即使失败也不把整条流水线判死：它只是参考，不是合并门槛
-    continue-on-error: true
+    # 失败就是失败：以前吞掉，编译错误在 Actions 里也显示绿，
+    # 而这里没有 Mac 可本地编译，绿了等于没验过。
+    continue-on-error: false
 
     steps:
       - name: Checkout
@@ -86,7 +87,8 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15
     timeout-minutes: 30
-    continue-on-error: true
+    # 同上：启动失败 / 截图失败都要红，否则「能启动」等于没验
+    continue-on-error: false
 
     steps:
       - name: Checkout
