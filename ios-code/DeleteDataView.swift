@@ -120,10 +120,14 @@ struct DeleteDataView: View {
         // 6. 地图收藏（存在 UserDefaults 的一个数组里）
         UserDefaults.standard.removeObject(forKey: "letgorunpet.map.favourites.v1")
 
-        // 7. 自定义宠物图片：Document/PetCustom 下的三张 jpg
-        deleteCustomPetImages()
+        // 7. 自定义宠物图片：记录、图和 UserDefaults 键一起清
+        //    （以前只删 PetCustom 目录和三条旧键，留着记录就会出现一堆空壳皮肤）
+        CustomSkinLibrary.shared.deleteAll()
 
-        // 8. 留在 UserDefaults 里的其余状态
+        // 8. 本机备份：留着就能从备份恢复回来，和「不可恢复」矛盾
+        BackupService.shared.deleteAll()
+
+        // 9. 留在 UserDefaults 里的其余状态
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: "todayCompletedGoals")   // 旧版今日计数
         defaults.removeObject(forKey: "lastCompletedDate")
@@ -131,21 +135,7 @@ struct DeleteDataView: View {
         defaults.removeObject(forKey: "lastOpenDate")          // 断签检测，不清会让宠物以为你离开过
         defaults.removeObject(forKey: "selectedSkinID")        // 皮肤选择回到出厂
         defaults.removeObject(forKey: "selectedDefaultSkin")
-        defaults.removeObject(forKey: "customBodyPath")        // 自定义图片路径
-        defaults.removeObject(forKey: "customHeadNormalPath")
-        defaults.removeObject(forKey: "customHeadClickPath")
 
         dismiss()
-    }
-
-    /// 删掉「自定义宠物」存进沙盒的三张图。
-    /// 这个功能目前在 PetView 里是关掉的，但用户以前存过的图也要一起清。
-    private func deleteCustomPetImages() {
-        let fileManager = FileManager.default
-        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return
-        }
-        let directory = documents.appendingPathComponent("PetCustom", isDirectory: true)
-        try? fileManager.removeItem(at: directory)
     }
 }

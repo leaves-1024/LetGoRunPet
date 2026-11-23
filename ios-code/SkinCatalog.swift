@@ -236,6 +236,16 @@ final class CustomSkinLibrary: ObservableObject {
         }
     }
 
+    /// 「删除我的数据」用：连记录、图片、两份 UserDefaults 键一起清。
+    /// 只清路径不清记录会留下「有记录但没图」的空壳，列表里全变成「点这里上传」。
+    func deleteAll() {
+        try? FileManager.default.removeItem(at: Self.directory)
+        items = []
+        activeID = ""
+        UserDefaults.standard.removeObject(forKey: Self.storageKey)
+        UserDefaults.standard.removeObject(forKey: Self.activeKey)
+    }
+
     /// 清空这一套的三张图：删文件 + 清路径，回到「未上传」，记录本身留着
     func clear(_ id: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
