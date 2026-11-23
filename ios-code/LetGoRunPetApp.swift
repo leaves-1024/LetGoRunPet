@@ -19,6 +19,13 @@ struct LetGoRunPetApp: App {
         if args.contains("-seedCustomSkin") {
             CustomSkinLibrary.shared.seedFromDefaultPet()
         }
+        if let index = args.firstIndex(of: "-forceBackup"), index + 1 < args.count,
+           let times = Int(args[index + 1]) {
+            // 自测用：`-forceBackup 9` 连备 9 份，验证「最多留 7 份」不用真攒 7 天
+            for _ in 0..<max(1, times) {
+                try? BackupService.shared.backupNow()
+            }
+        }
         if let index = args.firstIndex(of: "-forceSkin"), index + 1 < args.count {
             var id = args[index + 1]
             // 截图脚本里还写着 `-forceSkin custom`：自定义皮肤现在每套一个 id，
@@ -59,6 +66,10 @@ struct RootView: View {
             }
             .onChange(of: appTheme) { newValue in
                 ThemeManager.shared.apply(newValue)
+            }
+            .onAppear {
+                // 每天自动备一份本机备份：救手滑删数据，不救卸载（卸载会连 Documents 一起删）
+                BackupService.shared.backupIfNeededToday()
             }
             .onAppear {
                 #if DEBUG

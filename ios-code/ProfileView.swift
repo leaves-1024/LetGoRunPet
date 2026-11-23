@@ -24,6 +24,7 @@ struct ProfileView: View {
 
     @State private var showGrowthLog = false
     @State private var showDeleteData = false
+    @State private var showBackup = false
     @State private var exportedURL: URL?
     @State private var showShare = false
     @State private var showingImporter = false
@@ -58,6 +59,9 @@ struct ProfileView: View {
             }
             .sheet(isPresented: $showDeleteData) {
                 DeleteDataView()
+            }
+            .sheet(isPresented: $showBackup) {
+                BackupView()
             }
             .sheet(isPresented: $showShare) {
                 if let exportedURL {
@@ -434,6 +438,12 @@ struct ProfileView: View {
 
             row(icon: "square.and.arrow.down", title: "导入数据") {
                 showingImporter = true
+            }
+
+            divider
+
+            row(icon: "clock.arrow.circlepath", title: "本机备份") {
+                showBackup = true
             }
 
             divider
