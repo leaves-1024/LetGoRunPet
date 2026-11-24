@@ -202,7 +202,11 @@ struct HeatmapView: View {
     private var hourMinutes: [Int] {
         var hours = [Int](repeating: 0, count: 24)
         let start = windowStart
-        for session in exp.database.sessions where session.kind == .focus && session.startedAt >= start {
+        // 必须有上界：翻到更早的屏时，只有下界会把最近 16 周的数据也算进来，
+        // 于是网格全灰却还报「黄金时段」，而「这段时间没有专注记录」永远出不来。
+        let end = calendar.date(byAdding: .weekOfYear, value: weekCount, to: start) ?? .distantFuture
+        for session in exp.database.sessions
+        where session.kind == .focus && session.startedAt >= start && session.startedAt < end {
             let hour = calendar.component(.hour, from: session.startedAt)
             hours[max(0, min(23, hour))] += session.realMinutes
         }
@@ -224,13 +228,13 @@ struct HeatmapView: View {
         }
 
         // A. 连续 2–3 小时合计 ≥ 30% → 黄金时段
-        var bestWindow: (start: Int, percent: Double)?
+        var bestWindow: (start: Int, width: Int, percent: Double)?
         for width in [3, 2] {
             for start in 0...(24 - width) {
                 let sum = hours[start..<(start + width)].reduce(0, +)
                 let percent = Double(sum) / Double(total)
                 if percent >= 0.30 && (bestWindow == nil || percent > bestWindow!.percent) {
-                    bestWindow = (start, percent)
+                    bestWindow = (start, width, percent)
                 }
             }
             if bestWindow != nil { break }
@@ -246,7 +250,8 @@ struct HeatmapView: View {
         }
 
         if let window = bestWindow {
-            return "黄金时段 \(window.start)–\(window.start + 2) 点 · 占 \(Int((window.percent * 100).rounded()))%"
+            // 窗口是 start 起连续 width 小时，所以最后一小时是 start+width-1
+            return "黄金时段 \(window.start)–\(window.start + window.width - 1) 点 · 占 \(Int((window.percent * 100).rounded()))%"
         } else if let hour = bestHour {
             return "\(hour.hour) 点最常专注 · 占 \(Int((hour.percent * 100).rounded()))%"
         } else {
