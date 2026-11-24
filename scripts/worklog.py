@@ -129,6 +129,34 @@ def classify(files):
     return modules, authors
 
 
+def file_owner(path):
+    """这个文件归谁的页面。只用来标「地盘」，不代表改动归属。"""
+    for name, owner, pattern in DOMAINS:
+        if pattern.search(path):
+            return name, owner
+    return "其它", "待确认"
+
+
+def file_table(rows):
+    """按文件统计：首次提交者 + 被谁各改了多少次。
+
+    为什么要分开算：文件归谁是一回事，谁真的动了手是另一回事。
+    例如 Yin 的专注页，Hang 可能帮他改过一版——那次改动记 Hang，不记 Yin。
+    """
+    stats = {}
+    for r in rows:                      # rows 已按时间升序
+        for path in r["files"]:
+            if not path.endswith(".swift"):
+                continue
+            entry = stats.get(path)
+            if entry is None:
+                entry = {"creator": r["owner"], "first": r["date"],
+                         "by": collections.Counter()}
+                stats[path] = entry
+            entry["by"][r["owner"]] += 1
+    return stats
+
+
 def describe(commit):
     modules, _ = classify(commit["files"])
     file_module = modules.most_common(1)[0][0] if modules else "其它"
@@ -208,6 +236,38 @@ def main():
     out.append("|---|---|")
     for week, count in sorted(by_week.items()):
         out.append(f"| {week} | {count} |")
+
+    # ---- 按文件：谁的地盘 vs 谁动的手 ----
+    files = file_table(rows)
+    out.append("\n## 按文件：地盘归谁、被谁改了多少次\n")
+    out.append("**「地盘」和「改动」是两件事。** 地盘是文件属于谁的页面；")
+    out.append("改动是这条提交记在谁头上（Hang 帮队友优化的那次记 Hang，代交的记原作者）。\n")
+    out.append("| 文件 | 地盘 | 首次提交者 | Leaves | Hang | Yin | 待确认 |")
+    out.append("|---|---|---|---|---|---|---|")
+    for path, entry in sorted(files.items(), key=lambda kv: kv[0]):
+        name, owner = file_owner(path)
+        by = entry["by"]
+        out.append(f"| `{path}` | {name}（{owner}） | {entry['creator']} | "
+                   f"{by.get('Leaves', 0)} | {by.get('Hang', 0)} | {by.get('Yin', 0)} | "
+                   f"{by.get('待确认', 0)} |")
+
+    # 谁改过别人的文件：这才是「帮别人优化」或「代交」的证据
+    crossed = collections.defaultdict(list)
+    for path, entry in files.items():
+        name, owner = file_owner(path)
+        for author, count in entry["by"].items():
+            if author in ("待确认", owner):
+                continue
+            crossed[(author, owner)].append((path, count))
+    out.append("\n### 跨了地盘的改动（谁改了别人的文件）\n")
+    if crossed:
+        out.append("| 改的人 | 文件的地盘 | 文件（次数） |")
+        out.append("|---|---|---|")
+        for (author, owner), items in sorted(crossed.items()):
+            listing = "、".join(f"`{p}`×{c}" for p, c in sorted(items, key=lambda x: -x[1])[:4])
+            out.append(f"| {author} | {owner} | {listing} |")
+    else:
+        out.append("没有。")
 
     for title, counter in [
         ("主线：模块分布", collections.Counter(r["module"] for r in rows)),
