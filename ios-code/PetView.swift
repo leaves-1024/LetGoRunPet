@@ -305,8 +305,9 @@ struct PetView: View {
 
     private var pageContent: some View {
         VStack(spacing: 16) {
-            // 给右上角工具按钮留位置
-            Spacer(minLength: 56)
+            // 给右上角工具按钮留位置。44 够用：按钮本身 44pt，再往下就是气泡，
+            // 56 会把经验卡顶到 TabBar 下面（多那一行引导之后只剩 44 的空间）
+            Spacer(minLength: 44)
 
             // 气泡（在宠物上方）
             bubbleLayer
