@@ -1,11 +1,15 @@
 name: Build
 
 # 每次推送自动跑两件事：
-#   1. Preflight（Linux，免费且一定能跑）—— 乱码 / 字符串闭合 / 括号 / 工程登记 / 换行 / 类型重名
-#   2. Xcode 编译（macOS）—— 默认不跑，原因见文件末尾说明
+#   1. Preflight（Linux）—— 乱码 / 字符串闭合 / 括号 / 工程登记 / 换行 / 类型重名
+#   2. Xcode 编译（macOS）—— 真编译，编不过就红
 #
-# 为什么 Mac 编译默认关掉：
-#   手动触发才跑，避免每次推送都消耗 macOS 额度（私有仓库按 10 倍计费）。
+# 为什么现在编译放开了：
+#   仓库是公开的，macOS runner 不计费也不限量。以前只在手动触发时编译，
+#   于是「Actions 绿」只代表文本检查过了，编译错误要等下次手动触发才暴露。
+#   截图任务（simulator-preview）仍然只在手动触发时跑：它要装 App、开机、拍图，
+#   一次 8 分钟，推送时不需要。
+#
 #   2026-11-21 实测：macos-14 标签已不可用——任务 1 秒内 cancelled、runner 未分配、0 个 step，
 #   因为 GitHub 已于 2026-11-02 停用 macOS 14 镜像。改用 macos-15 后恢复正常执行。
 
@@ -46,8 +50,9 @@ jobs:
 
   xcode-build:
     name: Xcode build (iOS Simulator)
-    # 只有手动触发才会跑；自动推送不跑，避免每次都是红的
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    # 推送、PR 都编译。仓库是公开的，macOS runner 不计费也不限量；
+    # 以前只在手动触发时跑，结果是「Actions 绿」只代表 preflight 过了，
+    # 编译错误要等下一次手动触发才看得见。
     runs-on: macos-15
     timeout-minutes: 25
     # 失败就是失败：以前吞掉，编译错误在 Actions 里也显示绿，
@@ -150,7 +155,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shot-$NAME.png"
           }
 
-          # 手动触发时用下拉选的那一页；push 触发不会走到这里（macOS 任务只跑手动）
+          # 手动触发时用下拉选的那一页；推送不会走到这里（这个 job 只在手动触发时跑）
           TAB="${{ github.event.inputs.shot_tab }}"
           TAB="${TAB:-today}"
           echo "screenshot target: $TAB"
