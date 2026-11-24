@@ -476,26 +476,31 @@ struct ProfileView: View {
 
             divider
 
-            row(icon: "square.and.arrow.up", title: "导出数据") {
-                exportData()
-            }
+            // 后四行包一层 Group：VStack 的直接子视图必须留在 10 个以内
+            // （7 行 + 6 条分隔线 = 13 会报 Extra argument in call），
+            // Group 只占一个位置，布局和间距都不变。
+            Group {
+                row(icon: "square.and.arrow.up", title: "导出数据") {
+                    exportData()
+                }
 
-            divider
+                divider
 
-            row(icon: "square.and.arrow.down", title: "导入数据") {
-                showingImporter = true
-            }
+                row(icon: "square.and.arrow.down", title: "导入数据") {
+                    showingImporter = true
+                }
 
-            divider
+                divider
 
-            row(icon: "clock.arrow.circlepath", title: "本机备份") {
-                showBackup = true
-            }
+                row(icon: "clock.arrow.circlepath", title: "本机备份") {
+                    showBackup = true
+                }
 
-            divider
+                divider
 
-            row(icon: "trash", title: "删除我的数据", danger: true) {
-                showDeleteData = true
+                row(icon: "trash", title: "删除我的数据", danger: true) {
+                    showDeleteData = true
+                }
             }
         }
         .softCard(padding: 0, cornerRadius: 24)
