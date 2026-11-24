@@ -52,3 +52,8 @@ _tmp_*.cmd
 _tmp_*.ps1
 _assets-sheet*.png
 _v-*.png
+# 纪事 / 贡献 / 给队友的建议只留在本地，不进仓库
+docs/项目纪事.md
+docs/项目纪事-事实脊柱.md
+docs/贡献概览.md
+docs/给队友的建议.md
