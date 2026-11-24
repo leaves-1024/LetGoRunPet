@@ -68,15 +68,41 @@ final class AccountStore: ObservableObject {
 
     private func load() {
         guard let data = try? Data(contentsOf: fileURL) else { return }
-        profile = try? JSONDecoder().decode(LocalProfile.self, from: data)
+        if let decoded = try? JSONDecoder().decode(LocalProfile.self, from: data) {
+            profile = decoded
+            return
+        }
+        // 解不开的档案先挪走再当「没有档案」，否则下一次保存会把它直接覆盖掉
+        let stamp = Self.brokenStamp.string(from: Date())
+        let broken = directoryURL.appendingPathComponent("profile.broken-\(stamp).json")
+        try? FileManager.default.moveItem(at: fileURL, to: broken)
+        profile = nil
     }
 
-    private func persist() {
+    /// 写档案。返回是否真的落盘：以前这里吞掉错误，界面照样显示保存成功，重启就丢。
+    @discardableResult
+    private func persist() -> Bool {
         let fm = FileManager.default
-        try? fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        guard let profile, let data = try? JSONEncoder().encode(profile) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        do {
+            try fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        } catch {
+            return false
+        }
+        guard let profile, let data = try? JSONEncoder().encode(profile) else { return false }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
+
+    private static let brokenStamp: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter
+    }()
 
     // MARK: - P1 本机档案
 
@@ -94,8 +120,7 @@ final class AccountStore: ObservableObject {
         } else {
             profile = LocalProfile(username: name, email: mail, createdAt: Date(), google: nil)
         }
-        persist()
-        return true
+        return persist()
     }
 
     /// 删除档案（连同 Google 绑定；学习数据由「我的 → 清除数据」负责）
@@ -137,8 +162,7 @@ final class AccountStore: ObservableObject {
         existing.customAvatarFileName = avatarFileName
         profile = existing
         avatarImage = target
-        persist()
-        return true
+        return persist()
     }
 
     /// 删除自定义头像，回到 Google 头像 / 占位图标
@@ -148,7 +172,7 @@ final class AccountStore: ObservableObject {
         profile = existing
         avatarImage = nil
         try? FileManager.default.removeItem(at: avatarURL)
-        persist()
+        _ = persist()
     }
 
     private static func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage {
@@ -170,7 +194,7 @@ final class AccountStore: ObservableObject {
         guard var existing = profile else { return }
         existing.google = identity
         profile = existing
-        persist()
+        _ = persist()
     }
 
     /// 解除 Google 绑定，保留本机档案
@@ -178,7 +202,7 @@ final class AccountStore: ObservableObject {
         guard var existing = profile else { return }
         existing.google = nil
         profile = existing
-        persist()
+        _ = persist()
     }
 
     var isSignedInWithGoogle: Bool {
