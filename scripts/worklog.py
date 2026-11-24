@@ -63,6 +63,16 @@ def tag_of(subject):
     return None, None
 
 
+# 人工确认过的作者，按提交 hash 前 7 位。优先级最高，用来纠正按模块推断的误判。
+# 只放有硬证据的（改的是整个项目骨架 / 删页面改 pbxproj / 修编码事故这种事，
+# 不可能是「别人写好、Leaves 只是提交」）。
+AUTHOR_OVERRIDES = {
+    "b11a3c5": "Leaves",   # 六个 Tab 骨架 + MockData + Theme + PetView，一人搭的架子
+    "928782a": "Leaves",   # 删 TodayView、改 pbxproj，集成决策
+    "7a37494": "Leaves",   # 回滚 5 个编码损坏文件，修事故
+}
+
+
 def run(*args):
     result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
@@ -113,6 +123,11 @@ def describe(commit):
     module = tag_module or file_module
 
     account = "Leaves" if "leaves" in commit["author"] else "Hang"
+
+    # 人工确认表优先：有硬证据的那些不再靠推断
+    override = AUTHOR_OVERRIDES.get(commit["hash"][:7])
+    if override:
+        return module, override, account, "人工确认"
 
     # 团队约定（2026-11-24 确认）：
     # 队友用自己的账号提交 = 就是他自己做的，不按文件域反推；
