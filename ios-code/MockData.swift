@@ -24,7 +24,6 @@ struct PetInfo {
     let level: Int
     let exp: Int
     let maxExp: Int
-    let happiness: Int
 }
 
 // MARK: - 假数据
@@ -36,7 +35,4 @@ let mockTasks: [TaskItem] = [
     TaskItem(id: "task-3", title: "数据结构作业", subject: "计算机", status: "todo", duration: "50 分钟"),
     TaskItem(id: "task-4", title: "概率论错题整理", subject: "数学", status: "todo", duration: "30 分钟")
 ]
-
-/// 宠物：小跑 Lv.3，经验 60/100，快乐值 80
-let mockPet = PetInfo(name: "小跑", level: 3, exp: 60, maxExp: 100, happiness: 80)
 

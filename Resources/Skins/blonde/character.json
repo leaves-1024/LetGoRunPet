@@ -1,0 +1,30 @@
+{
+  "id": "blonde",
+  "displayName": "金发",
+  "canvas": 320,
+  "source": "bundle",
+  "dir": "Skins/blonde",
+  "body": "BODY.png",
+  "headNormal": "HEAD1.png",
+  "headPressed": "HEAD2.png",
+  "headBlink": "HEAD3.png",
+  "headPet": "HEAD4.png",
+  "tuning": {
+    "bodyScale": 1.0,
+    "bodyOffset": [
+      0,
+      0
+    ],
+    "headScale": 1.0,
+    "headOffset": [
+      0,
+      0
+    ],
+    "hitSize": 230,
+    "hitOffset": [
+      0,
+      -55
+    ]
+  },
+  "thumb": "thumb.png"
+}

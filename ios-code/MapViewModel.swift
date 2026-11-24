@@ -19,6 +19,9 @@ final class MapViewModel: ObservableObject {
     @Published private(set) var canLoadMore = false
     @Published private(set) var searchCenter: CLLocationCoordinate2D?
 
+    /// 附近没搜到、最后靠「全港兜底」才出结果时为 true（界面上要提示用户）。
+    @Published private(set) var usedWholeHongKongFallback = false
+
     /// 用户可以在顶部切换的筛选和范围。
     @Published var filter: MapPlaceFilter = .all
     @Published var keyword: String = ""
@@ -53,7 +56,11 @@ final class MapViewModel: ObservableObject {
         hasSearched = false
         isSearching = true
         isLoadingMore = false
+        usedWholeHongKongFallback = false
         places = []
+
+        // 上一次搜索还在路上的请求直接取消，别让它继续占配额、也避免旧结果晚到。
+        service.cancelAll()
 
         service.search(query, partial: { [weak self] partialPlaces in
             guard let self = self, self.searchToken == token else { return }
@@ -73,14 +80,45 @@ final class MapViewModel: ObservableObject {
                 self.canLoadMore = outcome.canLoadMore
                 self.errorMessage = nil
 
+                if outcome.places.isEmpty {
+                    self.runWholeHongKongFallback(for: query, token: token)
+                }
+
             case .failure(let error):
                 // 如果中心结果已经回来了，就保留它；只有完全没结果时才显示错误。
                 if self.places.isEmpty {
                     self.errorMessage = error.localizedDescription
+                    self.runWholeHongKongFallback(for: query, token: token)
                 }
                 self.canLoadMore = false
             }
         })
+    }
+
+    /// 关键字搜索在本地区域没结果时的兜底：用香港全域再搜一次，只发 1–2 个请求。
+    private func runWholeHongKongFallback(for query: PlaceSearchQuery, token: UUID) {
+        let keyword = query.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return }
+
+        service.searchWholeHongKong(keyword: keyword, filter: query.filter) { [weak self] places, allFailed in
+            guard let self = self, self.searchToken == token else { return }
+
+            guard !places.isEmpty else {
+                if self.places.isEmpty {
+                    self.errorMessage = allFailed
+                        ? "搜尋服務暫時不可用（網絡或 Apple 地圖），請稍後再試一次。"
+                        : "附近和全港都没有找到「\(keyword)」。换个说法，或把地图拖到目标区域再搜。"
+                }
+                return
+            }
+
+            self.places = places
+            self.usedWholeHongKongFallback = true
+            self.hasSearched = true
+            self.isSearching = false
+            self.canLoadMore = false
+            self.errorMessage = nil
+        }
     }
 
     /// 分块仍然触顶时，继续切成更小的块。
@@ -112,9 +150,18 @@ final class MapViewModel: ObservableObject {
         }
     }
 
+    /// 离开地图页 / 切到别的 Tab 时调用：取消还没回来的请求，但保留已经显示的结果。
+    func cancelInFlightRequests() {
+        service.cancelAll()
+        isSearching = false
+        isLoadingMore = false
+        canLoadMore = false
+    }
+
     func clearResults() {
         // 换 token 让还在路上的旧请求失效，避免旧结果盖住新界面。
         searchToken = UUID()
+        service.cancelAll()
         places = []
         isSearching = false
         isLoadingMore = false
@@ -124,6 +171,7 @@ final class MapViewModel: ObservableObject {
         saturatedTiles = []
         lastQuery = nil
         searchCenter = nil
+        usedWholeHongKongFallback = false
     }
 
     // MARK: - 排序 / 推荐

@@ -63,7 +63,22 @@ struct PlaceRouteView: View {
     @Environment(\.dismiss) private var dismiss
 
     let destination: MapPlace
-    let origin: CLLocationCoordinate2D?
+    /// 搜尋中心當後備起點（在香港範圍內）。定位還沒回來時不要拿模擬器的 Cupertino 當起點。
+    let fallbackOrigin: CLLocationCoordinate2D?
+    @ObservedObject var locationService: LocationService
+
+    private static func isInsideHongKong(_ coordinate: CLLocationCoordinate2D) -> Bool {
+        coordinate.latitude >= 22.12 && coordinate.latitude <= 22.60
+            && coordinate.longitude >= 113.80 && coordinate.longitude <= 114.52
+    }
+
+    /// 優先用「現在」的定位；沒有、或不在香港，就退回搜尋中心。
+    private var origin: CLLocationCoordinate2D? {
+        if let coordinate = locationService.coordinate, Self.isInsideHongKong(coordinate) {
+            return coordinate
+        }
+        return fallbackOrigin
+    }
 
     @State private var mode: MapRouteMode = .walking
     @State private var route: MKRoute?
@@ -112,6 +127,12 @@ struct PlaceRouteView: View {
         }
         .onChange(of: mode) { _ in
             calculateRoute()
+        }
+        // 定位晚回來時重算一次（只在還沒有路線時），避免一直用錯的起點。
+        .onReceive(locationService.$coordinate) { _ in
+            if route == nil {
+                calculateRoute()
+            }
         }
         .onDisappear {
             directions?.cancel()

@@ -1,0 +1,40 @@
+# LetGoRunPet
+
+> 考试周学习闭环 iOS App：一键专注 + 经验账本 + 错题复习 + 陪伴型宠物。
+
+## 是什么
+
+SwiftUI 单端 App，iOS 16.0+，Xcode 14.3.1+，无第三方依赖、无后端、无账号体系。
+数据都存在沙盒 Application Support 的 JSON 里。
+
+## 五个 Tab
+
+- 今天：任务增删改、科目筛选、行内输入、日历入口
+- 专注：番茄钟、暂停/跳过休息、白噪音、离开页面自动结算
+- 地点：MapKit 地图与定位、地点搜索、收藏、Open-Meteo 天气、路线、备注
+- 伙伴：四套皮肤、待机动画、摸头反应、台词、等级、活力值
+- 我的：本周统计、热力图、成长日志、设置、账号、导入/导出 JSON、删除数据
+
+错题本从今天页右上角进入：拍照/相册、框选裁剪、标签、备注、搜索、1/3/7/14 日复习排程。
+
+## 代码入口
+
+- `ios-code/ContentView.swift`：五个 Tab 的根
+- `ios-code/ExpStore.swift`：数据层唯一入口（事件表 + 经验账本 + 原子落盘）
+- `ios-code/ExpRules.swift`：经验规则（5 分钟热身、单日 300 分钟上限、等级曲线）
+- `ios-code/EnergyRules.swift`：活力规则（白天基线 60 / 夜里 25，倍率 1.2/1.0/0.8）
+- `ios-code/EnergyStore.swift`：活力值的懒加载结算
+- `ios-code/PetView.swift`：宠物页；`PetLines.swift` 是台词语料
+- `ios-code/MapView.swift` + `PlaceSearchService.swift`：地图与搜索
+
+## 校验
+
+```bash
+python3 scripts/preflight.py   # 乱码 / 字符串闭合 / 括号 / 工程登记 / 换行 / 类型重名
+```
+
+CI 在每次 push 时跑同一脚本（`.github/workflows/build.yml`）。
+
+## 协作
+
+分支、提交信息格式、验证等级见 `AGENTS.md`。

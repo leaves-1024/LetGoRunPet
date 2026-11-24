@@ -39,3 +39,16 @@ yarn-error.*
 # Xcode
 LetGoRunPet.xcodeproj/xcuserdata/
 LetGoRunPet.xcodeproj/project.xcworkspace/xcuserdata/
+
+# 本地草稿：原型页面、CI 截图下载、日志缓存
+_preview/
+_shot*/
+_pet*/
+_ghcache/
+_log*.txt
+_tour*/
+_video*/
+_tmp_*.cmd
+_tmp_*.ps1
+_assets-sheet*.png
+_v-*.png

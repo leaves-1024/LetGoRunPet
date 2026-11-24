@@ -1,78 +1,96 @@
 import SwiftUI
 
-// MARK: - 主框架（5 個 Tab）
+// MARK: - 優先級 Enum
 
-struct ContentView: View {
-    var body: some View {
-        TabView {
-            GoalsPageView()
-                .tabItem {
-                    Image(systemName: "sun.max.fill")
-                    Text("Today")
-                }
-
-            FocusView()
-                .tabItem {
-                    Image(systemName: "timer")
-                    Text("专注")
-                }
-
-            MapView()
-                .tabItem {
-                    Image(systemName: "map.fill")
-                    Text("地点")
-                }
-
-            PetView()
-                .tabItem {
-                    Image(systemName: "pawprint.fill")
-                    Text("伙伴")
-                }
-
-            StatsView()
-                .tabItem {
-                    Image(systemName: "chart.bar.fill")
-                    Text("统计")
-                }
-        }
-        .tint(Color.themeGreen)
-    }
-}
-
-// MARK: - 3. 優先級 Enum
 enum Priority: String, CaseIterable, Identifiable, Comparable, Codable {
     case high = "高"
     case medium = "中"
     case low = "低"
-    
+
     var id: String { self.rawValue }
-    
+
+    var title: String { L10n.string(rawValue) }
+
     static func < (lhs: Priority, rhs: Priority) -> Bool {
         let order: [Priority] = [.high, .medium, .low]
         guard let lhsIndex = order.firstIndex(of: lhs),
               let rhsIndex = order.firstIndex(of: rhs) else { return false }
         return lhsIndex < rhsIndex
     }
-    
-    // 配合 Cozy Deco 風格的標籤顏色 (使用你在 Theme.swift 定義的顏色)
+
     var color: Color {
         switch self {
         case .high: return .red.opacity(0.8)
-        case .medium: return .themeYellow
-        case .low: return .themeGreen
+        case .medium: return .orange
+        case .low: return .green.opacity(0.7)
         }
     }
 }
 
-// MARK: - 4. 目標資料模型
-struct Goal: Identifiable, Codable, Equatable {
-    var id = UUID()
+// MARK: - 目標資料模型
+// 說明：合併 Pun 的持久化欄位（subject / sourceMistakeID）與 Yin 的 sortIndex。
+// 需 Hashable 才能用於 navigationDestination；需 Codable 才能存 UserDefaults。
+
+struct Goal: Identifiable, Codable, Equatable, Hashable {
+    var id: UUID
     var title: String
     var estimatedMinutes: Int
     var startTime: Date
     var endTime: Date
     var priority: Priority
-    var isCompleted: Bool = false
+    var isCompleted: Bool
+    var sortIndex: Int
+    var subject: String
+    var sourceMistakeID: String?
+
+    init(id: UUID = UUID(),
+         title: String,
+         estimatedMinutes: Int,
+         startTime: Date,
+         endTime: Date,
+         priority: Priority,
+         isCompleted: Bool = false,
+         sortIndex: Int = 0,
+         subject: String = "",
+         sourceMistakeID: String? = nil) {
+        self.id = id
+        self.title = title
+        self.estimatedMinutes = estimatedMinutes
+        self.startTime = startTime
+        self.endTime = endTime
+        self.priority = priority
+        self.isCompleted = isCompleted
+        self.sortIndex = sortIndex
+        self.subject = subject
+        self.sourceMistakeID = sourceMistakeID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, estimatedMinutes, startTime, endTime, priority
+        case isCompleted, sortIndex, subject, sourceMistakeID
+    }
+
+    /// 手写 decode：旧 JSON 少 key 也能正常读，不会整份丢。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        estimatedMinutes = try container.decodeIfPresent(Int.self, forKey: .estimatedMinutes) ?? 30
+        startTime = try container.decodeIfPresent(Date.self, forKey: .startTime) ?? Date()
+        endTime = try container.decodeIfPresent(Date.self, forKey: .endTime)
+            ?? Date().addingTimeInterval(30 * 60)
+        priority = try container.decodeIfPresent(Priority.self, forKey: .priority) ?? .medium
+        isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        sortIndex = try container.decodeIfPresent(Int.self, forKey: .sortIndex) ?? 0
+        subject = try container.decodeIfPresent(String.self, forKey: .subject) ?? ""
+        sourceMistakeID = try container.decodeIfPresent(String.self, forKey: .sourceMistakeID)
+    }
+}
+
+// MARK: - 跨頁通知（錯題本改了 Today，Today 立刻刷新）
+
+extension Notification.Name {
+    static let goalsDidChange = Notification.Name("letgorunpet.goalsDidChange")
 }
 
 // MARK: - 目標持久化（UserDefaults + JSON）
@@ -92,307 +110,545 @@ enum GoalStorage {
         guard let data = try? JSONEncoder().encode(goals) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
+
+    /// 清空全部目标（「我的 → 删除我的数据」用）。
+    static func deleteAll() {
+        UserDefaults.standard.removeObject(forKey: key)
+        NotificationCenter.default.post(name: .goalsDidChange, object: nil)
+    }
+
+    private static func mutate(_ body: (inout [Goal]) -> Void) {
+        var goals = load()
+        body(&goals)
+        save(goals)
+        NotificationCenter.default.post(name: .goalsDidChange, object: nil)
+    }
+
+    static func openTask(forMistakeID mistakeID: String) -> Goal? {
+        load().first { $0.sourceMistakeID == mistakeID && !$0.isCompleted }
+    }
+
+    static func hasEverCreatedTask(forMistakeID mistakeID: String) -> Bool {
+        load().contains { $0.sourceMistakeID == mistakeID }
+    }
+
+    @discardableResult
+    static func addReviewTask(forMistakeID mistakeID: String,
+                              title: String,
+                              subject: String,
+                              minutes: Int,
+                              priority: Priority) -> Bool {
+        if openTask(forMistakeID: mistakeID) != nil { return false }
+
+        let now = Date()
+        let goal = Goal(title: title,
+                        estimatedMinutes: minutes,
+                        startTime: now,
+                        endTime: now.addingTimeInterval(TimeInterval(minutes * 60)),
+                        priority: priority,
+                        subject: subject,
+                        sourceMistakeID: mistakeID)
+
+        mutate { goals in
+            goals.append(goal)
+        }
+        return true
+    }
+
+    static func removeOpenTask(forMistakeID mistakeID: String) {
+        mutate { goals in
+            goals.removeAll { $0.sourceMistakeID == mistakeID && !$0.isCompleted }
+        }
+    }
+
+    /// 一次安排 1 / 3 / 7 / 14 天后的复习任务。未来任务不会出现在 Today，
+    /// 但会显示在 Calendar；已存在的同一天任务会跳过。
+    @discardableResult
+    static func scheduleReviewPlan(forMistakeID mistakeID: String,
+                                   title: String,
+                                   subject: String,
+                                   minutes: Int,
+                                   priority: Priority) -> Int {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let existing = load()
+        let offsets = [1, 3, 7, 14]
+        var additions: [Goal] = []
+
+        for offset in offsets {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
+            let alreadyThere = existing.contains {
+                $0.sourceMistakeID == mistakeID && calendar.isDate($0.startTime, inSameDayAs: start)
+            }
+            guard !alreadyThere else { continue }
+
+            additions.append(Goal(
+                title: title,
+                estimatedMinutes: minutes,
+                startTime: start,
+                endTime: start.addingTimeInterval(TimeInterval(minutes * 60)),
+                priority: priority,
+                sortIndex: (existing.map { $0.sortIndex }.max() ?? 0) + additions.count + 1,
+                subject: subject,
+                sourceMistakeID: mistakeID
+            ))
+        }
+
+        guard !additions.isEmpty else { return 0 }
+        mutate { goals in
+            goals.append(contentsOf: additions)
+        }
+        return additions.count
+    }
 }
 
-// MARK: - 5. 目標頁（隊友新版，作為 Today Tab 的內容）
+// MARK: - 主框架（5 個 Tab，保留原工程結構）
+
+struct ContentView: View {
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        TabView(selection: $router.tab) {
+            GoalsPageView()
+                .tabItem {
+                    Image(systemName: "sun.max")
+                    Text(L10n.string("Today"))
+                }
+                .tag(AppRouter.Tab.today)
+
+            FocusView()
+                .tabItem {
+                    Image(systemName: "timer")
+                    Text(L10n.string("Focus"))
+                }
+                .tag(AppRouter.Tab.focus)
+
+            MapView()
+                .tabItem {
+                    Image(systemName: "mappin.and.ellipse")
+                    Text(L10n.string("Places"))
+                }
+                .tag(AppRouter.Tab.places)
+
+            PetView()
+                .tabItem {
+                    Image(systemName: "pawprint")
+                    Text(L10n.string("Pet"))
+                }
+                .tag(AppRouter.Tab.pet)
+
+            ProfileView()
+                .tabItem {
+                    Image(systemName: "person.crop.circle")
+                    Text(L10n.string("Me"))
+                }
+                .tag(AppRouter.Tab.me)
+        }
+        .tint(Color.themeGreen)
+    }
+}
+
+// MARK: - Today 目標頁（Yin 新版 UI + Pun 的持久化／錯題橋接）
+
 struct GoalsPageView: View {
+    @EnvironmentObject var store: AppStore
+
     @State private var goals: [Goal] = GoalStorage.load()
     @State private var showingAddSheet = false
+    @State private var showingCalendar = false
     @State private var selection = Set<Goal.ID>()
     @State private var filterOption: FilterOption = .all
-    @State private var sortOption: SortOption = .priority
-    
+    @State private var sortOption: SortOption = .manual
+
+    @State private var searchText = ""
+    @State private var editingGoal: Goal?
+    @State private var path = NavigationPath()
+    @State private var quotaMessage: String?
+
+    @AppStorage("todayCompletedGoals") private var todayCompletedGoals: Int = 0
+    @AppStorage("lastCompletedDate") private var lastCompletedDate: String = ""
+
     enum FilterOption: String, CaseIterable {
         case all = "全部"
         case uncompleted = "未完成"
         case completed = "已完成"
     }
-    
+
     enum SortOption: String, CaseIterable {
+        case manual = "手動"
         case priority = "優先級"
         case time = "時間"
     }
-    
+
     var displayedGoals: [Goal] {
         var filtered = goals
+
+        if !searchText.isEmpty {
+            filtered = filtered.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
+        }
+
         switch filterOption {
         case .all: break
         case .uncompleted: filtered = filtered.filter { !$0.isCompleted }
         case .completed: filtered = filtered.filter { $0.isCompleted }
         }
-        
+
         switch sortOption {
-        case .priority: filtered.sort { $0.priority < $1.priority }
-        case .time: filtered.sort { $0.startTime < $1.startTime }
+        case .manual:
+            filtered.sort { $0.sortIndex < $1.sortIndex }
+        case .priority:
+            filtered.sort { $0.priority < $1.priority }
+        case .time:
+            filtered.sort { $0.startTime < $1.startTime }
         }
         return filtered
     }
-    
-    @Environment(\.editMode) private var editMode 
+
+    var todayProgress: (completed: Int, total: Int, percentage: Double) {
+        let total = goals.count
+        let completed = goals.filter { $0.isCompleted }.count
+        let percentage = total > 0 ? Double(completed) / Double(total) : 0
+        return (completed, total, percentage)
+    }
+
+    /// Today 只显示今天的目标；未来/旧目标仍保留在 storage 里，不会丢。
+    private var todayGoals: [Goal] {
+        goals.filter { Calendar.current.isDateInToday($0.startTime) }
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
-                // 背景套用淺草綠
-                Color.themeBg.ignoresSafeArea()
-                
+                Color(UIColor.systemGroupedBackground).ignoresSafeArea()
+
                 VStack(spacing: 0) {
-                    // 頂部篩選與排序列 (加上木色邊框)
+                    // 頂部：進度條與搜尋
+                    VStack(spacing: 12) {
+                        HStack {
+                            Text("今日 \(todayProgress.completed)/\(todayProgress.total) 完成")
+                                .font(.subheadline.bold())
+                                .foregroundColor(.primary)
+                            Spacer()
+                        }
+                        ProgressView(value: todayProgress.percentage)
+                            .tint(.green)
+
+                        HStack {
+                            Image(systemName: "magnifyingglass").foregroundColor(.gray)
+                            TextField("搜尋目標...", text: $searchText)
+                            if !searchText.isEmpty {
+                                Button(action: { searchText = "" }) {
+                                    Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
+                                }
+                            }
+                        }
+                        .padding(8)
+                        .background(Color.white)
+                        .cornerRadius(10)
+                    }
+                    .padding()
+                    .background(Color(UIColor.secondarySystemGroupedBackground))
+
+                    // 篩選與排序
                     HStack {
                         Picker("篩選", selection: $filterOption) {
                             ForEach(FilterOption.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.menu)
-                        .tint(.themeGreen)
-                        
+                        .tint(.green)
                         Spacer()
-                        
                         Picker("排序", selection: $sortOption) {
-                            ForEach(SortOption.allCases, id: \.self) { Text("按\($0.rawValue)排序").tag($0) }
+                            ForEach(SortOption.allCases, id: \.self) { Text("按\($0.rawValue)").tag($0) }
                         }
                         .pickerStyle(.menu)
-                        .tint(.themeGreen)
+                        .tint(.green)
                     }
                     .padding(.horizontal)
-                    .padding(.vertical, 10)
-                    .background(Color.themeCard)
-                    .overlay(
-                        Rectangle()
-                            .frame(height: 1)
-                            .foregroundColor(Color.themeBorder.opacity(0.5)),
-                        alignment: .bottom
-                    )
-                    
+                    .padding(.bottom, 8)
+
                     // 目標列表
                     if displayedGoals.isEmpty {
                         Spacer()
-                        Text("目前沒有目標")
-                            .foregroundColor(.themeText.opacity(0.5))
+                        Text(goals.isEmpty ? "目前沒有目標" : "沒有符合的目標")
+                            .foregroundColor(.gray)
                         Spacer()
                     } else {
                         List(selection: $selection) {
                             ForEach(displayedGoals) { goal in
                                 GoalRowView(goal: goal, toggleCompletion: {
-                                    if let index = goals.firstIndex(where: { $0.id == goal.id }) {
-                                        goals[index].isCompleted.toggle()
-                                    }
+                                    toggleGoalCompletion(goal)
                                 })
-                                .listRowBackground(Color.clear) // 清除 List 預設背景
-                                .listRowSeparator(.hidden)      // 隱藏分隔線
-                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    editingGoal = goal
+                                }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button(role: .destructive) {
+                                        deleteSingleGoal(goal)
+                                    } label: {
+                                        Label("刪除", systemImage: "trash")
+                                    }
+                                }
+                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                    Button {
+                                        path.append(goal)
+                                    } label: {
+                                        Label("專注", systemImage: "play.fill")
+                                    }
+                                    .tint(.green)
+
+                                    Button {
+                                        if !goal.isCompleted { toggleGoalCompletion(goal) }
+                                    } label: {
+                                        Label("完成", systemImage: "checkmark")
+                                    }
+                                    .tint(.blue)
+                                }
                             }
                             .onDelete(perform: deleteGoal)
+                            .onMove(perform: moveGoal)
                         }
                         .listStyle(.plain)
-                        .scrollContentBackground(.hidden)
                     }
                 }
             }
             .navigationTitle("我的目標")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationDestination(for: Goal.self) { goal in
+                FocusView(goal: goal, goalID: goal.id)
+            }
             .toolbar {
-                // 錯題本入口（原本掛在 TodayView，改到目標頁）
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: { showingCalendar = true }) {
+                        Image(systemName: "calendar")
+                            .foregroundColor(.green)
+                    }
+                    .accessibilityLabel("Calendar")
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     MistakeBookLauncher()
                 }
-
-                // 新增：右上角的編輯按鈕
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                        .tint(.themeGreen)
+                    EditButton().tint(.green)
                 }
-                
-                // 原本的：右上角新增目標按鈕
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: { showingAddSheet = true }) {
-                        Image(systemName: "plus.circle.fill")
-                            .foregroundColor(.themeGreen)
-                            .font(.title2)
+                        Image(systemName: "plus.circle.fill").foregroundColor(.green).font(.title2)
                     }
                 }
-                
-                // 👈 新增：底部的批量刪除按鈕 (只有在選取東西時才會出現)
                 ToolbarItem(placement: .bottomBar) {
                     if !selection.isEmpty {
                         Button(role: .destructive, action: {
-                            // 刪除選中的目標
-                            goals.removeAll { goal in
-                                selection.contains(goal.id)
-                            }
-                            // 刪除後清空選取狀態
+                            goals.removeAll { goal in selection.contains(goal.id) }
                             selection.removeAll()
                         }) {
-                            Text("刪除選中 (\(selection.count))")
-                                .foregroundColor(.red)
-                                .fontWeight(.bold)
+                            Text("刪除選中 (\(selection.count))").foregroundColor(.red).bold()
                         }
                     }
                 }
             }
-            .toolbarBackground(Color.themeCard, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.light, for: .navigationBar)
+            .sheet(isPresented: $showingCalendar) {
+                CalendarHubView()
+            }
             .sheet(isPresented: $showingAddSheet) {
-                AddGoalView { newGoal in
-                    goals.append(newGoal)
+                AddGoalView(existing: nil) { newGoal in
+                    var goal = newGoal
+                    goal.sortIndex = (goals.map { $0.sortIndex }.max() ?? 0) + 1
+                    goals.append(goal)
+                }
+            }
+            .sheet(item: $editingGoal) { goalToEdit in
+                AddGoalView(existing: goalToEdit) { updatedGoal in
+                    if let index = goals.firstIndex(where: { $0.id == updatedGoal.id }) {
+                        goals[index] = updatedGoal
+                    }
                 }
             }
             .onChange(of: goals) { newGoals in
                 GoalStorage.save(newGoals)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .goalsDidChange)) { _ in
+                goals = GoalStorage.load()
+            }
+            .alert("經驗未發放", isPresented: Binding(
+                get: { quotaMessage != nil },
+                set: { if !$0 { quotaMessage = nil } }
+            )) {
+                Button("知道了", role: .cancel) { quotaMessage = nil }
+            } message: {
+                Text(quotaMessage ?? "")
+            }
         }
     }
-    
+
+    // MARK: - Functions
+    func toggleGoalCompletion(_ goal: Goal) {
+        guard let index = goals.firstIndex(where: { $0.id == goal.id }) else { return }
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let todayString = formatter.string(from: Date())
+        if lastCompletedDate != todayString {
+            todayCompletedGoals = 0
+            lastCompletedDate = todayString
+        }
+
+        let wasCompleted = goals[index].isCompleted
+        goals[index].isCompleted.toggle()
+
+        if goals[index].isCompleted {
+            todayCompletedGoals += 1
+            // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）
+            _ = store.exp.redeemGoal(goalID: goals[index].id,
+                                     estimatedMinutes: goals[index].estimatedMinutes)
+
+            // 由错题生成的复习任务：完成时同步错题状态与复习经验。
+            if let mistakeID = goals[index].sourceMistakeID,
+               let completed = MistakeStore.completeReviewTask(mistakeID: mistakeID) {
+                _ = store.exp.review(mistakeID: completed.0, round: completed.1)
+            }
+        } else if wasCompleted {
+            todayCompletedGoals = max(0, todayCompletedGoals - 1)
+            // 取消勾选不退还额度、不扣回经验（防刷）
+        }
+    }
+
     func deleteGoal(at offsets: IndexSet) {
         let goalsToDelete = offsets.map { displayedGoals[$0] }
-        goals.removeAll { goal in
-             goalsToDelete.contains(where: { $0.id == goal.id })
+        goals.removeAll { goal in goalsToDelete.contains(where: { $0.id == goal.id }) }
+    }
+
+    func deleteSingleGoal(_ goal: Goal) {
+        goals.removeAll { $0.id == goal.id }
+    }
+
+    func moveGoal(from source: IndexSet, to destination: Int) {
+        guard sortOption == .manual else { return }
+        goals.move(fromOffsets: source, toOffset: destination)
+        for index in goals.indices {
+            goals[index].sortIndex = index
         }
     }
 }
 
-// MARK: - 6. 列表單元 (Cell) 視圖 (奶油黃卡片 + 木色邊框)
+// MARK: - 列表單元
+
 struct GoalRowView: View {
     let goal: Goal
     var toggleCompletion: () -> Void
-    
+
     var body: some View {
         HStack(spacing: 16) {
-            // 完成勾選框
             Button(action: toggleCompletion) {
                 Image(systemName: goal.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(goal.isCompleted ? .themeGreen : .themeBorder)
+                    .foregroundColor(goal.isCompleted ? .green : .gray.opacity(0.5))
                     .font(.title2)
             }
             .buttonStyle(.plain)
-            
-            VStack(alignment: .leading, spacing: 8) {
+
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(goal.title)
                         .font(.headline)
-                        .strikethrough(goal.isCompleted, color: .themeText.opacity(0.5))
-                        .foregroundColor(goal.isCompleted ? .themeText.opacity(0.5) : .themeText)
-                    
+                        .strikethrough(goal.isCompleted)
+                        .foregroundColor(goal.isCompleted ? .gray : .primary)
                     Spacer()
-                    
-                    // 優先級標籤
                     Text(goal.priority.rawValue)
                         .font(.caption.bold())
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                         .background(goal.priority.color.opacity(0.2))
                         .foregroundColor(goal.priority.color)
                         .cornerRadius(8)
                 }
-                
-                // 時間資訊
-                // 時間資訊
                 HStack {
                     Image(systemName: "clock")
                     Text("預計 \(goal.estimatedMinutes) 分鐘")
                     Spacer()
-                    Text("\(goal.startTime.formatted(date: .omitted, time: .shortened)) - \(goal.endTime.formatted(date: .omitted, time: .shortened))")
+                    Text("\(goal.startTime.formatted(date: .omitted, time: .shortened))")
                 }
                 .font(.caption)
-                .foregroundColor(.themeText.opacity(0.7))
-            } // 👈 這是 VStack 的結尾
-            
-            // 👇 請在 HStack 結束前，這裡加入跳轉按鈕 👇
-            NavigationLink(destination: FocusView(goal: goal)) {
-                Image(systemName: "play.circle.fill")
-                    .foregroundColor(.themeGreen)
-                    .font(.title2)
-                    .padding(8)
+                .foregroundColor(.gray)
             }
-            .buttonStyle(.plain) // 避免影響整行點擊
-        } // 👈 這是 HStack 的結尾
-        .padding() // 卡片內距
-        .background(Color.themeCard) // 卡片背景：奶油黃
-        .cornerRadius(12) // 圓角
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.themeBorder.opacity(0.6), lineWidth: 1.5) // 木色邊框
-        )
-        .shadow(color: Color.themeText.opacity(0.05), radius: 3, x: 0, y: 2) // 柔和陰影
+        }
+        .padding(.vertical, 8)
     }
 }
 
-// MARK: - 7. 新增目標頁面 (Sheet)
+// MARK: - 新增/編輯目標頁面
+
 struct AddGoalView: View {
     @Environment(\.dismiss) var dismiss
+    var existing: Goal?
     var onSave: (Goal) -> Void
-    
+
     @State private var title = ""
     @State private var estimatedMinutes = 30
     @State private var startTime = Date()
     @State private var endTime = Date().addingTimeInterval(3600)
     @State private var priority: Priority = .medium
-    
+
+    init(existing: Goal?, onSave: @escaping (Goal) -> Void) {
+        self.existing = existing
+        self.onSave = onSave
+
+        if let existing = existing {
+            _title = State(initialValue: existing.title)
+            _estimatedMinutes = State(initialValue: existing.estimatedMinutes)
+            _startTime = State(initialValue: existing.startTime)
+            _endTime = State(initialValue: existing.endTime)
+            _priority = State(initialValue: existing.priority)
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color.themeBg.ignoresSafeArea() // 背景淺草綠
-                
-                Form {
-                    Section(header: Text("目標資訊").foregroundColor(.themeGreen)) {
-                        TextField("目標標題", text: $title)
-                            .foregroundColor(.themeText)
-                        
-                        Picker("優先級", selection: $priority) {
-                            ForEach(Priority.allCases) { p in
-                                Text(p.rawValue).tag(p)
-                            }
-                        }
-                        .foregroundColor(.themeText)
+            Form {
+                Section(header: Text("目標資訊")) {
+                    TextField("目標標題", text: $title)
+                    Picker("優先級", selection: $priority) {
+                        ForEach(Priority.allCases) { p in Text(p.rawValue).tag(p) }
                     }
-                    .listRowBackground(Color.themeCard) // 區塊背景奶油黃
-                    
-                    Section(header: Text("時間設定").foregroundColor(.themeGreen)) {
-                        HStack {
-                            Text("預計完成時間")
-                                .foregroundColor(.themeText)
-                            Spacer()
-                            Stepper("\(estimatedMinutes) 分鐘", value: $estimatedMinutes, in: 5...300, step: 5)
-                                .foregroundColor(.themeText)
-                        }
-                        
-                        DatePicker("開始時間", selection: $startTime, displayedComponents: [.date, .hourAndMinute])
-                            .foregroundColor(.themeText)
-                        
-                        DatePicker("結束時間", selection: $endTime, in: startTime..., displayedComponents: [.date, .hourAndMinute])
-                            .foregroundColor(.themeText)
-                    }
-                    .listRowBackground(Color.themeCard) // 區塊背景奶油黃
                 }
-                .scrollContentBackground(.hidden)
+                Section(header: Text("時間設定")) {
+                    HStack {
+                        Text("預計完成時間")
+                        Spacer()
+                        Stepper("\(estimatedMinutes) 分鐘", value: $estimatedMinutes, in: 5...300, step: 5)
+                    }
+                    DatePicker("開始時間", selection: $startTime, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("結束時間", selection: $endTime, in: startTime..., displayedComponents: [.date, .hourAndMinute])
+                }
             }
-            .navigationTitle("新增目標")
+            .navigationTitle(existing == nil ? "新增目標" : "編輯目標")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.themeCard, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundColor(.themeBorder)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("儲存") {
-                        let newGoal = Goal(
+                        var newGoal = Goal(
                             title: title.isEmpty ? "未命名目標" : title,
                             estimatedMinutes: estimatedMinutes,
                             startTime: startTime,
                             endTime: endTime,
                             priority: priority
                         )
+                        if let existing = existing {
+                            newGoal.id = existing.id
+                            newGoal.isCompleted = existing.isCompleted
+                            newGoal.sortIndex = existing.sortIndex
+                            // 錯題生成的任務：編輯時不可把來源欄位洗掉
+                            newGoal.subject = existing.subject
+                            newGoal.sourceMistakeID = existing.sourceMistakeID
+                        }
                         onSave(newGoal)
                         dismiss()
                     }
-                    .foregroundColor(.themeGreen)
-                    .fontWeight(.bold)
                     .disabled(title.isEmpty)
                 }
             }
         }
     }
 }
-

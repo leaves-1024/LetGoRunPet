@@ -53,6 +53,20 @@ struct MistakeBookView: View {
             if let id = selectedID, store.record(withID: id) == nil {
                 selectedID = nil
             }
+            // 選中的科目/標籤若已經不存在（最後一筆被刪或改科），要清掉，
+            // 否則 chip 消失、列表卻一直顯示「沒有符合的錯題」。
+            if let subject = selectedSubject, !store.allSubjects.contains(subject) {
+                selectedSubject = nil
+            }
+            if let tag = selectedTag, !store.allTags.contains(tag) {
+                selectedTag = nil
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .mistakesDidChange)) { note in
+            // 只有「別的 store 實例」寫盤才需要重讀；自己存檔再 reload 等於
+            // 在 view update 中改 @Published，會噴 runtime 警告且白做一次 IO。
+            if let sender = note.object as? MistakeStore, sender === store { return }
+            store.reload()
         }
     }
 

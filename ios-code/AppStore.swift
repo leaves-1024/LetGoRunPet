@@ -2,19 +2,23 @@
 //  AppStore.swift
 //  LetGoRunPet
 //
-//  全局状态总管：任务 + 宠物。iOS 16 用 ObservableObject + @Published。
+//  全局状态总管：任务 + 宠物 + 统计口径。
+//  升级后它只做两件事：把 UI 的旧接口转发到 ExpStore，以及维护宠物名字。
+//  经验、等级、专注、完成数一律由 ExpStore 从事件表现场派生，这里不再自己记数，
+//  因此不会出现"两个地方各记一份、越用越对不上"的问题。
 //
 
 import Foundation
+import Combine
 
-/// 一次任务完成的记录（Stats 按天统计用）
+/// 一次任务完成的记录（保留给旧接口，实际统计走 ExpStore 的目标完成事件）
 struct CompletionRecord: Identifiable {
     let id = UUID()
     let taskID: String
     let date: Date
 }
 
-/// 一次专注会话（Stats 按天统计用；taskID 为空表示无任务专注）
+/// 一次专注会话（旧的轻量结构，保留给外部兼容；权威数据在 ExpStore）
 struct FocusSession: Identifiable {
     let id = UUID()
     let date: Date
@@ -22,36 +26,54 @@ struct FocusSession: Identifiable {
     let taskID: String?
 }
 
-/// 全局数据总管：统管任务列表和宠物状态。
-/// View 里用 @StateObject 持有（App 入口）+ @EnvironmentObject 注入。
 final class AppStore: ObservableObject {
+
+    /// 数据层唯一入口
+    let exp = ExpStore.shared
 
     /// 今日任务（初始数据来自 MockData.mockTasks）
     @Published var tasks: [TaskItem]
 
-    /// 宠物状态（初始数据来自 MockData.mockPet）
-    @Published var pet: PetInfo
+    /// 宠物名字（可改，存 UserDefaults）
+    @Published private(set) var petName: String
 
-    /// 完成记录（只增不改，供 Stats 按天汇总）
-    @Published private(set) var completionLog: [CompletionRecord] = []
+    private var cancellables = Set<AnyCancellable>()
 
-    /// 专注记录（只增不改，供 Stats 按天汇总）
-    @Published private(set) var focusSessions: [FocusSession] = []
-
-    private let calendar = Calendar.current
+    private enum Keys {
+        static let petName = "pet.name"
+    }
 
     init() {
         self.tasks = mockTasks
-        self.pet = mockPet
+
+        let defaults = UserDefaults.standard
+        self.petName = defaults.string(forKey: Keys.petName) ?? "小跑"
+
+        // 数据层任何变化都转发给 UI（等级、经验、统计会跟着变）
+        exp.objectWillChange
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - 宠物（等级与经验由账本派生）
+
+    var pet: PetInfo {
+        let info = exp.levelInfo
+        return PetInfo(name: petName,
+                       level: info.level,
+                       exp: info.exp,
+                       maxExp: info.needed)
     }
 
     // MARK: - 任务
 
-    /// 完成任务：todo → done 时宠物 +10 exp。
-    /// 已完成的任务再调一次不会重复加经验；找不到任务也不加。
-    func completeTask(taskID: String) {
+    /// 完成任务：todo → done 时宠物 +10 exp（账本幂等，同一任务不会重复加）。
+    @discardableResult
+    func completeTask(taskID: String) -> Int {
         guard let index = tasks.firstIndex(where: { $0.id == taskID }),
-              tasks[index].status == "todo" else { return }
+              tasks[index].status == "todo" else { return 0 }
 
         let old = tasks[index]
         tasks[index] = TaskItem(id: old.id,
@@ -59,75 +81,62 @@ final class AppStore: ObservableObject {
                                 subject: old.subject,
                                 status: "done",
                                 duration: old.duration)
-        completionLog.append(CompletionRecord(taskID: taskID, date: Date()))
-        addExp(10)
-        changeHappiness(by: 3)
+
+        let awarded = exp.completeTask(taskID: taskID)
+        return awarded
     }
 
     // MARK: - 专注
 
-    /// 专注结束：记录会话并 +15 exp。
-    /// 防刷：不足 1 分钟不计；同一天累计超过 240 分钟的会话不再加经验。
-    func finishFocusSession(minutes: Int, taskID: String? = nil) {
-        guard minutes >= 1 else { return }
-
-        let todayMinutes = focusSessions
-            .filter { calendar.isDateInToday($0.date) }
-            .reduce(0) { $0 + $1.minutes }
-        guard todayMinutes + minutes <= 240 else { return }
-
-        focusSessions.append(FocusSession(date: Date(), minutes: minutes, taskID: taskID))
-        addExp(15)
-        changeHappiness(by: 5)
+    /// 新接口：起止时间结算（FocusView 用这个）。
+    /// 返回本次实际获得的经验；不足 5 分钟或休息时为 0。
+    @discardableResult
+    func settleFocusSession(startedAt: Date,
+                            endedAt: Date = Date(),
+                            kind: SessionKind = .focus,
+                            endReason: EndReason = .completed,
+                            goalID: UUID? = nil) -> Int {
+        let awarded = exp.settleFocusSession(startedAt: startedAt,
+                                             endedAt: endedAt,
+                                             kind: kind,
+                                             endReason: endReason,
+                                             goalID: goalID)
+        return awarded
     }
 
-    // MARK: - 统计
+    /// 旧接口：按分钟数结算（等价于"刚刚结束了一场 N 分钟的专注"）
+    @discardableResult
+    func finishFocusSession(minutes: Int, taskID: String? = nil) -> Int {
+        guard minutes >= 1 else { return 0 }
+        let end = Date()
+        let start = end.addingTimeInterval(-Double(minutes) * 60)
+        return settleFocusSession(startedAt: start, endedAt: end)
+    }
 
-    /// 某天完成的任务数。今天直接数当前已完成任务（含 MockData 初始完成的那条），
-    /// 历史日期查完成记录。
+    // MARK: - 统计（口径统一走 ExpStore）
+
+    /// 某天完成的目标数（同一目标同一天只算一次）
     func completionCount(on day: Date) -> Int {
-        if calendar.isDateInToday(day) {
-            return tasks.filter { $0.status == "done" }.count
-        }
-        return completionLog.filter { calendar.isDate($0.date, inSameDayAs: day) }.count
+        exp.completedGoalCount(on: day)
     }
 
-    /// 某天的专注总分钟数
+    /// 某天的真实专注分钟（含前 5 分钟热身）
     func focusMinutes(on day: Date) -> Int {
-        focusSessions
-            .filter { calendar.isDate($0.date, inSameDayAs: day) }
-            .reduce(0) { $0 + $1.minutes }
+        exp.focusMinutes(on: day)
     }
 
-    // MARK: - 经验与升级
+    // MARK: - 宠物改名
 
-    /// 加经验：经验满 maxExp 升级，溢出经验保留（不会丢）。
-    private func addExp(_ amount: Int) {
-        guard amount > 0 else { return }
-
-        var newLevel = pet.level
-        var newExp = pet.exp + amount
-        while newExp >= pet.maxExp {
-            newExp -= pet.maxExp
-            newLevel += 1
-        }
-
-        pet = PetInfo(name: pet.name,
-                      level: newLevel,
-                      exp: newExp,
-                      maxExp: pet.maxExp,
-                      happiness: pet.happiness)
+    func renamePet(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        petName = trimmed
+        UserDefaults.standard.set(trimmed, forKey: Keys.petName)
     }
 
-    /// 调整快乐值，范围锁定在 0...100
-    private func changeHappiness(by amount: Int) {
-        let newValue = min(100, max(0, pet.happiness + amount))
-        guard newValue != pet.happiness else { return }
-
-        pet = PetInfo(name: pet.name,
-                      level: pet.level,
-                      exp: pet.exp,
-                      maxExp: pet.maxExp,
-                      happiness: newValue)
+    /// 「我的 → 删除我的数据」用：宠物名字回到初始值（名字存在 UserDefaults，不在账本里）。
+    func resetPetState() {
+        UserDefaults.standard.removeObject(forKey: Keys.petName)
+        petName = "小跑"
     }
 }

@@ -21,6 +21,9 @@ private struct DayValue: Identifiable {
 struct StatsView: View {
     @EnvironmentObject var store: AppStore
 
+    /// true = 作为「我的」页的一个分区嵌入（不画背景、不套 ScrollView、不画大标题）
+    var embedded: Bool = false
+
     /// 入场生长动画开关（onAppear 后从 0 长到真实值）
     @State private var animateIn = false
 
@@ -30,13 +33,50 @@ struct StatsView: View {
 
     private let weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 
-    /// 最近 7 天（含今天），从旧到新
+    /// 0 = 本周；-1 = 上一周；不允许翻到未来周
+    @State private var weekOffset: Int = 0
+
+    /// 图表形态：柱状 / 折线（同一个数据源，只换 mark）
+    @AppStorage("statsChartStyle") private var chartStyleRaw: String = ChartStyle.bar.rawValue
+
+    enum ChartStyle: String, CaseIterable {
+        case bar, line
+        var title: String { self == .bar ? "柱状" : "折线" }
+    }
+
+    private var chartStyle: ChartStyle {
+        ChartStyle(rawValue: chartStyleRaw) ?? .bar
+    }
+
+    /// 周一为一周起点（香港习惯）
+    private var weekCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        return calendar
+    }
+
+    private var weekStart: Date {
+        let today = Calendar.current.startOfDay(for: Date())
+        let thisWeek = weekCalendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        return weekCalendar.date(byAdding: .weekOfYear, value: weekOffset, to: thisWeek) ?? thisWeek
+    }
+
+    /// 周号（ISO 周）
+    private var weekNumber: Int {
+        weekCalendar.component(.weekOfYear, from: weekStart)
+    }
+
+    private var weekRangeText: String {
+        let end = weekCalendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+        let f = DateFormatter()
+        f.dateFormat = "M/d"
+        return "\(f.string(from: weekStart)) – \(f.string(from: end))"
+    }
+
+    /// 当前所选那一周的 7 天（周一 → 周日）
     private var weekDays: [Date] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        return (0..<7).reversed().compactMap {
-            calendar.date(byAdding: .day, value: -$0, to: today)
-        }
+        (0..<7).compactMap { weekCalendar.date(byAdding: .day, value: $0, to: weekStart) }
     }
 
     /// 本周专注时长（分钟，来自 AppStore.focusSessions）
@@ -58,27 +98,53 @@ struct StatsView: View {
     }
 
     var body: some View {
-        ZStack {
-            // 浅草绿背景
-            Color.themeBg
-                .ignoresSafeArea()
+        if embedded {
+            content
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.6)) { animateIn = true }
+                }
+        } else {
+            ZStack {
+                Color.themeBg
+                    .ignoresSafeArea()
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+                ScrollView(showsIndicators: false) {
+                    content
+                        .padding(20)
+                }
+            }
+            // 入场生长动画
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.6)) {
+                    animateIn = true
+                }
+            }
+        }
+    }
 
-                    // 顶部标题
-                    Text("统计")
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+    /// 统计主体（「我的」页与独立 Tab 共用）
+    private var content: some View {
+        VStack(spacing: 16) {
+
+                    // 顶部标题（只在独立 Tab 里显示）
+                    if !embedded {
+                        Text("统计")
+                            .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                            .foregroundColor(Color.themeText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
+                    }
+
+                    weekHeader
+
+                    chartStylePicker
 
                     // 暖心总结：数据先说话
                     summaryCard
 
                     // 图表卡片 1：本周专注时长
                     chartCard(
-                        title: "最近 7 天专注时长（分钟）",
+                        title: "专注时长（分钟）",
                         emptyIcon: "🌱",
                         emptyHint: "还没有记录哦，快去专注吧～",
                         data: focusData,
@@ -88,7 +154,7 @@ struct StatsView: View {
 
                     // 图表卡片 2：每日完成任务数
                     chartCard(
-                        title: "最近 7 天完成任务（个）",
+                        title: "完成任务数（个）",
                         emptyIcon: "📚",
                         emptyHint: "还没有完成记录哦，勾选一个任务吧～",
                         data: taskData,
@@ -98,16 +164,79 @@ struct StatsView: View {
 
                     // 本周最佳数据
                     bestDataCard
+        }
+    }
+
+    // MARK: - 周导航
+
+    private var weekHeader: some View {
+        HStack(spacing: 12) {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { weekOffset -= 1 }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color.themeText)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.themeHairline))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("上一周")
+
+            VStack(spacing: 2) {
+                Text(weekOffset == 0 ? "本周" : "\(weekRangeText)")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Text("第 \(weekNumber) 周 · \(weekRangeText)")
+                    .font(.system(.caption2, design: .rounded))
+                    .foregroundColor(Color.themeTextTertiary)
+            }
+            .frame(maxWidth: .infinity)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { weekOffset += 1 }
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(weekOffset >= 0 ? Color.themeChevron : Color.themeText)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.themeHairline))
+            }
+            .buttonStyle(.plain)
+            .disabled(weekOffset >= 0)
+            .accessibilityLabel("下一周")
+        }
+        .padding(.horizontal, 4)
+    }
+
+    /// 柱 / 折切换：只影响呈现，不影响任何数值
+    private var chartStylePicker: some View {
+        HStack(spacing: 8) {
+            Spacer()
+
+            ForEach(ChartStyle.allCases, id: \.self) { style in
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { chartStyleRaw = style.rawValue }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: style == .bar ? "chart.bar.fill" : "chart.xyaxis.line")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(style.title)
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                    }
+                    .foregroundColor(chartStyle == style ? Color.themeCard : Color.themeTextSecondary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(chartStyle == style ? Color.themeGreen : Color.themeHairline)
+                    )
                 }
-                .padding(20)
+                .buttonStyle(.plain)
             }
         }
-        // 入场生长动画
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.6)) {
-                animateIn = true
-            }
-        }
+        .padding(.horizontal, 4)
     }
 
     // MARK: - 暖心总结
@@ -115,15 +244,15 @@ struct StatsView: View {
     private var weeklySummary: String {
         let total = Int(focusData.reduce(0) { $0 + $1.value })
         if total == 0 {
-            return "本周你和小跑还没有一起专注，去点亮第一根柱子吧～"
+            return "这一周你和小跑还没有一起专注，去点亮第一根柱子吧～"
         }
-        return "本周你和小跑共同度过了 \(total) 分钟"
+        return "这一周你和小跑共同度过了 \(total) 分钟"
     }
 
     private var summaryCard: some View {
         HStack(spacing: 12) {
             Text("🐱")
-                .font(.system(size: 32))
+                .font(.system(size: 24))
 
             Text(weeklySummary)
                 .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -132,14 +261,7 @@ struct StatsView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(16)
-        .background(Color.themeCard)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
-        .shadow(color: Color.themeText.opacity(0.06), radius: 8, y: 4)
+        .softCard(padding: 16, cornerRadius: 22)
     }
 
     // MARK: - 图表卡片（Swift Charts）
@@ -165,23 +287,50 @@ struct StatsView: View {
                 emptyState(icon: emptyIcon, hint: emptyHint)
             } else {
                 Chart(data) { item in
-                    BarMark(
-                        x: .value("星期", item.label),
-                        y: .value("数值", animateIn ? item.value : 0)
-                    )
-                    // 今天用暖黄突出，其余用草绿
-                    .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
-                                     ? Color.themeYellow
-                                     : Color.themeGreen)
-                    .cornerRadius(4)
-                    // 点选后在该柱子上方弹气泡；首尾柱向内对齐，避免超出屏幕
-                    .annotation(position: .top,
-                                alignment: bubbleAlignment(for: item, in: data),
-                                spacing: 6) {
-                        if let selectedDate,
-                           Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
-                            valueBubble(text: bubbleText(item))
-                                .transition(.scale.combined(with: .opacity))
+                    if chartStyle == .line {
+                        LineMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        .foregroundStyle(Color.themeGreen)
+                        .interpolationMethod(.monotone)
+
+                        PointMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
+                                         ? Color.themeYellow
+                                         : Color.themeGreen)
+                        .symbolSize(64)
+                        .annotation(position: .top,
+                                    alignment: bubbleAlignment(for: item, in: data),
+                                    spacing: 6) {
+                            if let selectedDate,
+                               Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
+                                valueBubble(text: bubbleText(item))
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                    } else {
+                        BarMark(
+                            x: .value("星期", item.label),
+                            y: .value("数值", animateIn ? item.value : 0)
+                        )
+                        // 今天用暖黄突出，其余用草绿
+                        .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
+                                         ? Color.themeYellow
+                                         : Color.themeGreen)
+                        .cornerRadius(4)
+                        // 点选后在该柱子上方弹气泡；首尾柱向内对齐，避免超出屏幕
+                        .annotation(position: .top,
+                                    alignment: bubbleAlignment(for: item, in: data),
+                                    spacing: 6) {
+                            if let selectedDate,
+                               Calendar.current.isDate(selectedDate, inSameDayAs: item.date) {
+                                valueBubble(text: bubbleText(item))
+                                    .transition(.scale.combined(with: .opacity))
+                            }
                         }
                     }
                 }
@@ -207,13 +356,7 @@ struct StatsView: View {
                 }
             }
         }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .softCard(padding: 18, cornerRadius: 24)
     }
 
     /// 首尾两根柱子的气泡向内收，避免贴边被裁
@@ -273,11 +416,7 @@ struct StatsView: View {
             .padding(.vertical, 7)
             .background(Color.themeCard)
             .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.themeBorder, lineWidth: 1.5)
-            )
-            .shadow(color: Color.themeText.opacity(0.12), radius: 6, y: 3)
+            .shadow(color: Color.themeText.opacity(0.14), radius: 8, y: 3)
     }
 
     // MARK: - 情绪化文案
@@ -311,17 +450,17 @@ struct StatsView: View {
     // MARK: - 空状态
 
     private func emptyState(icon: String, hint: String) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             Text(icon)
-                .font(.system(size: 46))
+                .font(.system(size: 28))
 
             Text(hint)
                 .font(.system(.footnote, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.55))
+                .foregroundColor(Color.themeTextSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 26)
+        .padding(.vertical, 12)
     }
 
     // MARK: - 本周最佳数据
@@ -333,15 +472,15 @@ struct StatsView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("本周最佳数据")
+                Text("这一周最佳数据")
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
                 Spacer()
 
-                Text("近 7 天")
+                Text(weekOffset == 0 ? "本周" : "该周")
                     .font(.system(.caption, design: .rounded))
-                    .foregroundColor(Color.themeText.opacity(0.5))
+                    .foregroundColor(Color.themeTextTertiary)
             }
 
             if hasFocus, let bestDay {
@@ -359,22 +498,16 @@ struct StatsView: View {
             } else {
                 HStack(spacing: 10) {
                     Text("🌱")
-                        .font(.system(size: 24))
+                        .font(.system(size: 20))
 
                     Text("这周还没有专注记录，点亮第一根柱子吧～")
                         .font(.system(.footnote, design: .rounded))
-                        .foregroundColor(Color.themeText.opacity(0.6))
+                        .foregroundColor(Color.themeTextSecondary)
                 }
                 .padding(.vertical, 6)
             }
         }
-        .padding(18)
-        .background(Color.themeCard)
-        .cornerRadius(24)
-        .overlay(
-            RoundedRectangle(cornerRadius: 24)
-                .stroke(Color.themeBorder, lineWidth: 2)
-        )
+        .softCard(padding: 18, cornerRadius: 24)
     }
 
     private func statTile(icon: String, title: String, value: String, detail: String) -> some View {
@@ -384,7 +517,7 @@ struct StatsView: View {
 
             Text(title)
                 .font(.system(.caption, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.6))
+                .foregroundColor(Color.themeTextSecondary)
 
             Text(value)
                 .font(.system(.title3, design: .rounded).weight(.bold))
@@ -394,7 +527,7 @@ struct StatsView: View {
 
             Text(detail)
                 .font(.system(.caption2, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.5))
+                .foregroundColor(Color.themeTextTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
