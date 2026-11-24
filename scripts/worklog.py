@@ -26,11 +26,12 @@ FIELD = "\x1f"
 # 文件域 → (模块名, 推定作者)
 DOMAINS = [
     ("地图与错题", "Hang", re.compile(r"(^|/)(Map|Mistake|Place)[A-Za-z]*\.swift$")),
-    # 数据层是 Leaves 写的（2026-11-24 确认）；只有今日页归 Yin
-    ("数据与今日专注", "Leaves", re.compile(
+    # 数据层文件是共享的：各自功能的数据各自负责，所以这里不给人，
+    # 交给提交信息里的模块标签去判；判不出来就记「待确认」。
+    ("数据层", "待确认", re.compile(
         r"(^|/)(ExpStore|ExpRules|EventModels|EnergyStore|EnergyRules|"
         r"AppStore|MockData)\.swift$")),
-    ("数据与今日专注", "Yin", re.compile(
+    ("专注与任务", "Yin", re.compile(
         r"(^|/)(FocusView|WhiteNoisePlayer|CalendarView)\.swift$")),
     ("宠物与皮肤", "Leaves", re.compile(
         r"(^|/)(PetView|PetLines|SkinCatalog|SkinCharacter|SkinPickerView)\.swift$")),
@@ -43,8 +44,9 @@ DOMAINS = [
 ]
 
 # 归属判定用的模块名（和上面的 DOMAINS 对齐）
-YIN_DOMAINS = {"数据与今日专注"}
+YIN_DOMAINS = {"专注与任务"}
 HANG_DOMAINS = {"地图与错题"}
+UNSURE_DOMAINS = {"数据层", "其它"}
 
 # 提交信息里的模块标签比文件域更可信：一条提交常常同时动到别人的文件
 # （例如「feat(宠物页): 名字可自定义」也改了 MockData），只看文件域会把归属判错。
@@ -54,11 +56,11 @@ TAG_RULES = [
     (re.compile(r"(工程|CI|工作流)"), "工程与 CI", "Leaves"),
     (re.compile(r"(文档|README|素材)"), "文档与素材", "Leaves"),
     (re.compile(r"(地图|错题|Map|Mistake)"), "地图与错题", "Hang"),
-    # 2026-11-24 确认：数据层（ExpStore / 事件模型 / 经验规则 / 活力值）是 Leaves 写的，
-    # 今日页（Today）是 Yin 的，专注页暂按 Yin 记（待确认）。
-    (re.compile(r"(数据|ExpStore|事件表|账本|经验|活力|防刷)"), "数据与今日专注", "Leaves"),
-    (re.compile(r"(今日|Today)"), "数据与今日专注", "Yin"),
-    (re.compile(r"(专注|Focus|番茄)"), "数据与今日专注", "Yin"),
+    # Yin 的领域是「专注 + 任务」；数据层文件是共享的，看标签落在谁的页面上
+    (re.compile(r"(今日|Today|任务|目标页)"), "专注与任务", "Yin"),
+    (re.compile(r"(专注|Focus|番茄)"), "专注与任务", "Yin"),
+    # 「数据」类提交分不清是谁的功能数据，留给文件域 / 人工确认表
+    (re.compile(r"(数据|ExpStore|事件表|账本|经验|活力|防刷)"), "数据层", "待确认"),
 ]
 
 
@@ -79,6 +81,10 @@ AUTHOR_OVERRIDES = {
     "7a37494": "Leaves",   # 回滚 5 个编码损坏文件，修事故
     "64801ff": "Leaves",   # 目标页并入今日页单 Tab，Tab 回到 5 个（集成决策）
     "219211b": "Leaves",   # 去掉目标页分段切换（集成决策）
+    # 这三条「数据」提交，Leaves 本人确认是他写的（数据模型部分）
+    "5ab956f": "Leaves",   # 完成与专注记录、快乐值、防刷
+    "11734b3": "Leaves",   # 事件模型与经验规则骨架
+    "d0ad8de": "Leaves",   # 事件表 + 经验账本 + 原子落盘
 }
 
 
@@ -138,6 +144,11 @@ def describe(commit):
     if override:
         return module, override, account, "人工确认"
 
+    # 只改脚本 / 文档的提交，模块就按文件域算——提交信息里顺口提到「今日页」不算改页面
+    if file_module in {"工程与 CI", "文档与素材"}:
+        owner = "Hang" if account == "Hang" else "Leaves"
+        return file_module, owner, account, ""
+
     # 团队约定（2026-11-24 确认）：
     # 队友用自己的账号提交 = 就是他自己做的，不按文件域反推；
     # 只有 Leaves 的账号才可能出现代提交，而且只有 Yin 的代码会由他代交。
@@ -149,15 +160,19 @@ def describe(commit):
             return module, "Leaves", account, ""
         if tag_owner == "Yin":
             return module, "Yin", account, "疑似代提交"
-        return module, "Hang", account, "导入队友"
+        if tag_owner == "Hang":
+            return module, "Hang", account, "导入队友"
+        # 「数据」类标签：分不清是谁那部分功能的数据，等人确认
+        return module, "待确认", account, "待确认"
 
     # 提交信息没写模块（早期英文 / 无前缀的提交），退回文件域。
-    # 共享入口（ContentView / AppRouter / L10n …）也不再记「待确认」：
-    # 2026-11-24 确认过，这类提交都是 Leaves 自己整合时改的。
     if file_module in YIN_DOMAINS:
         return module, "Yin", account, "疑似代提交"
     if file_module in HANG_DOMAINS:
         return module, "Hang", account, "导入队友"
+    if file_module in UNSURE_DOMAINS:
+        return module, "待确认", account, "待确认"
+    # 共享入口（ContentView / AppRouter / L10n …）已确认都是 Leaves 整合时改的
     return module, "Leaves", account, ""
 
 

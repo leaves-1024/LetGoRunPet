@@ -44,11 +44,13 @@ GitHub 上只有两个账号（`leaves-1024`、`punsky5225-cyber`），实际干
 
 | 角色 | 负责 |
 |---|---|
-| **Leaves** | 集成、宠物页、我的页、**数据层（`ExpStore` / `ExpRules` / `EventModels` / 活力值）**、工程文件、发布 |
-| **Yin** | Today（今日页）、Focus（专注页） |
+| **Leaves** | 集成、宠物页、我的页、数据模型（事件表 / 经验账本 / 活力值）、工程文件、发布 |
+| **Yin** | **专注 + 任务**（`FocusView`、今日页） |
 | **Hang** | 地图（`MapView` / `MapModels` / `PlaceSearchService`）、错题本（`Mistake*`） |
 
-> 数据层归 Leaves（2026-11-24 确认）。早期表格写成「Yin 负责数据层」是错的。
+> **数据层文件是共享的**（`ExpStore` / `EventModels` / `EnergyStore` / `ExpRules`）：
+> 各自功能的数据各自负责，不整块归某一个人。
+> **Hang 用自己的账号提交，一律记他本人**，不要按模块反推（2026-11-24 确认）。
 
 三个人只有两个 GitHub 账号：Yin 的代码由 Leaves 代提交（见第 6 条）。
 
