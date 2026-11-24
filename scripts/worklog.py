@@ -42,7 +42,6 @@ DOMAINS = [
 # 归属判定用的模块名（和上面的 DOMAINS 对齐）
 YIN_DOMAINS = {"数据与今日专注"}
 HANG_DOMAINS = {"地图与错题"}
-UNSURE_DOMAINS = {"共享入口", "其它"}
 
 # 提交信息里的模块标签比文件域更可信：一条提交常常同时动到别人的文件
 # （例如「feat(宠物页): 名字可自定义」也改了 MockData），只看文件域会把归属判错。
@@ -128,13 +127,13 @@ def describe(commit):
             return module, "Yin", account, "疑似代提交"
         return module, "Hang", account, "导入队友"
 
-    # 提交信息没写模块（早期英文 / 无前缀的提交），退回文件域
+    # 提交信息没写模块（早期英文 / 无前缀的提交），退回文件域。
+    # 共享入口（ContentView / AppRouter / L10n …）也不再记「待确认」：
+    # 2026-11-24 确认过，这类提交都是 Leaves 自己整合时改的。
     if file_module in YIN_DOMAINS:
         return module, "Yin", account, "疑似代提交"
     if file_module in HANG_DOMAINS:
         return module, "Hang", account, "导入队友"
-    if file_module in UNSURE_DOMAINS:
-        return module, "待确认", account, "待确认"
     return module, "Leaves", account, ""
 
 
