@@ -30,6 +30,8 @@ struct ProfileView: View {
     @State private var showingImporter = false
     @State private var importMessage = ""
     @State private var showImportAlert = false
+    @State private var exportMessage = ""
+    @State private var showExportAlert = false
     /// 选完文件先存着，等用户确认「会覆盖当前数据」再真的导入
     @State private var pendingImportURL: URL?
     @State private var showImportConfirm = false
@@ -96,6 +98,11 @@ struct ProfileView: View {
                 Button("好", role: .cancel) { }
             } message: {
                 Text(importMessage)
+            }
+            .alert("导出数据", isPresented: $showExportAlert) {
+                Button("好", role: .cancel) { }
+            } message: {
+                Text(exportMessage)
             }
         }
     }
@@ -476,26 +483,31 @@ struct ProfileView: View {
 
             divider
 
-            row(icon: "square.and.arrow.up", title: "导出数据") {
-                exportData()
-            }
+            // 后四行包一层 Group：VStack 的直接子视图必须留在 10 个以内
+            // （7 行 + 6 条分隔线 = 13 会报 Extra argument in call），
+            // Group 只占一个位置，布局和间距都不变。
+            Group {
+                row(icon: "square.and.arrow.up", title: "导出数据") {
+                    exportData()
+                }
 
-            divider
+                divider
 
-            row(icon: "square.and.arrow.down", title: "导入数据") {
-                showingImporter = true
-            }
+                row(icon: "square.and.arrow.down", title: "导入数据") {
+                    showingImporter = true
+                }
 
-            divider
+                divider
 
-            row(icon: "clock.arrow.circlepath", title: "本机备份") {
-                showBackup = true
-            }
+                row(icon: "clock.arrow.circlepath", title: "本机备份") {
+                    showBackup = true
+                }
 
-            divider
+                divider
 
-            row(icon: "trash", title: "删除我的数据", danger: true) {
-                showDeleteData = true
+                row(icon: "trash", title: "删除我的数据", danger: true) {
+                    showDeleteData = true
+                }
             }
         }
         .softCard(padding: 0, cornerRadius: 24)
@@ -556,7 +568,11 @@ struct ProfileView: View {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(exp.database) else { return }
+        guard let data = try? encoder.encode(exp.database) else {
+            exportMessage = "数据没能转成文件，导出失败。"
+            showExportAlert = true
+            return
+        }
 
         let stamp = Self.backupDateFormatter.string(from: Date())
         let url = FileManager.default.temporaryDirectory
@@ -567,6 +583,8 @@ struct ProfileView: View {
             showShare = true
         } catch {
             exportedURL = nil
+            exportMessage = "写文件失败（可能是空间不够），这次没有导出成功。"
+            showExportAlert = true
         }
     }
 
