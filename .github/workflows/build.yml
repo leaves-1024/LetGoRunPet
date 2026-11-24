@@ -1,4 +1,12 @@
-name: Build
+name: 编译与截图
+
+# Actions 列表里那一列的标题。手动触发以前显示成「Build」，等于没写；
+# 现在写清这次跑的是哪一页截图、有没有录视频。
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+  && format('手动：{0} 截图，{1}', inputs.shot_tab, inputs.record_video == 'false' && '不录视频' || '录视频')
+  || github.event_name == 'pull_request' && format('PR {0}：{1}', github.event.pull_request.number, github.event.pull_request.title)
+  || github.event.head_commit.message }}
 
 # 每次推送自动跑两件事：
 #   1. Preflight（Linux）—— 乱码 / 字符串闭合 / 括号 / 工程登记 / 换行 / 类型重名
@@ -34,22 +42,22 @@ on:
 
 jobs:
   preflight:
-    name: Preflight (static checks)
+    name: 静态检查
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
-      - name: Checkout
+      - name: 拉代码
         uses: actions/checkout@v4
 
-      - name: Python version
+      - name: Python 版本
         run: python3 --version
 
-      - name: Run preflight
+      - name: 跑 preflight
         run: python3 scripts/preflight.py
 
   xcode-build:
-    name: Xcode build (iOS Simulator)
+    name: Xcode 编译（模拟器）
     # 推送、PR 都编译。仓库是公开的，macOS runner 不计费也不限量；
     # 以前只在手动触发时跑，结果是「Actions 绿」只代表 preflight 过了，
     # 编译错误要等下一次手动触发才看得见。
@@ -60,13 +68,13 @@ jobs:
     continue-on-error: false
 
     steps:
-      - name: Checkout
+      - name: 拉代码
         uses: actions/checkout@v4
 
-      - name: Xcode version
+      - name: Xcode 版本
         run: xcodebuild -version
 
-      - name: Build
+      - name: 编译
         run: |
           set -o pipefail
           xcodebuild \
@@ -78,7 +86,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build 2>&1 | tee build.log | tail -n 300
 
-      - name: Upload build log
+      - name: 上传构建日志
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -88,7 +96,7 @@ jobs:
 
   # 只有手动触发才跑：把 App 装进模拟器跑起来并截图，验证「能启动、不白屏」
   simulator-preview:
-    name: Simulator preview (launch + screenshot)
+    name: 模拟器启动 + 截图
     if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-15
     timeout-minutes: 30
@@ -96,10 +104,10 @@ jobs:
     continue-on-error: false
 
     steps:
-      - name: Checkout
+      - name: 拉代码
         uses: actions/checkout@v4
 
-      - name: Build for simulator
+      - name: 编译到模拟器
         run: |
           set -o pipefail
           xcodebuild \
@@ -111,7 +119,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build 2>&1 | tee sim-build.log | tail -n 120
 
-      - name: Pick an iPhone simulator
+      - name: 选一台 iPhone 模拟器
         id: device
         run: |
           UDID=$(xcrun simctl list devices available -j \
@@ -122,12 +130,12 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "用 $NAME ($UDID)"
 
-      - name: Boot simulator
+      - name: 启动模拟器
         run: |
           xcrun simctl boot "${{ steps.device.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.device.outputs.udid }}" -b
 
-      - name: Install app
+      - name: 安装 App
         run: |
           # 用 -target 编译时产物落在工作目录的 build/ 下，不是 DerivedData
           APP=$(find build -maxdepth 3 -name "LetGoRunPet.app" -type d | head -n 1)
@@ -139,7 +147,7 @@ jobs:
           fi
           xcrun simctl install "${{ steps.device.outputs.udid }}" "$APP"
 
-      - name: Screenshots
+      - name: 截图
         run: |
           UDID="${{ steps.device.outputs.udid }}"
           BUNDLE=LetGoRunPet.LetGoRunPet
@@ -179,7 +187,7 @@ jobs:
           cp shot-1-today.png launch.png 2>/dev/null || cp "$(ls shot-*.png | head -1)" launch.png
           ls -la shot-*.png launch.png
 
-      - name: Pull full-page render
+      - name: 取整页图
         # Debug 构建收到 -exportFullPage 后会把整页渲染进 Documents/fullpage.png，
         # 用来绕开「模拟器没法滚动，截图只有首屏」的限制
         run: |
@@ -188,7 +196,7 @@ jobs:
           cp "$CONTAINER/Documents/fullpage.png" fullpage.png && ls -la fullpage.png \
             || echo "这次没有整页图（当前页没实现导出）"
 
-      - name: Record demo video
+      - name: 录演示视频
         # 模拟器没法注入点击，所以由 App 自己用 -autoTour 走一遍五个页面，
         # 这里只负责把屏幕录下来，产出 demo.mp4
         if: ${{ github.event.inputs.record_video != 'false' }}
@@ -207,7 +215,7 @@ jobs:
           wait "$RECORDER" 2>/dev/null || true
           ls -la demo.mp4 || (cat record.log; exit 1)
 
-      - name: Extract video frames
+      - name: 抽视频帧
         # 从 demo.mp4 里抽几帧当封面/抽查：视频好不好得看得见，光有文件不算验证
         if: ${{ github.event.inputs.record_video != 'false' }}
         run: |
@@ -235,7 +243,7 @@ jobs:
           xcrun swift frames.swift || echo "抽帧失败，视频本身仍然可用"
           ls -la frame-*.png 2>/dev/null || true
 
-      - name: Upload build log and screenshot
+      - name: 上传日志与截图
         if: always()
         uses: actions/upload-artifact@v4
         with:
