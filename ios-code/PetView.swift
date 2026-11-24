@@ -304,9 +304,10 @@ struct PetView: View {
     // MARK: - 页面内容（ScrollView 与整页导出共用）
 
     private var pageContent: some View {
-        VStack(spacing: 16) {
-            // 给右上角工具按钮留位置。44 够用：按钮本身 44pt，再往下就是气泡，
-            // 56 会把经验卡顶到 TabBar 下面（多那一行引导之后只剩 44 的空间）
+        // 间距收到 12：多了「今天还没一起专注过」那一行之后，16 会把经验卡顶到
+        // TabBar 下面。五个间距各省 4pt 刚好够，宠物本身一点不缩。
+        VStack(spacing: 12) {
+            // 给右上角工具按钮留位置，44 = 按钮高度
             Spacer(minLength: 44)
 
             // 气泡（在宠物上方）
