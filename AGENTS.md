@@ -44,9 +44,11 @@ GitHub 上只有两个账号（`leaves-1024`、`punsky5225-cyber`），实际干
 
 | 角色 | 负责 |
 |---|---|
-| **Leaves** | 集成、宠物页、我的页、工程文件、发布 |
-| **Yin** | 数据层（`ExpStore`）、Today、Focus |
+| **Leaves** | 集成、宠物页、我的页、**数据层（`ExpStore` / `ExpRules` / `EventModels` / 活力值）**、工程文件、发布 |
+| **Yin** | Today（今日页）、Focus（专注页） |
 | **Hang** | 地图（`MapView` / `MapModels` / `PlaceSearchService`）、错题本（`Mistake*`） |
+
+> 数据层归 Leaves（2026-11-24 确认）。早期表格写成「Yin 负责数据层」是错的。
 
 三个人只有两个 GitHub 账号：Yin 的代码由 Leaves 代提交（见第 6 条）。
 

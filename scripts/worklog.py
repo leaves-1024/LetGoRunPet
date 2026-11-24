@@ -26,9 +26,12 @@ FIELD = "\x1f"
 # 文件域 → (模块名, 推定作者)
 DOMAINS = [
     ("地图与错题", "Hang", re.compile(r"(^|/)(Map|Mistake|Place)[A-Za-z]*\.swift$")),
+    # 数据层是 Leaves 写的（2026-11-24 确认）；只有今日页归 Yin
+    ("数据与今日专注", "Leaves", re.compile(
+        r"(^|/)(ExpStore|ExpRules|EventModels|EnergyStore|EnergyRules|"
+        r"AppStore|MockData)\.swift$")),
     ("数据与今日专注", "Yin", re.compile(
-        r"(^|/)(ExpStore|ExpRules|EventModels|EnergyStore|EnergyRules|FocusView|"
-        r"WhiteNoisePlayer|AppStore|CalendarView|MockData)\.swift$")),
+        r"(^|/)(FocusView|WhiteNoisePlayer|CalendarView)\.swift$")),
     ("宠物与皮肤", "Leaves", re.compile(
         r"(^|/)(PetView|PetLines|SkinCatalog|SkinCharacter|SkinPickerView)\.swift$")),
     ("我的页", "Leaves", re.compile(
@@ -51,7 +54,11 @@ TAG_RULES = [
     (re.compile(r"(工程|CI|工作流)"), "工程与 CI", "Leaves"),
     (re.compile(r"(文档|README|素材)"), "文档与素材", "Leaves"),
     (re.compile(r"(地图|错题|Map|Mistake)"), "地图与错题", "Hang"),
-    (re.compile(r"(数据|专注|今日|Focus|Today)"), "数据与今日专注", "Yin"),
+    # 2026-11-24 确认：数据层（ExpStore / 事件模型 / 经验规则 / 活力值）是 Leaves 写的，
+    # 今日页（Today）是 Yin 的，专注页暂按 Yin 记（待确认）。
+    (re.compile(r"(数据|ExpStore|事件表|账本|经验|活力|防刷)"), "数据与今日专注", "Leaves"),
+    (re.compile(r"(今日|Today)"), "数据与今日专注", "Yin"),
+    (re.compile(r"(专注|Focus|番茄)"), "数据与今日专注", "Yin"),
 ]
 
 
@@ -70,6 +77,8 @@ AUTHOR_OVERRIDES = {
     "b11a3c5": "Leaves",   # 六个 Tab 骨架 + MockData + Theme + PetView，一人搭的架子
     "928782a": "Leaves",   # 删 TodayView、改 pbxproj，集成决策
     "7a37494": "Leaves",   # 回滚 5 个编码损坏文件，修事故
+    "64801ff": "Leaves",   # 目标页并入今日页单 Tab，Tab 回到 5 个（集成决策）
+    "219211b": "Leaves",   # 去掉目标页分段切换（集成决策）
 }
 
 
