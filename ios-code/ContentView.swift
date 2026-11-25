@@ -169,6 +169,9 @@ enum GoalStorage {
                                    subject: String,
                                    minutes: Int,
                                    priority: Priority) -> Int {
+        // 0 分钟的复习任务没有意义，还会把日历时段算成零长度。
+        guard minutes > 0 else { return 0 }
+
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let existing = load()
@@ -176,12 +179,20 @@ enum GoalStorage {
         var additions: [Goal] = []
 
         for offset in offsets {
-            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
-                  let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
-            let alreadyThere = existing.contains {
-                $0.sourceMistakeID == mistakeID && calendar.isDate($0.startTime, inSameDayAs: start)
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            let alreadyThere = (existing + additions).contains {
+                $0.sourceMistakeID == mistakeID && calendar.isDate($0.startTime, inSameDayAs: day)
             }
             guard !alreadyThere else { continue }
+
+            // 以前每筆都排在 09:00；同一天錯題一多就疊在一起，行事曆整片標紅。
+            // 現在從 09:00 往後找當天第一個放得下的空檔，真的找不到才退回 09:00。
+            let busy = (existing + additions)
+                .filter { calendar.isDate($0.startTime, inSameDayAs: day) }
+                .map { (start: $0.startTime,
+                        end: max($0.endTime, $0.startTime.addingTimeInterval(5 * 60))) }
+            guard let start = firstFreeSlot(on: day, minutes: minutes, busy: busy, calendar: calendar)
+                    ?? calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) else { continue }
 
             additions.append(Goal(
                 title: title,
@@ -200,6 +211,29 @@ enum GoalStorage {
             goals.append(contentsOf: additions)
         }
         return additions.count
+    }
+
+    /// 当天 09:00 起、长度 minutes 的第一个不与既有任务重叠的时段。
+    /// 每 15 分钟试一次，最晚在 23:00 前结束；排不下回 nil，由调用端退回 09:00。
+    private static func firstFreeSlot(on day: Date,
+                                      minutes: Int,
+                                      busy: [(start: Date, end: Date)],
+                                      calendar: Calendar) -> Date? {
+        guard minutes > 0 else { return nil }
+        let dayStart = calendar.startOfDay(for: day)
+        guard let windowStart = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart),
+              let windowEnd = calendar.date(bySettingHour: 23, minute: 0, second: 0, of: dayStart) else {
+            return nil
+        }
+        let duration = TimeInterval(minutes * 60)
+        var candidate = windowStart
+        while candidate.addingTimeInterval(duration) <= windowEnd {
+            let candidateEnd = candidate.addingTimeInterval(duration)
+            let overlaps = busy.contains { $0.start < candidateEnd && candidate < $0.end }
+            if !overlaps { return candidate }
+            candidate = candidate.addingTimeInterval(15 * 60)
+        }
+        return nil
     }
 }
 
@@ -255,6 +289,9 @@ struct GoalsPageView: View {
     @EnvironmentObject var store: AppStore
 
     @State private var goals: [Goal] = GoalStorage.load()
+    /// goals 最後一次「落盤或從外部載入」的內容。用來分辨這次變化是本地編輯（要寫回）、
+    /// 還是外部通知剛載入的（不用再寫回），避免每次外部變更多一輪全量編碼與 lost update。
+    @State private var lastPersistedGoals: [Goal] = GoalStorage.load()
     @State private var showingAddSheet = false
     @State private var showingCalendar = false
     @State private var selection = Set<Goal.ID>()
@@ -265,9 +302,6 @@ struct GoalsPageView: View {
     @State private var editingGoal: Goal?
     @State private var path = NavigationPath()
     @State private var quotaMessage: String?
-
-    @AppStorage("todayCompletedGoals") private var todayCompletedGoals: Int = 0
-    @AppStorage("lastCompletedDate") private var lastCompletedDate: String = ""
 
     enum FilterOption: String, CaseIterable {
         case all = "全部"
@@ -468,10 +502,17 @@ struct GoalsPageView: View {
                 }
             }
             .onChange(of: goals) { newGoals in
+                // 外部通知剛載入的內容不用再寫回：多一輪全量 JSON 編碼 + UserDefaults 寫入，
+                // 而且寫回過程中別人再改一次就會 lost update。
+                guard newGoals != lastPersistedGoals else { return }
+                lastPersistedGoals = newGoals
                 GoalStorage.save(newGoals)
             }
             .onReceive(NotificationCenter.default.publisher(for: .goalsDidChange)) { _ in
-                goals = GoalStorage.load()
+                let loaded = GoalStorage.load()
+                // 先記成「已落盤」，下面觸發的 onChange 才不會把它再寫回去。
+                lastPersistedGoals = loaded
+                goals = loaded
             }
             .alert("經驗未發放", isPresented: Binding(
                 get: { quotaMessage != nil },
@@ -488,32 +529,27 @@ struct GoalsPageView: View {
     func toggleGoalCompletion(_ goal: Goal) {
         guard let index = goals.firstIndex(where: { $0.id == goal.id }) else { return }
 
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayString = formatter.string(from: Date())
-        if lastCompletedDate != todayString {
-            todayCompletedGoals = 0
-            lastCompletedDate = todayString
-        }
-
-        let wasCompleted = goals[index].isCompleted
         goals[index].isCompleted.toggle()
 
         if goals[index].isCompleted {
-            todayCompletedGoals += 1
-            // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）
-            _ = store.exp.redeemGoal(goalID: goals[index].id,
-                                     estimatedMinutes: goals[index].estimatedMinutes)
+            // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）。
+            // 以前把返回值丢掉，额度不足时用户只看到「勾了却没加经验」，没有任何说明。
+            switch store.exp.redeemGoal(goalID: goals[index].id,
+                                        estimatedMinutes: goals[index].estimatedMinutes) {
+            case .notEnoughQuota:
+                quotaMessage = "今日專注額度不足，這次完成沒有發放經驗。先專注累積額度，或明天再勾。"
+            case .awarded, .alreadyRedeemed, .invalidMinute:
+                break
+            }
 
             // 由错题生成的复习任务：完成时同步错题状态与复习经验。
             if let mistakeID = goals[index].sourceMistakeID,
                let completed = MistakeStore.completeReviewTask(mistakeID: mistakeID) {
                 _ = store.exp.review(mistakeID: completed.0, round: completed.1)
             }
-        } else if wasCompleted {
-            todayCompletedGoals = max(0, todayCompletedGoals - 1)
-            // 取消勾选不退还额度、不扣回经验（防刷）
         }
+        // 取消勾选：不退还额度、不扣回经验（防刷）。
+        // 今日完成数改由 ExpStore.completedGoalCount(day:) 一份真相派生，不再另存计数器。
     }
 
     func deleteGoal(at offsets: IndexSet) {
@@ -659,11 +695,16 @@ struct AddGoalView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("儲存") {
+                        // DatePicker 的 `in: startTime...` 只在拖動時夾值；先設好結束時間、
+                        // 再往回改開始時間，狀態裡的 endTime 仍可能早於 startTime。
+                        // 這種任務存進去，行事曆會把它從開始時間畫到 24:00，所以存檔前再夾一次。
+                        let minimumEnd = startTime.addingTimeInterval(TimeInterval(estimatedMinutes * 60))
+                        let safeEndTime = max(endTime, minimumEnd)
                         var newGoal = Goal(
                             title: title.isEmpty ? "未命名目標" : title,
                             estimatedMinutes: estimatedMinutes,
                             startTime: startTime,
-                            endTime: endTime,
+                            endTime: safeEndTime,
                             priority: priority
                         )
                         if let existing = existing {
