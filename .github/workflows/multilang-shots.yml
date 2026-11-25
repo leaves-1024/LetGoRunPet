@@ -1,0 +1,96 @@
+name: multilang-screenshots
+
+# Manual-only workflow: install the app into a simulator, launch it once for each
+# language (Traditional Chinese, Simplified Chinese, English) on each of the five
+# tabs, and upload the screenshots as an artifact.
+#
+# Why a separate file instead of editing build.yml:
+#   build.yml is maintained by Leaves and also runs on every push. This one only
+#   runs when triggered by hand, so it does not add noise to the push checks.
+#
+# How to run:
+#   Actions -> multilang-screenshots -> Run workflow -> pick the experiment branch
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: 3 languages x 5 tabs
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LetGoRunPet.xcodeproj \
+            -target LetGoRunPet \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee sim-build.log | tail -n 120
+
+      - name: Pick an iPhone simulator
+        id: device
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for v in d.values() for x in v if 'iPhone' in x['name']))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep -F "$UDID" || true
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl boot "${{ steps.device.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.device.outputs.udid }}" -b
+
+      - name: Install app
+        run: |
+          APP=$(find build -maxdepth 3 -name "LetGoRunPet.app" -type d | head -n 1)
+          echo "app: $APP"
+          if [ -z "$APP" ]; then
+            find build -maxdepth 3 -type d | head -20
+            exit 1
+          fi
+          xcrun simctl install "${{ steps.device.outputs.udid }}" "$APP"
+
+      - name: Screenshot 3 languages x 5 tabs
+        run: |
+          UDID="${{ steps.device.outputs.udid }}"
+          BUNDLE=LetGoRunPet.LetGoRunPet
+          xcrun simctl privacy "$UDID" grant location $BUNDLE || true
+
+          shoot() {
+            NAME=$1
+            LANG=$2
+            shift 2
+            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+            sleep 0.5
+            xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "($LANG)" "$@" >/dev/null
+            sleep 5
+            xcrun simctl io "$UDID" screenshot "shot-$LANG-$NAME.png"
+          }
+
+          for LANG in zh-Hant zh-Hans en; do
+            echo "==== $LANG ===="
+            shoot 1-today  "$LANG" -startTab today
+            shoot 2-focus  "$LANG" -startTab focus
+            shoot 3-places "$LANG" -startTab places
+            shoot 4-pet    "$LANG" -startTab pet
+            shoot 5-me     "$LANG" -startTab me
+          done
+
+          ls -la shot-*.png
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-3langs
+          path: shot-*.png
+          if-no-files-found: warn
