@@ -464,8 +464,6 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LetGoRunPet/Info.plist;
-				INFOPLIST_KEY_NSCameraUsageDescription = "拍下错题照片，方便之后复习；照片只保存在这台手机上";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -495,8 +493,6 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LetGoRunPet/Info.plist;
-				INFOPLIST_KEY_NSCameraUsageDescription = "拍下错题照片，方便之后复习；照片只保存在这台手机上";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "需要您的位置来显示附近的专注地点";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
