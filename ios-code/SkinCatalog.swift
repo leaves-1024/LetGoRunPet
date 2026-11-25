@@ -23,17 +23,17 @@ enum CustomSkinPart: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .body:       return "身体"
-        case .headNormal: return "常态头"
-        case .headClick:  return "点击头"
+        case .body:       return L10n.string("身体")
+        case .headNormal: return L10n.string("常态头")
+        case .headClick:  return L10n.string("点击头")
         }
     }
 
     var subtitle: String {
         switch self {
-        case .body:       return "整只宠物的底部"
-        case .headNormal: return "平时显示的头部"
-        case .headClick:  return "按住时替换的头部；不传就沿用常态头"
+        case .body:       return L10n.string("整只宠物的底部")
+        case .headNormal: return L10n.string("平时显示的头部")
+        case .headClick:  return L10n.string("按住时替换的头部；不传就沿用常态头")
         }
     }
 
@@ -164,7 +164,7 @@ final class CustomSkinLibrary: ObservableObject {
     /// 新建一套空皮肤，并设为当前编辑对象
     @discardableResult
     func create(name: String? = nil) -> CustomSkinRecord {
-        let record = CustomSkinRecord(name: name ?? "我的皮肤 \(items.count + 1)")
+        let record = CustomSkinRecord(name: name ?? L10n.format("我的皮肤 %@", "\(items.count + 1)"))
         items.append(record)
         activeID = record.id
         persist()
@@ -287,7 +287,7 @@ final class CustomSkinLibrary: ObservableObject {
         guard !body.isEmpty || !headNormal.isEmpty || !headClick.isEmpty else { return [] }
 
         let migrated = [CustomSkinRecord(id: "default",
-                                         name: "我的皮肤 1",
+                                         name: L10n.string("我的皮肤 1"),
                                          bodyPath: body,
                                          headNormalPath: headNormal,
                                          headClickPath: headClick)]
@@ -331,7 +331,7 @@ final class CustomSkinLibrary: ObservableObject {
     /// 截图用：把内置灰模的三张图写成一套自定义皮肤，
     /// 这样 CI 不用真的去相册选图，也能拍到自定义皮肤在跑。
     func seedFromDefaultPet() {
-        let record = items.first ?? create(name: "我的皮肤 1")
+        let record = items.first ?? create(name: L10n.string("我的皮肤 1"))
         let parts: [(CustomSkinPart, String)] = [(.body, "body.png"),
                                                  (.headNormal, "head1.png"),
                                                  (.headClick, "head2.png")]
@@ -583,7 +583,7 @@ final class SkinCatalog: ObservableObject {
     /// 兜底定义：橘猫，直接走 Assets.xcassets，不依赖任何 json。
     private static let fallbackDefinition = SkinDefinition(
         id: "cat",
-        displayName: "橘猫",
+        displayName: L10n.string("橘猫"),
         canvas: 230,
         source: "asset",
         dir: "",
@@ -637,13 +637,13 @@ final class SkinCatalog: ObservableObject {
     /// 素材放在哪、缺什么，给「未安装」提示用。
     func installHint(for skin: SkinDefinition) -> String {
         if skin.source == "local" {
-            return "还没上传自定义图。身体和常态头都选好，这套皮肤就能用了。"
+            return L10n.string("还没上传自定义图。身体和常态头都选好，这套皮肤就能用了。")
         }
         if skin.source == "asset" {
-            return "这套皮肤依赖工程内置资源，请检查 Assets.xcassets 是否完整。"
+            return L10n.string("这套皮肤依赖工程内置资源，请检查 Assets.xcassets 是否完整。")
         }
         let dir = skin.bundleDir.isEmpty ? "Skins/\(skin.id)" : skin.bundleDir
-        return "把素材放进 \(dir)，或在 Xcode 里确认 \(dir) 已作为目录引用加入工程。"
+        return L10n.format("把素材放进 %@，或在 Xcode 里确认 %@ 已作为目录引用加入工程。", "\(dir)", "\(dir)")
     }
 
     // MARK: 图片加载

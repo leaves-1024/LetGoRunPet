@@ -87,8 +87,8 @@ struct AppSettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(theme.localizedTitle)
-        .accessibilityValue(selected ? "已选中" : "未选中")
-        .accessibilityHint("切换到这个主题")
+        .accessibilityValue(selected ? L10n.string("已选中") : L10n.string("未选中"))
+        .accessibilityHint(L10n.string("切换到这个主题"))
     }
 
     private var languageSection: some View {
@@ -100,16 +100,16 @@ struct AppSettingsView: View {
             // 空字串＝跟隨系統（L10n.languageCode 會回退到系統語言）。
             // 四個選項用 segmented 會擠爆，所以改成 menu。
             Picker(selection: $appLanguage) {
-                Text("跟隨系統").tag("")
-                Text("繁體中文").tag("zh-Hant")
-                Text("简体中文").tag("zh-Hans")
+                Text(L10n.string("跟隨系統")).tag("")
+                Text(L10n.string("繁體中文")).tag("zh-Hant")
+                Text(L10n.string("简体中文")).tag("zh-Hans")
                 Text("English").tag("en")
             } label: {
                 Text(L10n.string("Language"))
             }
             .pickerStyle(.menu)
             .tint(.themeGreen)
-            .accessibilityLabel("语言")
+            .accessibilityLabel(L10n.string("语言"))
             .accessibilityValue(languageName)
         }
     }
@@ -120,7 +120,7 @@ struct AppSettingsView: View {
         case "zh-Hant": return "繁體中文"
         case "zh-Hans": return "简体中文"
         case "en": return "English"
-        default: return "跟随系统"
+        default: return L10n.string("跟随系统")
         }
     }
 }

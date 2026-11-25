@@ -68,7 +68,7 @@ struct MistakeCropView: View {
             Button {
                 onCancel()
             } label: {
-                Text("取消")
+                Text(L10n.string("取消"))
                     .font(.system(.footnote, design: .rounded).weight(.semibold))
                     .foregroundColor(.white.opacity(0.75))
                     .padding(.horizontal, 10)
@@ -78,7 +78,7 @@ struct MistakeCropView: View {
 
             Spacer()
 
-            Text("裁剪错题")
+            Text(L10n.string("裁剪错题"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(.white)
 
@@ -87,7 +87,7 @@ struct MistakeCropView: View {
             Button {
                 crop()
             } label: {
-                Text("完成")
+                Text(L10n.string("完成"))
                     .font(.system(.footnote, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .padding(.horizontal, 15)
@@ -105,7 +105,7 @@ struct MistakeCropView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Text("拖动白框移动；拖右下角圆点调整大小")
+            Text(L10n.string("拖动白框移动；拖右下角圆点调整大小"))
                 .font(.system(.caption2, design: .rounded))
                 .foregroundColor(.white.opacity(0.55))
                 .lineLimit(2)
@@ -115,7 +115,7 @@ struct MistakeCropView: View {
             Button {
                 onCrop(image)
             } label: {
-                Text("使用原图")
+                Text(L10n.string("使用原图"))
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundColor(.white.opacity(0.8))
                     .padding(.horizontal, 10)

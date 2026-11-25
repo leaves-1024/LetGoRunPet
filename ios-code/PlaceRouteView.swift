@@ -26,9 +26,9 @@ enum MapRouteMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .walking: return "步行"
-        case .transit: return "公共交通"
-        case .driving: return "驾车"
+        case .walking: return L10n.string("步行")
+        case .transit: return L10n.string("公共交通")
+        case .driving: return L10n.string("驾车")
         }
     }
 
@@ -146,7 +146,7 @@ struct PlaceRouteView: View {
             closeButton
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("路线")
+                Text(L10n.string("路线"))
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
                 Text(destination.name)
@@ -167,7 +167,7 @@ struct PlaceRouteView: View {
             closeButton
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("路线")
+                Text(L10n.string("路线"))
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
                 Text(destination.name)
@@ -278,7 +278,7 @@ struct PlaceRouteView: View {
         if isLoading {
             HStack(spacing: 8) {
                 ProgressView()
-                Text("正在计算路线…")
+                Text(L10n.string("正在计算路线…"))
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.6))
             }
@@ -289,7 +289,7 @@ struct PlaceRouteView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(Color.themeYellow)
-                    Text("没有找到这条路线")
+                    Text(L10n.string("没有找到这条路线"))
                         .font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeText)
                 }
@@ -299,7 +299,7 @@ struct PlaceRouteView: View {
                     .foregroundColor(Color.themeText.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
 
-                Button("重试") {
+                Button(L10n.string("重试")) {
                     calculateRoute()
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold))
@@ -318,7 +318,7 @@ struct PlaceRouteView: View {
             }
 
         } else {
-            Text("选择交通方式，查看路线。")
+            Text(L10n.string("选择交通方式，查看路线。"))
                 .font(.system(.footnote, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.55))
                 .padding(.vertical, 8)
@@ -361,7 +361,7 @@ struct PlaceRouteView: View {
 
         if !steps.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
-                Text("路线步骤")
+                Text(L10n.string("路线步骤"))
                     .font(.system(.caption, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText.opacity(0.45))
 
@@ -397,7 +397,7 @@ struct PlaceRouteView: View {
                             showAllSteps.toggle()
                         }
                     } label: {
-                        Text(showAllSteps ? "收起步骤" : "查看全部 \(steps.count) 步")
+                        Text(showAllSteps ? L10n.string("收起步骤") : L10n.format("查看全部 %@ 步", "\(steps.count)"))
                             .font(.system(.caption, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeGreen)
                     }
@@ -414,7 +414,7 @@ struct PlaceRouteView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "map.fill")
-                    Text("在 Apple 地图开始导航")
+                    Text(L10n.string("在 Apple 地图开始导航"))
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeCard)
@@ -429,7 +429,7 @@ struct PlaceRouteView: View {
                 Button {
                     calculateRoute()
                 } label: {
-                    Text("重新计算")
+                    Text(L10n.string("重新计算"))
                         .font(.system(.caption, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeText.opacity(0.6))
                 }
@@ -444,7 +444,7 @@ struct PlaceRouteView: View {
         guard let origin = origin else {
             route = nil
             isLoading = false
-            errorMessage = "没有起点。请先开启定位，或直接在 Apple 地图里规划路线。"
+            errorMessage = L10n.string("没有起点。请先开启定位，或直接在 Apple 地图里规划路线。")
             return
         }
 
@@ -477,9 +477,9 @@ struct PlaceRouteView: View {
                 } else {
                     self.route = nil
                     if let error = error {
-                        self.errorMessage = "\(error.localizedDescription)\n可以试试其他交通方式，或到 Apple 地图查看。"
+                        self.errorMessage = L10n.format("%@\n可以试试其他交通方式，或到 Apple 地图查看。", "\(error.localizedDescription)")
                     } else {
-                        self.errorMessage = "这个交通方式暂时没有可用路线。可以试试步行或驾车。"
+                        self.errorMessage = L10n.string("这个交通方式暂时没有可用路线。可以试试步行或驾车。")
                     }
                 }
             }
@@ -496,7 +496,7 @@ struct PlaceRouteView: View {
 
         if let origin = origin {
             let sourceItem = MKMapItem(placemark: MKPlacemark(coordinate: origin))
-            sourceItem.name = "起点"
+            sourceItem.name = L10n.string("起点")
             _ = MKMapItem.openMaps(with: [sourceItem, destinationItem],
                                    launchOptions: launchOptions)
         } else {
@@ -542,7 +542,7 @@ struct RouteMapRepresentable: UIViewRepresentable {
         if let origin = origin {
             let start = RoutePointAnnotation()
             start.coordinate = origin
-            start.title = "起点"
+            start.title = L10n.string("起点")
             start.isOrigin = true
             mapView.addAnnotation(start)
         }

@@ -129,7 +129,7 @@ struct HeatmapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
-                Text("专注热力图")
+                Text(L10n.string("专注热力图"))
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
@@ -138,11 +138,11 @@ struct HeatmapView: View {
                 // 只有往回翻得动的时候才出现箭头：没有更早的数据就别放个按不动的钮
                 if maxPageOffset > 0 {
                     pageButton(systemName: "chevron.left",
-                               label: "看更早的 \(weekCount) 周",
+                               label: L10n.format("看更早的 %@ 周", "\(weekCount)"),
                                enabled: pageOffset < maxPageOffset,
                                action: { goEarlier() })
                     pageButton(systemName: "chevron.right",
-                               label: "看更近的 \(weekCount) 周",
+                               label: L10n.format("看更近的 %@ 周", "\(weekCount)"),
                                enabled: pageOffset > 0,
                                action: { goLater() })
                 }
@@ -221,10 +221,10 @@ struct HeatmapView: View {
 
         guard total > 0 else {
             // 翻到更早的屏里没记录，别说成「还没有专注记录」——那是在说全 App 没数据
-            return pageOffset > 0 ? "这段时间没有专注记录" : "还没有专注记录，专注满 6 分钟就会亮一格"
+            return pageOffset > 0 ? L10n.string("这段时间没有专注记录") : L10n.string("还没有专注记录，专注满 6 分钟就会亮一格")
         }
         guard activeDays >= 3 else {
-            return "再攒几天，才看得出你的专注节奏"
+            return L10n.string("再攒几天，才看得出你的专注节奏")
         }
 
         // A. 连续 2–3 小时合计 ≥ 30% → 黄金时段
@@ -251,11 +251,11 @@ struct HeatmapView: View {
 
         if let window = bestWindow {
             // 窗口是 start 起连续 width 小时，所以最后一小时是 start+width-1
-            return "黄金时段 \(window.start)–\(window.start + window.width - 1) 点 · 占 \(Int((window.percent * 100).rounded()))%"
+            return L10n.format("黄金时段 %@–%@ 点 · 占 %@%", "\(window.start)", "\(window.start + window.width - 1)", "\(Int((window.percent * 100).rounded()))")
         } else if let hour = bestHour {
-            return "\(hour.hour) 点最常专注 · 占 \(Int((hour.percent * 100).rounded()))%"
+            return L10n.format("%@ 点最常专注 · 占 %@%", "\(hour.hour)", "\(Int((hour.percent * 100).rounded()))")
         } else {
-            return "专注分布比较均匀"
+            return L10n.string("专注分布比较均匀")
         }
     }
 
@@ -303,7 +303,7 @@ struct HeatmapView: View {
     private var weekdayLabelWidth: CGFloat { 14 }
 
     /// 只标 一 / 三 / 五 / 日，其余留空
-    private var weekdayLabels: [String] { ["一", "", "三", "", "五", "", "日"] }
+    private var weekdayLabels: [String] { [L10n.string("一"), "", L10n.string("三"), "", L10n.string("五"), "", L10n.string("日")] }
 
     /// 换月的那一列标月份；两列挨太近就跳过前一个，避免「11月12月」叠在一起
     private var monthMarks: [Int: Int] {
@@ -322,7 +322,7 @@ struct HeatmapView: View {
     @ViewBuilder
     private func monthText(for index: Int) -> some View {
         if let month = monthMarks[index] {
-            Text("\(month)月")
+            Text(L10n.format("%@月", "\(month)"))
                 .font(.system(size: 9, weight: .medium, design: .rounded))
                 .foregroundColor(Color.themeTextTertiary)
                 // 先 fixedSize 再定宽：列宽仍按格子走，文字不被截成「1…」
@@ -346,8 +346,8 @@ struct HeatmapView: View {
                 .onTapGesture { selectedDay = day }
                 .accessibilityElement()
                 .accessibilityLabel(dayText(day))
-                .accessibilityValue(minutes > 0 ? "专注 \(minutes) 分钟" : "没有专注记录")
-                .accessibilityHint("双击查看当天明细")
+                .accessibilityValue(minutes > 0 ? L10n.format("专注 %@ 分钟", "\(minutes)") : L10n.string("没有专注记录"))
+                .accessibilityHint(L10n.string("双击查看当天明细"))
                 .accessibilityAddTraits(.isButton)
         } else {
             // 未来日期：留空。虚线空框会把整块看出「线框原型」，而且和空格子分不清
@@ -369,7 +369,7 @@ struct HeatmapView: View {
         HStack(spacing: 4) {
             Spacer(minLength: 0)
 
-            Text("少")
+            Text(L10n.string("少"))
                 .font(.system(size: 10, design: .rounded))
                 .foregroundColor(Color.themeTextQuaternary)
 
@@ -379,13 +379,13 @@ struct HeatmapView: View {
                     .frame(width: 10, height: 10)
             }
 
-            Text("多")
+            Text(L10n.string("多"))
                 .font(.system(size: 10, design: .rounded))
                 .foregroundColor(Color.themeTextQuaternary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("热力图图例")
-        .accessibilityValue("从少到多，颜色越深专注时间越长")
+        .accessibilityLabel(L10n.string("热力图图例"))
+        .accessibilityValue(L10n.string("从少到多，颜色越深专注时间越长"))
     }
 
     private func colorForLevel(_ level: Int) -> Color {
@@ -416,9 +416,9 @@ struct HeatmapView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 10) {
-                            detailTile("专注", "\(exp.focusMinutes(on: day))", "分钟")
-                            detailTile("完成目标", "\(goals)", "个")
-                            detailTile("获得经验", "\(exp.expEarned(on: day))", "exp")
+                            detailTile(L10n.string("专注"), "\(exp.focusMinutes(on: day))", L10n.string("分钟"))
+                            detailTile(L10n.string("完成目标"), "\(goals)", L10n.string("个"))
+                            detailTile(L10n.string("获得经验"), "\(exp.expEarned(on: day))", "exp")
                         }
 
                         // 没有记录时不再写一句「这一天没有专注记录」：三个 0 已经说明
@@ -429,7 +429,7 @@ struct HeatmapView: View {
                                         .font(.system(.footnote, design: .rounded).weight(.semibold))
                                         .foregroundColor(Color.themeText)
 
-                                    Text("\(session.realMinutes) 分钟")
+                                    Text(L10n.format("%@ 分钟", "\(session.realMinutes)"))
                                         .font(.system(.caption, design: .rounded))
                                         .foregroundColor(Color.themeText.opacity(0.7))
 
@@ -457,7 +457,7 @@ struct HeatmapView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { selectedDay = nil }
+                    Button(L10n.string("完成")) { selectedDay = nil }
                         .tint(Color.themeGreen)
                 }
             }
@@ -484,14 +484,14 @@ struct HeatmapView: View {
 
     /// 一条会话读成一句：14:30 专注 25 分钟，加 24 经验
     private func sessionLabel(_ session: FocusSessionRecord) -> String {
-        let base = "\(timeText(session.startedAt)) 专注 \(session.realMinutes) 分钟"
-        return session.expAwarded > 0 ? base + "，加 \(session.expAwarded) 经验" : base
+        let base = L10n.format("%@ 专注 %@ 分钟", "\(timeText(session.startedAt))", "\(session.realMinutes)")
+        return session.expAwarded > 0 ? base + L10n.format("，加 %@ 经验", "\(session.expAwarded)") : base
     }
 
     private func dayText(_ day: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_Hans_CN")
-        f.dateFormat = "M 月 d 日 EEEE"
+        f.dateFormat = L10n.string("M 月 d 日 EEEE")
         return f.string(from: day)
     }
 

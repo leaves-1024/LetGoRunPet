@@ -106,8 +106,8 @@ final class MapViewModel: ObservableObject {
             guard !places.isEmpty else {
                 if self.places.isEmpty {
                     self.errorMessage = allFailed
-                        ? "搜尋服務暫時不可用（網絡或 Apple 地圖），請稍後再試一次。"
-                        : "附近和全港都没有找到「\(keyword)」。换个说法，或把地图拖到目标区域再搜。"
+                        ? L10n.string("搜尋服務暫時不可用（網絡或 Apple 地圖），請稍後再試一次。")
+                        : L10n.format("附近和全港都没有找到「%@」。换个说法，或把地图拖到目标区域再搜。", "\(keyword)")
                 }
                 return
             }
@@ -253,24 +253,24 @@ final class MapViewModel: ObservableObject {
         var reasons: [String] = []
 
         if favouriteIDs.contains(place.id) {
-            reasons.append("已收藏")
+            reasons.append(L10n.string("已收藏"))
         }
 
         if let distance = distance(to: place, from: origin) {
-            reasons.append("距离 \(MapFormat.distance(distance))")
+            reasons.append(L10n.format("距离 %@", "\(MapFormat.distance(distance))"))
         }
 
         switch place.kind {
         case .study:
-            reasons.append("适合自习")
+            reasons.append(L10n.string("适合自习"))
         case .food:
-            reasons.append("吃饭方便")
+            reasons.append(L10n.string("吃饭方便"))
         }
 
         if let query = lastQuery,
            let singleKind = query.filter.singleKind,
            place.kind == singleKind {
-            reasons.append("符合当前筛选")
+            reasons.append(L10n.string("符合当前筛选"))
         }
 
         return reasons

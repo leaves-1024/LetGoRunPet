@@ -113,11 +113,11 @@ struct MistakeBookView: View {
             .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("错题本")
+                Text(L10n.string("错题本"))
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
-                Text("\(store.mistakes.count) 条 · 待复习 \(store.dueCount) 条")
+                Text(L10n.format("%@ 条 · 待复习 %@ 条", "\(store.mistakes.count)", "\(store.dueCount)"))
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.55))
             }
@@ -136,7 +136,7 @@ struct MistakeBookView: View {
                     .shadow(color: .black.opacity(0.10), radius: 3, y: 1)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("新增错题")
+            .accessibilityLabel(L10n.string("新增错题"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -149,7 +149,7 @@ struct MistakeBookView: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Color.themeBorder)
 
-            TextField("搜索题目、备注、标签", text: $searchText)
+            TextField(L10n.string("搜索题目、备注、标签"), text: $searchText)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .disableAutocorrection(true)
@@ -190,7 +190,7 @@ struct MistakeBookView: View {
             Spacer(minLength: 2)
 
             if hasActiveFilters {
-                Button("清除") {
+                Button(L10n.string("清除")) {
                     clearFilters()
                 }
                 .font(.system(.caption, design: .rounded).weight(.bold))
@@ -205,10 +205,10 @@ struct MistakeBookView: View {
     @ViewBuilder
     private var subjectRow: some View {
         if !store.allSubjects.isEmpty {
-            filterScrollRow(label: "科目",
+            filterScrollRow(label: L10n.string("科目"),
                             values: store.allSubjects,
                             selected: selectedSubject,
-                            allTitle: "全部科目") { value in
+                            allTitle: L10n.string("全部科目")) { value in
                 selectedSubject = value
             }
         }
@@ -217,10 +217,10 @@ struct MistakeBookView: View {
     @ViewBuilder
     private var tagRow: some View {
         if !store.allTags.isEmpty {
-            filterScrollRow(label: "标签",
+            filterScrollRow(label: L10n.string("标签"),
                             values: store.allTags,
                             selected: selectedTag,
-                            allTitle: "全部标签") { value in
+                            allTitle: L10n.string("全部标签")) { value in
                 selectedTag = value
             }
         }
@@ -264,16 +264,16 @@ struct MistakeBookView: View {
     private var listContent: some View {
         if store.mistakes.isEmpty {
             MistakeEmptyState(systemName: "book.closed",
-                              title: "还没有错题",
-                              message: "把错题拍下来，或从相册选一张图；写下错因和标签，5 分钟就能存好。",
-                              actionTitle: "添加第一道错题") {
+                              title: L10n.string("还没有错题"),
+                              message: L10n.string("把错题拍下来，或从相册选一张图；写下错因和标签，5 分钟就能存好。"),
+                              actionTitle: L10n.string("添加第一道错题")) {
                 editorTarget = .new
             }
         } else if filteredMistakes.isEmpty {
             MistakeEmptyState(systemName: "line.3.horizontal.decrease.circle",
-                              title: "没有符合条件的错题",
-                              message: "试试换一个科目 / 标签，或清除搜索。",
-                              actionTitle: "清除筛选") {
+                              title: L10n.string("没有符合条件的错题"),
+                              message: L10n.string("试试换一个科目 / 标签，或清除搜索。"),
+                              actionTitle: L10n.string("清除筛选")) {
                 clearFilters()
             }
         } else {
@@ -393,7 +393,7 @@ struct MistakeCardView: View {
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_HK")
-        formatter.dateFormat = "M月d日"
+        formatter.dateFormat = L10n.string("M月d日")
         return formatter
     }()
 
@@ -461,7 +461,7 @@ struct MistakeCardView: View {
     }
 
     private var statusBadge: some View {
-        Text(record.needsReview ? "待复习" : "已复习")
+        Text(record.needsReview ? L10n.string("待复习") : L10n.string("已复习"))
             .font(.system(size: 9, weight: .bold, design: .rounded))
             .foregroundColor(record.needsReview ? Color.themeText : Color.themeCard)
             .padding(.horizontal, 6)
@@ -567,7 +567,7 @@ struct MistakeBookLauncher: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("错题本")
+        .accessibilityLabel(L10n.string("错题本"))
         .sheet(isPresented: $isPresented) {
             MistakeBookView()
         }

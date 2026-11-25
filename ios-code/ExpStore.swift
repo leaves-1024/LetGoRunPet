@@ -103,11 +103,11 @@ final class ExpStore: ObservableObject {
         var errorDescription: String? {
             switch self {
             case .unreadable:
-                return "读不到这个文件，换一个再试。"
+                return L10n.string("读不到这个文件，换一个再试。")
             case .unsupportedVersion(let version):
-                return "这份备份来自更新的版本（v\(version)），当前 App 打不开。"
+                return L10n.format("这份备份来自更新的版本（v%@），当前 App 打不开。", "\(version)")
             case .corrupted:
-                return "这个文件不是 LetGoRunPet 的备份。"
+                return L10n.string("这个文件不是 LetGoRunPet 的备份。")
             }
         }
     }

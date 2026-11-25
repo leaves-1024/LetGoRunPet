@@ -246,7 +246,7 @@ struct PetView: View {
             // 截图用：`-openCustomize` 直接把自定义面板打开，方便 CI 拍到这个 Sheet
             if ProcessInfo.processInfo.arguments.contains("-openCustomize") {
                 customizeRecordID = customLibrary.activeRecord?.id
-                    ?? customLibrary.create(name: "我的皮肤 1").id
+                    ?? customLibrary.create(name: L10n.string("我的皮肤 1")).id
                 showCustomize = true
             }
             // 截图用：`-openSkinPicker` 打开皮肤列表，拍五套皮肤的选择器
@@ -290,14 +290,14 @@ struct PetView: View {
             SkinCatalog.shared.invalidateCustomSkins()
             syncSkinAssets()
         }
-        .alert("给伙伴改个名字", isPresented: $showRename) {
-            TextField("名字", text: $nameDraft)
-            Button("保存") {
+        .alert(L10n.string("给伙伴改个名字"), isPresented: $showRename) {
+            TextField(L10n.string("名字"), text: $nameDraft)
+            Button(L10n.string("保存")) {
                 store.renamePet(nameDraft)
             }
-            Button("取消", role: .cancel) { }
+            Button(L10n.string("取消"), role: .cancel) { }
         } message: {
-            Text("名字留空不会生效。")
+            Text(L10n.string("名字留空不会生效。"))
         }
     }
 
@@ -339,7 +339,7 @@ struct PetView: View {
                             .padding(-8)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("给伙伴改名")
+                    .accessibilityLabel(L10n.string("给伙伴改名"))
                 }
 
                 Text("Lv.\(store.pet.level)")
@@ -409,7 +409,7 @@ struct PetView: View {
                 .foregroundColor(Color.themeText.opacity(0.55))
                 .offset(x: 92, y: -118)
                 .allowsHitTesting(false)
-                .accessibilityLabel("有点困")
+                .accessibilityLabel(L10n.string("有点困"))
             }
 
             // 升级：头顶亮一圈星光（一次性，不循环）
@@ -540,7 +540,7 @@ struct PetView: View {
     /// 打开皮肤选择器（4 套内置皮肤 + 自定义，缺素材的显示为「未安装」）
     private var skinButton: some View {
         roundButton("paintpalette.fill") { showSkinPicker = true }
-            .accessibilityLabel("选择皮肤")
+            .accessibilityLabel(L10n.string("选择皮肤"))
             .sheet(isPresented: $showSkinPicker) {
                 SkinPickerView(selectedID: $selectedSkinID)
             }
@@ -558,7 +558,7 @@ struct PetView: View {
             }
             showCustomize = true
         }
-        .accessibilityLabel("自定义皮肤")
+        .accessibilityLabel(L10n.string("自定义皮肤"))
         .sheet(isPresented: $showCustomize) {
             PetCustomizeSheet(library: customLibrary, recordID: customizeRecordID) { recordID in
                 // 传完直接切到这套皮肤，不用再去列表里挑一次
@@ -591,11 +591,11 @@ struct PetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("今天还没一起专注过")
+                    Text(L10n.string("今天还没一起专注过"))
                         .font(.system(.body, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText)
 
-                    Text("点一下去定 25 分钟")
+                    Text(L10n.string("点一下去定 25 分钟"))
                         .font(.system(.caption, design: .rounded))
                         .foregroundColor(Color.themeTextSecondary)
                 }
@@ -609,7 +609,7 @@ struct PetView: View {
             .softCard(padding: 14, cornerRadius: 18)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("今天还没一起专注过，去专注页")
+        .accessibilityLabel(L10n.string("今天还没一起专注过，去专注页"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -647,7 +647,7 @@ struct PetView: View {
                 showGrowthLog = true
             } label: {
                 HStack(spacing: 4) {
-                    Text("成长日志")
+                    Text(L10n.string("成长日志"))
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
@@ -1008,7 +1008,7 @@ struct PetCustomizeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") {
+                    Button(L10n.string("完成")) {
                         commitName()
                         dismiss()
                     }
@@ -1070,7 +1070,7 @@ struct PetCustomizeSheet: View {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 26, weight: .semibold))
                             .foregroundColor(Color.themeText.opacity(0.3))
-                        Text("身体和常态头都传了就有预览")
+                        Text(L10n.string("身体和常态头都传了就有预览"))
                             .font(.system(.caption2, design: .rounded))
                             .foregroundColor(Color.themeTextSecondary)
                     }
@@ -1082,7 +1082,7 @@ struct PetCustomizeSheet: View {
                     .stroke(Color.themeBorder, lineWidth: 2)
             )
 
-            Text("三张图用同一尺寸的画布（320×320），自己留好白边，App 直接叠在一起。尺寸对不齐就用下面的缩放和上下位置补。")
+            Text(L10n.string("三张图用同一尺寸的画布（320×320），自己留好白边，App 直接叠在一起。尺寸对不齐就用下面的缩放和上下位置补。"))
                 .font(.system(.caption2, design: .rounded))
                 .foregroundColor(Color.themeTextSecondary)
                 .multilineTextAlignment(.center)
@@ -1097,7 +1097,7 @@ struct PetCustomizeSheet: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(Color.themeGreen)
 
-            TextField("给这套皮肤起个名字", text: $nameDraft)
+            TextField(L10n.string("给这套皮肤起个名字"), text: $nameDraft)
                 .font(.system(.body, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .submitLabel(.done)
@@ -1111,7 +1111,7 @@ struct PetCustomizeSheet: View {
     private var layoutCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("大小")
+                Text(L10n.string("大小"))
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText)
                 Spacer()
@@ -1126,7 +1126,7 @@ struct PetCustomizeSheet: View {
                 .tint(Color.themeGreen)
 
             HStack {
-                Text("上下位置")
+                Text(L10n.string("上下位置"))
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText)
                 Spacer()
@@ -1143,14 +1143,14 @@ struct PetCustomizeSheet: View {
             Button {
                 library.adjust(recordID, scale: 1, offsetY: 0)
             } label: {
-                Text("还原")
+                Text(L10n.string("还原"))
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeTextSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("还原缩放和位置")
+            .accessibilityLabel(L10n.string("还原缩放和位置"))
         }
         .softCard(padding: 14, cornerRadius: 18)
     }
@@ -1182,7 +1182,7 @@ struct PetCustomizeSheet: View {
                 }
             }
 
-            Text("身体 + 常态头传齐就能用；点击头不传就沿用常态头。")
+            Text(L10n.string("身体 + 常态头传齐就能用；点击头不传就沿用常态头。"))
                 .font(.system(.caption2, design: .rounded))
                 .foregroundColor(Color.themeTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1196,7 +1196,7 @@ struct PetCustomizeSheet: View {
                 Button {
                     showClearConfirm = true
                 } label: {
-                    Text("清空这三张图")
+                    Text(L10n.string("清空这三张图"))
                         .font(.system(.subheadline, design: .rounded))
                         .fontWeight(.semibold)
                         .foregroundColor(Color.themeDanger.opacity(0.85))
@@ -1204,24 +1204,24 @@ struct PetCustomizeSheet: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("清空这三张图")
-                .confirmationDialog("清空这三张图？",
+                .accessibilityLabel(L10n.string("清空这三张图"))
+                .confirmationDialog(L10n.string("清空这三张图？"),
                                     isPresented: $showClearConfirm,
                                     titleVisibility: .visible) {
-                    Button("清空", role: .destructive) {
+                    Button(L10n.string("清空"), role: .destructive) {
                         library.clear(recordID)
                         reloadPreview()
                     }
-                    Button("取消", role: .cancel) { }
+                    Button(L10n.string("取消"), role: .cancel) { }
                 } message: {
-                    Text("清空后这套皮肤会变回「未上传」，其他皮肤不受影响。")
+                    Text(L10n.string("清空后这套皮肤会变回「未上传」，其他皮肤不受影响。"))
                 }
             }
 
             Button {
                 showDeleteConfirm = true
             } label: {
-                Text("删除这套皮肤")
+                Text(L10n.string("删除这套皮肤"))
                     .font(.system(.subheadline, design: .rounded))
                     .fontWeight(.semibold)
                     .foregroundColor(Color.themeDanger.opacity(0.85))
@@ -1229,18 +1229,18 @@ struct PetCustomizeSheet: View {
                     .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("删除这套皮肤")
+            .accessibilityLabel(L10n.string("删除这套皮肤"))
             .confirmationDialog(deleteTitle,
                                 isPresented: $showDeleteConfirm,
                                 titleVisibility: .visible) {
-                Button("删除", role: .destructive) {
+                Button(L10n.string("删除"), role: .destructive) {
                     commitName(force: true)
                     library.delete(recordID)
                     dismiss()
                 }
-                Button("取消", role: .cancel) { }
+                Button(L10n.string("取消"), role: .cancel) { }
             } message: {
-                Text("三张图和这套的微调会一起删掉，删了不能恢复。")
+                Text(L10n.string("三张图和这套的微调会一起删掉，删了不能恢复。"))
             }
         }
     }
@@ -1248,8 +1248,8 @@ struct PetCustomizeSheet: View {
     // MARK: - 工具
 
     private var deleteTitle: String {
-        let name = record?.name ?? "这套皮肤"
-        return "删除「\(name)」？"
+        let name = record?.name ?? L10n.string("这套皮肤")
+        return L10n.format("删除「%@」？", "\(name)")
     }
 
     private func commitName(force: Bool = false) {
@@ -1302,7 +1302,7 @@ struct PetCustomizeSheet: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundColor(Color.themeGreen)
-                        .accessibilityLabel("已上传")
+                        .accessibilityLabel(L10n.string("已上传"))
                 }
 
                 Image(systemName: "chevron.right")

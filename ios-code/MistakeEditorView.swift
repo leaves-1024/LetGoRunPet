@@ -124,20 +124,20 @@ struct MistakeEditorView: View {
             if alert.showsSettingsAction {
                 return Alert(title: Text(alert.title),
                              message: Text(alert.message),
-                             primaryButton: .default(Text("去设置")) { openAppSettings() },
-                             secondaryButton: .cancel(Text("取消")))
+                             primaryButton: .default(Text(L10n.string(L10n.string("去设置")))) { openAppSettings() },
+                             secondaryButton: .cancel(Text(L10n.string(L10n.string("取消")))))
             }
             return Alert(title: Text(alert.title),
                          message: Text(alert.message),
-                         dismissButton: .default(Text("好")))
+                         dismissButton: .default(Text(L10n.string(L10n.string("好")))))
         }
-        .confirmationDialog("放弃这次的修改？",
+        .confirmationDialog(L10n.string(L10n.string("放弃这次的修改？")),
                             isPresented: $showDiscardConfirm,
                             titleVisibility: .visible) {
-            Button("放弃修改", role: .destructive) { dismiss() }
-            Button("继续编辑", role: .cancel) { }
+            Button(L10n.string(L10n.string("放弃修改")), role: .destructive) { dismiss() }
+            Button(L10n.string(L10n.string("继续编辑")), role: .cancel) { }
         } message: {
-            Text("关掉之后，这次填的题目、备注和标签都不会保存。")
+            Text(L10n.string(L10n.string("关掉之后，这次填的题目、备注和标签都不会保存。")))
         }
         // 有未保存内容时，挡住下滑关闭，避免手滑丢数据。
         .interactiveDismissDisabled(hasUnsavedChanges)
@@ -147,7 +147,7 @@ struct MistakeEditorView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Button("取消") {
+            Button(L10n.string(L10n.string("取消"))) {
                 attemptCancel()
             }
             .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -156,13 +156,13 @@ struct MistakeEditorView: View {
 
             Spacer()
 
-            Text(existing == nil ? "新增错题" : "编辑错题")
+            Text(existing == nil ? L10n.string("新增错题") : L10n.string("编辑错题"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
             Spacer()
 
-            Button("保存") {
+            Button(L10n.string(L10n.string("保存"))) {
                 save()
             }
             .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -179,7 +179,7 @@ struct MistakeEditorView: View {
 
     private var photoSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("题目图片", subtitle: nil)
+            sectionHeader(L10n.string("题目图片"), subtitle: nil)
 
             if let image = displayedImage {
                 Image(uiImage: image)
@@ -196,13 +196,13 @@ struct MistakeEditorView: View {
 
                 HStack(spacing: 8) {
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                        actionLabel("更换", systemName: "photo.on.rectangle")
+                        actionLabel(L10n.string("更换"), systemName: "photo.on.rectangle")
                     }
 
                     Button {
                         openCrop()
                     } label: {
-                        actionLabel("裁剪", systemName: "crop")
+                        actionLabel(L10n.string("裁剪"), systemName: "crop")
                     }
                     .buttonStyle(.plain)
 
@@ -210,7 +210,7 @@ struct MistakeEditorView: View {
                         newImage = nil
                         removeExistingImage = true
                     } label: {
-                        actionLabel("移除", systemName: "trash")
+                        actionLabel(L10n.string("移除"), systemName: "trash")
                     }
                     .buttonStyle(.plain)
                 }
@@ -220,19 +220,19 @@ struct MistakeEditorView: View {
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundColor(Color.themeGreen)
 
-                    Text("加一张错题照片")
+                    Text(L10n.string(L10n.string("加一张错题照片")))
                         .font(.system(.footnote, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText.opacity(0.7))
 
                     HStack(spacing: 8) {
                         PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            actionLabel("从相册选择", systemName: "photo.on.rectangle")
+                            actionLabel(L10n.string("从相册选择"), systemName: "photo.on.rectangle")
                         }
 
                         Button {
                             openCamera()
                         } label: {
-                            actionLabel("拍照", systemName: "camera")
+                            actionLabel(L10n.string("拍照"), systemName: "camera")
                         }
                         .buttonStyle(.plain)
                     }
@@ -252,7 +252,7 @@ struct MistakeEditorView: View {
                 HStack(spacing: 6) {
                     ProgressView()
                         .scaleEffect(0.7)
-                    Text("正在读取照片…")
+                    Text(L10n.string(L10n.string("正在读取照片…")))
                         .font(.system(.caption, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.55))
                 }
@@ -274,9 +274,9 @@ struct MistakeEditorView: View {
 
     private var titleSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("题目", subtitle: nil)
+            sectionHeader(L10n.string("题目"), subtitle: nil)
 
-            TextField("例如：定积分换元法这道题", text: $title)
+            TextField(L10n.string(L10n.string("例如：定积分换元法这道题")), text: $title)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .padding(.horizontal, 12)
@@ -292,9 +292,9 @@ struct MistakeEditorView: View {
 
     private var subjectSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("科目", subtitle: nil)
+            sectionHeader(L10n.string("科目"), subtitle: nil)
 
-            TextField("科目（例如：数学）", text: $subject)
+            TextField(L10n.string(L10n.string("科目（例如：数学）")), text: $subject)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .padding(.horizontal, 12)
@@ -312,7 +312,7 @@ struct MistakeEditorView: View {
                         Button {
                             subject = item
                         } label: {
-                            Text(item)
+                            Text(L10n.subject(item))
                                 .font(.system(.caption, design: .rounded).weight(.bold))
                                 .foregroundColor(subject == item ? Color.themeCard : Color.themeText.opacity(0.7))
                                 .padding(.horizontal, 9)
@@ -336,10 +336,10 @@ struct MistakeEditorView: View {
 
     private var tagSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("标签", subtitle: nil)
+            sectionHeader(L10n.string("标签"), subtitle: nil)
 
             HStack(spacing: 8) {
-                TextField("例如：极限、粗心、公式记录", text: $tagInput)
+                TextField(L10n.string(L10n.string("例如：极限、粗心、公式记录")), text: $tagInput)
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundColor(Color.themeText)
                     .submitLabel(.done)
@@ -403,11 +403,11 @@ struct MistakeEditorView: View {
 
     private var noteSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("备注", subtitle: nil)
+            sectionHeader(L10n.string("备注"), subtitle: nil)
 
             ZStack(alignment: .topLeading) {
                 if note.isEmpty {
-                    Text("写下错因、正确思路、容易再错的地方…")
+                    Text(L10n.string(L10n.string("写下错因、正确思路、容易再错的地方…")))
                         .font(.system(.subheadline, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.35))
                         .padding(.horizontal, 13)
@@ -439,7 +439,7 @@ struct MistakeEditorView: View {
                 .foregroundColor(Color.themeYellow)
                 .padding(.top, 1)
 
-            Text("同一张图里有多道题，可以分开存成多条；之后可以再做框选裁剪。")
+            Text(L10n.string(L10n.string("同一张图里有多道题，可以分开存成多条；之后可以再做框选裁剪。")))
                 .font(.system(.caption2, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.5))
                 .fixedSize(horizontal: false, vertical: true)
@@ -477,8 +477,8 @@ struct MistakeEditorView: View {
                 dismiss()
             } else {
                 isSaving = false
-                showAlert("保存失败",
-                          store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
+                showAlert(L10n.string("保存失败"),
+                          store.lastError ?? L10n.string("写入失败，内容还留在这一页，请重试一次。"))
             }
         } else {
             let newID = store.add(title: trimmedTitle,
@@ -490,8 +490,8 @@ struct MistakeEditorView: View {
                 dismiss()
             } else {
                 isSaving = false
-                showAlert("保存失败",
-                          store.lastError ?? "写入失败，内容还留在这一页，请重试一次。")
+                showAlert(L10n.string("保存失败"),
+                          store.lastError ?? L10n.string("写入失败，内容还留在这一页，请重试一次。"))
             }
         }
     }
@@ -537,8 +537,8 @@ struct MistakeEditorView: View {
 
     private func openCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-            showAlert("模拟器没有相机",
-                      "请用「从相册选择」，或在真机上试。")
+            showAlert(L10n.string("模拟器没有相机"),
+                      L10n.string("请用「从相册选择」，或在真机上试。"))
             return
         }
 
@@ -553,8 +553,8 @@ struct MistakeEditorView: View {
                         fullScreenMode = .camera
                     } else {
                         activeAlert = EditorAlert(
-                            title: "需要相机权限",
-                            message: "没有相机权限就拍不了错题。可以到设置里打开「相机」，或改用「从相册选择」。",
+                            title: L10n.string("需要相机权限"),
+                            message: L10n.string("没有相机权限就拍不了错题。可以到设置里打开「相机」，或改用「从相册选择」。"),
                             showsSettingsAction: true
                         )
                     }
@@ -563,8 +563,8 @@ struct MistakeEditorView: View {
 
         case .denied, .restricted:
             activeAlert = EditorAlert(
-                title: "相机权限被关闭了",
-                message: "可以到设置里重新打开「相机」，或者直接用「从相册选择」加图。",
+                title: L10n.string("相机权限被关闭了"),
+                message: L10n.string("可以到设置里重新打开「相机」，或者直接用「从相册选择」加图。"),
                 showsSettingsAction: true
             )
 
@@ -577,7 +577,7 @@ struct MistakeEditorView: View {
         if let image = displayedImage {
             fullScreenMode = .crop(image)
         } else {
-            showAlert("还没有图片", "先选一张图片，再裁剪。")
+            showAlert(L10n.string("还没有图片"), L10n.string("先选一张图片，再裁剪。"))
         }
     }
 
@@ -593,7 +593,7 @@ struct MistakeEditorView: View {
                     newImage = image
                     removeExistingImage = false
                 } else {
-                    showAlert("读取照片失败", "请换一张图试试。")
+                    showAlert(L10n.string("读取照片失败"), L10n.string("请换一张图试试。"))
                 }
                 selectedPhotoItem = nil
             }

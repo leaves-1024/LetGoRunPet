@@ -33,7 +33,7 @@ final class WhiteNoisePlayer: ObservableObject {
 
             guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100,
                                              channels: 1) else {
-                lastError = "無法建立音訊格式"
+                lastError = L10n.string("無法建立音訊格式")
                 return
             }
 
@@ -47,7 +47,7 @@ final class WhiteNoisePlayer: ObservableObject {
                 buffer = makeNoiseBuffer(format: format)
             }
             guard let buffer else {
-                lastError = "無法產生白噪音緩衝"
+                lastError = L10n.string("無法產生白噪音緩衝")
                 return
             }
 
@@ -63,7 +63,7 @@ final class WhiteNoisePlayer: ObservableObject {
             lastError = nil
         } catch {
             isPlaying = false
-            lastError = "白噪音播放失敗：\(error.localizedDescription)"
+            lastError = L10n.format("白噪音播放失敗：%@", "\(error.localizedDescription)")
             // 已經把 session 設成 active 才失敗時，要還原，否則會擋住其他 App 的播放。
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }

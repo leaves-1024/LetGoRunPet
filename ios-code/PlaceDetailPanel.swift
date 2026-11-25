@@ -46,7 +46,7 @@ struct PlaceDetailPanel: View {
 
                     actionButtons
 
-                    Text("地点资料来自 Apple 地图；类别与营业状态可能未更新")
+                    Text(L10n.string("地点资料来自 Apple 地图；类别与营业状态可能未更新"))
                         .font(.system(size: 10, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.35))
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -78,7 +78,7 @@ struct PlaceDetailPanel: View {
             }
             .buttonStyle(.plain)
 
-            Text("地点详情")
+            Text(L10n.string("地点详情"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
@@ -97,7 +97,7 @@ struct PlaceDetailPanel: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isFavourite ? "取消收藏" : "收藏地点")
+            .accessibilityLabel(isFavourite ? L10n.string("取消收藏") : L10n.string("收藏地点"))
         }
         .padding(.horizontal, 14)
         .padding(.top, 10)
@@ -152,7 +152,7 @@ struct PlaceDetailPanel: View {
             HStack(spacing: 4) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 10, weight: .bold))
-                Text("推荐理由")
+                Text(L10n.string("推荐理由"))
                     .font(.system(.caption, design: .rounded).weight(.bold))
             }
             .foregroundColor(Color.themeText.opacity(0.55))
@@ -192,7 +192,7 @@ struct PlaceDetailPanel: View {
 
             if let phoneURL = place.phoneURL {
                 detailLinkRow(systemName: "phone.fill",
-                              title: "电话",
+                              title: L10n.string("电话"),
                               value: place.phoneNumber ?? "",
                               url: phoneURL)
 
@@ -204,7 +204,7 @@ struct PlaceDetailPanel: View {
 
             if let website = place.website {
                 detailLinkRow(systemName: "globe",
-                              title: "网址",
+                              title: L10n.string("网址"),
                               value: website.absoluteString,
                               url: website)
             }
@@ -213,7 +213,7 @@ struct PlaceDetailPanel: View {
                 HStack(spacing: 8) {
                     Image(systemName: "info.circle")
                         .foregroundColor(Color.themeBorder)
-                    Text("这个地点暂时没有更多资料")
+                    Text(L10n.string("这个地点暂时没有更多资料"))
                         .font(.system(.footnote, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.55))
                     Spacer()
@@ -239,7 +239,7 @@ struct PlaceDetailPanel: View {
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("地址")
+                Text(L10n.string("地址"))
                     .font(.system(.caption2, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText.opacity(0.45))
                 Text(address)
@@ -257,7 +257,7 @@ struct PlaceDetailPanel: View {
                     self.copiedAddress = false
                 }
             } label: {
-                Text(copiedAddress ? "已复制" : "复制")
+                Text(copiedAddress ? L10n.string("已复制") : L10n.string("复制"))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(Color.themeGreen)
                     .padding(.horizontal, 7)
@@ -312,13 +312,13 @@ struct PlaceDetailPanel: View {
             HStack(spacing: 5) {
                 Image(systemName: "note.text")
                     .font(.system(size: 10, weight: .bold))
-                Text("我的笔记")
+                Text(L10n.string("我的笔记"))
                     .font(.system(.caption, design: .rounded).weight(.bold))
 
                 Spacer()
 
                 Button(action: onEditNote) {
-                    Text(personalNote == nil && personalTags.isEmpty ? "添加" : "编辑")
+                    Text(personalNote == nil && personalTags.isEmpty ? L10n.string("添加") : L10n.string("编辑"))
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(Color.themeGreen)
                         .padding(.horizontal, 8)
@@ -352,7 +352,7 @@ struct PlaceDetailPanel: View {
                     .foregroundColor(Color.themeText.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("记录插座、安静程度、WiFi、久坐体验…")
+                Text(L10n.string("记录插座、安静程度、WiFi、久坐体验…"))
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.42))
             }
@@ -373,7 +373,7 @@ struct PlaceDetailPanel: View {
             Button(action: onRoute) {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                    Text("规划路线")
+                    Text(L10n.string("规划路线"))
                 }
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeCard)
@@ -389,7 +389,7 @@ struct PlaceDetailPanel: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "map.fill")
-                    Text("在 Apple 地图打开")
+                    Text(L10n.string("在 Apple 地图打开"))
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)

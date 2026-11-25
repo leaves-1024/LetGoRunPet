@@ -47,24 +47,24 @@ struct SkinPickerView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("选择皮肤")
+            .navigationTitle(L10n.string("选择皮肤"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.string("完成")) { dismiss() }
                         .fontWeight(.semibold)
                         .tint(Color.themeGreen)
                 }
             }
-            .alert("这套皮肤还没有素材", isPresented: hintBinding) {
-                Button("好", role: .cancel) { installHint = nil }
+            .alert(L10n.string("这套皮肤还没有素材"), isPresented: hintBinding) {
+                Button(L10n.string("好"), role: .cancel) { installHint = nil }
             } message: {
                 Text(installHint ?? "")
             }
             .confirmationDialog(deleteTitle,
                                 isPresented: deleteBinding,
                                 titleVisibility: .visible) {
-                Button("删除", role: .destructive) {
+                Button(L10n.string("删除"), role: .destructive) {
                     if let id = pendingDeleteID {
                         library.delete(id)
                         if selectedID == SkinCatalog.customSkinID(recordID: id) {
@@ -73,9 +73,9 @@ struct SkinPickerView: View {
                     }
                     pendingDeleteID = nil
                 }
-                Button("取消", role: .cancel) { pendingDeleteID = nil }
+                Button(L10n.string("取消"), role: .cancel) { pendingDeleteID = nil }
             } message: {
-                Text("三张图和这套的微调会一起删掉，删了不能恢复。")
+                Text(L10n.string("三张图和这套的微调会一起删掉，删了不能恢复。"))
             }
             .sheet(isPresented: $showCustomize) {
                 PetCustomizeSheet(library: library, recordID: editingID) { recordID in
@@ -99,8 +99,8 @@ struct SkinPickerView: View {
 
     private var deleteTitle: String {
         let name = pendingDeleteID
-            .flatMap { library.record(id: $0)?.name } ?? "这套皮肤"
-        return "删除「\(name)」？"
+            .flatMap { library.record(id: $0)?.name } ?? L10n.string("这套皮肤")
+        return L10n.format("删除「%@」？", "\(name)")
     }
 
     // MARK: - 内置皮肤 / 已建的自定义皮肤
@@ -173,16 +173,16 @@ struct SkinPickerView: View {
                 Button {
                     openEditor(localID)
                 } label: {
-                    Label("编辑这套", systemImage: "slider.horizontal.3")
+                    Label(L10n.string("编辑这套"), systemImage: "slider.horizontal.3")
                 }
                 Button(role: .destructive) {
                     pendingDeleteID = localID
                 } label: {
-                    Label("删除这套", systemImage: "trash")
+                    Label(L10n.string("删除这套"), systemImage: "trash")
                 }
             }
         }
-        .accessibilityLabel(installed ? "\(skin.displayName)，已安装" : "\(skin.displayName)，未安装")
+        .accessibilityLabel(installed ? L10n.format("%@，已安装", "\(skin.displayName)") : L10n.format("%@，未安装", "\(skin.displayName)"))
     }
 
     // MARK: - 新建格子
@@ -208,17 +208,17 @@ struct SkinPickerView: View {
                 }
                 .frame(height: 116)
 
-                Text("新建")
+                Text(L10n.string("新建"))
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeTextSecondary)
 
-                Text("自己的一套")
+                Text(L10n.string("自己的一套"))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.35))
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("新建一套自定义皮肤")
+        .accessibilityLabel(L10n.string("新建一套自定义皮肤"))
     }
 
     // MARK: - 工具
@@ -231,7 +231,7 @@ struct SkinPickerView: View {
 
     /// 自定义皮肤的「未安装」其实是「还没上传」，说法要跟着变
     private func statusText(installed: Bool, isCustom: Bool) -> String {
-        if installed { return isCustom ? "自己的图" : "已安装" }
-        return isCustom ? "点这里上传" : "未安装"
+        if installed { return isCustom ? L10n.string("自己的图") : L10n.string("已安装") }
+        return isCustom ? L10n.string("点这里上传") : L10n.string("未安装")
     }
 }

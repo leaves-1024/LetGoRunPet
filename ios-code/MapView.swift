@@ -162,13 +162,13 @@ struct MapView: View {
                 }
             }
         }
-        .alert("需要定位权限", isPresented: $showLocationAlert) {
-            Button("去设置") {
+        .alert(L10n.string("需要定位权限"), isPresented: $showLocationAlert) {
+            Button(L10n.string("去设置")) {
                 locationService.openSettings()
             }
-            Button("取消", role: .cancel) { }
+            Button(L10n.string("取消"), role: .cancel) { }
         } message: {
-            Text("开启定位后，才能用「我的位置」作为搜索起点和路线起点。")
+            Text(L10n.string("开启定位后，才能用「我的位置」作为搜索起点和路线起点。"))
         }
     }
 
@@ -271,13 +271,13 @@ struct MapView: View {
                     searchHere()
                 }
             } label: {
-                Label("全球 / 当前地图", systemImage: "globe")
+                Label(L10n.string("全球 / 当前地图"), systemImage: "globe")
             }
 
             Button {
                 centerOnUser()
             } label: {
-                Label("使用我的当前定位", systemImage: "location")
+                Label(L10n.string("使用我的当前定位"), systemImage: "location")
             }
 
             Divider()
@@ -335,7 +335,7 @@ struct MapView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.triangle.2.circlepath")
-                Text("搜索此区域")
+                Text(L10n.string("搜索此区域"))
             }
             .font(.system(.footnote, design: .rounded).weight(.bold))
             .foregroundColor(Color.themeCard)

@@ -77,11 +77,11 @@ struct GrowthLogView: View {
                     }
                 }
             }
-            .navigationTitle("成长日志")
+            .navigationTitle(L10n.string("成长日志"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.string("完成")) { dismiss() }
                         .fontWeight(.semibold)
                         .tint(Color.themeGreen)
                 }
@@ -95,12 +95,12 @@ struct GrowthLogView: View {
     private var filterOptions: [ExpSource?] { [nil, .focus, .goal, .review, .task] }
 
     private func filterTitle(_ source: ExpSource?) -> String {
-        guard let source = source else { return "全部" }
+        guard let source = source else { return L10n.string("全部") }
         switch source {
-        case .focus:  return "专注"
-        case .goal:   return "目标"
-        case .review: return "复习"
-        case .task:   return "任务"
+        case .focus:  return L10n.string("专注")
+        case .goal:   return L10n.string("目标")
+        case .review: return L10n.string("复习")
+        case .task:   return L10n.string("任务")
         }
     }
 
@@ -138,11 +138,11 @@ struct GrowthLogView: View {
     /// 有数据、但这一档没数据：说清是「筛掉了」，并给一条退回去的路
     private var filteredEmpty: some View {
         VStack(spacing: 8) {
-            Text("近 \(windowDays) 天没有「\(filterTitle(sourceFilter))」的经验")
+            Text(L10n.format("近 %@ 天没有「%@」的经验", "\(windowDays)", "\(filterTitle(sourceFilter))"))
                 .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText.opacity(0.7))
 
-            Button("看全部") { sourceFilter = nil }
+            Button(L10n.string("看全部")) { sourceFilter = nil }
                 .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeGreen)
         }
@@ -173,14 +173,14 @@ struct GrowthLogView: View {
         }
         .cardSurface()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("成长汇总")
-        .accessibilityValue("\(summaryText)，当前等级 \(exp.levelInfo.level) 级")
+        .accessibilityLabel(L10n.string("成长汇总"))
+        .accessibilityValue(L10n.format("%@，当前等级 %@ 级", "\(summaryText)", "\(exp.levelInfo.level)"))
     }
 
     /// 筛了来源就把「什么来源」写进汇总，否则数字会莫名变小
     private var summaryText: String {
-        guard sourceFilter != nil else { return "近 \(windowDays) 天 · \(totalExp) exp" }
-        return "近 \(windowDays) 天 · \(filterTitle(sourceFilter)) · \(totalExp) exp"
+        guard sourceFilter != nil else { return L10n.format("近 %@ 天 · %@ exp", "\(windowDays)", "\(totalExp)") }
+        return L10n.format("近 %@ 天 · %@ · %@ exp", "\(windowDays)", "\(filterTitle(sourceFilter))", "\(totalExp)")
     }
 
     // MARK: - 每天一张卡
@@ -200,7 +200,7 @@ struct GrowthLogView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(dayTitle(group.day))
-            .accessibilityValue("共 \(group.total) 经验")
+            .accessibilityValue(L10n.format("共 %@ 经验", "\(group.total)"))
 
             ForEach(group.items) { record in
                 row(record, day: group.day)
@@ -235,7 +235,7 @@ struct GrowthLogView: View {
                 .foregroundColor(Color.themeText.opacity(0.75))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(dayTitle(day)) \(title(for: record))，加 \(record.amount) 经验")
+        .accessibilityLabel(L10n.format("%@ %@，加 %@ 经验", "\(dayTitle(day))", "\(title(for: record))", "\(record.amount)"))
     }
 
     // MARK: - 空态
@@ -245,11 +245,11 @@ struct GrowthLogView: View {
             Text("🥚")
                 .font(.system(size: 48))
 
-            Text("还没有经验记录")
+            Text(L10n.string("还没有经验记录"))
                 .font(.system(.headline, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText)
 
-            Text("专注满 6 分钟，就会有第一笔经验。")
+            Text(L10n.string("专注满 6 分钟，就会有第一笔经验。"))
                 .font(.system(.footnote, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
                 .multilineTextAlignment(.center)
@@ -267,11 +267,11 @@ struct GrowthLogView: View {
     }
 
     private func dayTitle(_ day: Date) -> String {
-        if calendar.isDateInToday(day) { return "今天" }
-        if calendar.isDateInYesterday(day) { return "昨天" }
+        if calendar.isDateInToday(day) { return L10n.string("今天") }
+        if calendar.isDateInYesterday(day) { return L10n.string("昨天") }
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_Hans_CN")
-        f.dateFormat = "M 月 d 日"
+        f.dateFormat = L10n.string("M 月 d 日")
         return f.string(from: day)
     }
 
@@ -296,21 +296,21 @@ struct GrowthLogView: View {
         switch record.source {
         case .focus:
             if let minutes = focusMinutes(fromKey: record.key) {
-                return "专注 \(minutes) 分钟"
+                return L10n.format("专注 %@ 分钟", "\(minutes)")
             }
-            return "专注"
+            return L10n.string("专注")
 
         case .goal:
-            return "完成目标"
+            return L10n.string("完成目标")
 
         case .review:
             if let round = reviewRound(fromKey: record.key) {
-                return "复习错题 · 第 \(round) 轮"
+                return L10n.format("复习错题 · 第 %@ 轮", "\(round)")
             }
-            return "复习错题"
+            return L10n.string("复习错题")
 
         case .task:
-            return "完成任务"
+            return L10n.string("完成任务")
         }
     }
 

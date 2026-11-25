@@ -153,13 +153,13 @@ struct CalendarHubView: View {
 
             Spacer(minLength: 4)
 
-            monthStepButton(systemName: "chevron.left", label: t("上個月", "Previous month"), delta: -1)
-            monthStepButton(systemName: "chevron.right", label: t("下個月", "Next month"), delta: 1)
+            monthStepButton(systemName: "chevron.left", label: t(L10n.string("上個月"), "Previous month"), delta: -1)
+            monthStepButton(systemName: "chevron.right", label: t(L10n.string("下個月"), "Next month"), delta: 1)
 
             Button {
                 dismiss()
             } label: {
-                Text(t("完成", "Done"))
+                Text(t(L10n.string("完成"), "Done"))
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundColor(.themeGreen)
                     .padding(.horizontal, 12)
@@ -168,7 +168,7 @@ struct CalendarHubView: View {
                     .cornerRadius(9)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(t("關閉行事曆", "Close calendar")))
+            .accessibilityLabel(Text(t(L10n.string("關閉行事曆"), "Close calendar")))
         }
     }
 
@@ -282,7 +282,7 @@ struct CalendarHubView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 10, weight: .bold))
 
-            Text(t("\(count) 個時段衝突", "\(count) schedule clashes"))
+            Text(t(L10n.format("%@ 個時段衝突", "\(count)"), "\(count) schedule clashes"))
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
         }
         .foregroundColor(.themeCoral)
@@ -301,11 +301,11 @@ struct CalendarHubView: View {
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundColor(.themeGreen.opacity(0.45))
 
-            Text(t("今天沒有安排", "Nothing planned"))
+            Text(t(L10n.string("今天沒有安排"), "Nothing planned"))
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundColor(.themeText.opacity(0.55))
 
-            Text(t("點一下有圓點的日子", "Tap a day with a dot."))
+            Text(t(L10n.string("點一下有圓點的日子"), "Tap a day with a dot."))
                 .font(.system(size: 11.5, design: .rounded))
                 .foregroundColor(.themeText.opacity(0.38))
         }
@@ -371,7 +371,7 @@ struct CalendarHubView: View {
         return NavigationLink(value: slot.goal) {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 3) {
-                    Text(slot.goal.title.isEmpty ? t("任務", "Task") : slot.goal.title)
+                    Text(slot.goal.title.isEmpty ? t(L10n.string("任務"), "Task") : slot.goal.title)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .strikethrough(completed)
                         .foregroundColor(completed ? Color.themeText.opacity(0.45) : Color.themeText)
@@ -597,7 +597,7 @@ struct CalendarHubView: View {
     }
 
     private func accessibilityText(for slot: Slot) -> String {
-        var parts: [String] = [slot.goal.title.isEmpty ? t("任務", "Task") : slot.goal.title]
+        var parts: [String] = [slot.goal.title.isEmpty ? t(L10n.string("任務"), "Task") : slot.goal.title]
 
         let subject = slot.goal.subject.trimmingCharacters(in: .whitespacesAndNewlines)
         if !subject.isEmpty {
@@ -605,13 +605,13 @@ struct CalendarHubView: View {
         }
 
         parts.append(timeRangeText(for: slot.goal))
-        parts.append(t("\(slot.goal.priority.title) 優先", "\(slot.goal.priority.title) priority"))
+        parts.append(t(L10n.format("%@ 優先", "\(slot.goal.priority.title)"), "\(slot.goal.priority.title) priority"))
 
         if slot.goal.isCompleted {
-            parts.append(t("已完成", "Completed"))
+            parts.append(t(L10n.string("已完成"), "Completed"))
         }
         if slot.isConflicting {
-            parts.append(t("與其他任務時間衝突", "Clashes with another task"))
+            parts.append(t(L10n.string("與其他任務時間衝突"), "Clashes with another task"))
         }
 
         return parts.joined(separator: t("，", ", "))
@@ -621,17 +621,17 @@ struct CalendarHubView: View {
         var parts: [String] = []
 
         if CalendarHubView.mondayFirst.isDateInToday(day) {
-            parts.append(t("今天", "Today"))
+            parts.append(t(L10n.string("今天"), "Today"))
         }
 
         parts.append(CalendarHubView.accessibilityDayLabel(for: day))
 
         if goalCount == 0 {
-            parts.append(t("沒有任務", "No tasks"))
+            parts.append(t(L10n.string("沒有任務"), "No tasks"))
         } else if goalCount == 1 {
-            parts.append(t("1 個任務", "1 task"))
+            parts.append(t(L10n.string("1 個任務"), "1 task"))
         } else {
-            parts.append(t("\(goalCount) 個任務", "\(goalCount) tasks"))
+            parts.append(t(L10n.format("%@ 個任務", "\(goalCount)"), "\(goalCount) tasks"))
         }
 
         return parts.joined(separator: t("，", ", "))
@@ -687,7 +687,7 @@ struct CalendarHubView: View {
     }
 
     private static var weekdaySymbols: [String] {
-        L10n.isChinese ? ["一", "二", "三", "四", "五", "六", "日"]
+        L10n.isChinese ? [L10n.string("一"), L10n.string("二"), L10n.string("三"), L10n.string("四"), L10n.string("五"), L10n.string("六"), L10n.string("日")]
                        : ["M", "T", "W", "T", "F", "S", "S"]
     }
 

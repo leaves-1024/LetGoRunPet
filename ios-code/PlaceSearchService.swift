@@ -59,7 +59,7 @@ enum MapSearchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .allRequestsFailed:
-            return "搜索失败，请检查网络后重试。"
+            return L10n.string("搜索失败，请检查网络后重试。")
         }
     }
 }
@@ -392,7 +392,7 @@ private extension PlaceSearchService {
                                             latitudinalMeters: span,
                                             longitudinalMeters: span)
 
-            for text in ["自修室", "study room"] {
+            for text in [L10n.string("自修室"), "study room"] {
                 let request = MKLocalSearch.Request()
                 request.naturalLanguageQuery = text
                 request.region = region
