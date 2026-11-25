@@ -282,7 +282,9 @@ struct GoalsPageView: View {
     }
 
     var displayedGoals: [Goal] {
-        var filtered = goals
+        // Today 只顯示今天的目標：未來 1/3/7/14 天的複習任務和過期任務留在 storage，
+        // 不進清單（提前勾完成會偷跑經驗、推進複習輪次）。
+        var filtered = todayGoals
 
         if !searchText.isEmpty {
             filtered = filtered.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
@@ -306,8 +308,8 @@ struct GoalsPageView: View {
     }
 
     var todayProgress: (completed: Int, total: Int, percentage: Double) {
-        let total = goals.count
-        let completed = goals.filter { $0.isCompleted }.count
+        let total = todayGoals.count
+        let completed = todayGoals.filter { $0.isCompleted }.count
         let percentage = total > 0 ? Double(completed) / Double(total) : 0
         return (completed, total, percentage)
     }
@@ -370,7 +372,8 @@ struct GoalsPageView: View {
                     // 目標列表
                     if displayedGoals.isEmpty {
                         Spacer()
-                        Text(goals.isEmpty ? "目前沒有目標" : "沒有符合的目標")
+                        Text(goals.isEmpty ? "目前沒有目標"
+                             : todayGoals.isEmpty ? "今天沒有目標" : "沒有符合的目標")
                             .foregroundColor(.gray)
                         Spacer()
                     } else {
@@ -514,8 +517,12 @@ struct GoalsPageView: View {
     }
 
     func deleteGoal(at offsets: IndexSet) {
-        let goalsToDelete = offsets.map { displayedGoals[$0] }
-        goals.removeAll { goal in goalsToDelete.contains(where: { $0.id == goal.id }) }
+        // displayedGoals 是每次 body 重算的 computed property；清單同時變動（打字搜尋、
+        // 切換篩選）時用舊索引取值會 index out of range。先一次拍下 id，再按 id 刪。
+        let visible = displayedGoals
+        let ids = Set(offsets.compactMap { visible.indices.contains($0) ? visible[$0].id : nil })
+        guard !ids.isEmpty else { return }
+        goals.removeAll { ids.contains($0.id) }
     }
 
     func deleteSingleGoal(_ goal: Goal) {
@@ -524,10 +531,34 @@ struct GoalsPageView: View {
 
     func moveGoal(from source: IndexSet, to destination: Int) {
         guard sortOption == .manual else { return }
-        goals.move(fromOffsets: source, toOffset: destination)
-        for index in goals.indices {
-            goals[index].sortIndex = index
+
+        // 拖的是「畫面上」的清單，可能被搜尋／篩選過；source / destination 是子集索引。
+        // 直接拿去搬完整的 goals（以前的做法）會搬到隱藏的另一筆，看起來像「拖了沒反應」。
+        // 這裡先換成 id，再按 id 插入，最後才重編既有順序。
+        let visible = displayedGoals
+        let movingIDs = source.compactMap { visible.indices.contains($0) ? visible[$0].id : nil }
+        guard !movingIDs.isEmpty else { return }
+
+        let moving = goals.filter { movingIDs.contains($0.id) }
+        var rest = goals.filter { !movingIDs.contains($0.id) }
+
+        // destination 是「移除被搬的列之後」的插入位置，用該位置那一筆當錨點；
+        // 超過可見範圍（拖到最底）就放到整份 goals 的尾端。
+        let remainingVisible = visible.filter { !movingIDs.contains($0.id) }
+        let anchorID: UUID? = destination < remainingVisible.count
+            ? remainingVisible[destination].id
+            : nil
+        if let anchorID = anchorID,
+           let anchorIndex = rest.firstIndex(where: { $0.id == anchorID }) {
+            rest.insert(contentsOf: moving, at: anchorIndex)
+        } else {
+            rest.insert(contentsOf: moving, at: rest.count)
         }
+
+        for index in rest.indices {
+            rest[index].sortIndex = index
+        }
+        goals = rest
     }
 }
 
