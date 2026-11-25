@@ -82,7 +82,7 @@ enum L10n {
     /// - 繁中模式查唔到就直接回原文，所以唔使維護 identity 表；
     /// - 英文／簡體喺下面兩張表補翻譯，查唔到就回原文（唔會白屏）。
     /// 由機器翻譯起草、人手校對；新增條目就喺呢度加。
-    private static let autoEn: [
+    private static let autoEn: [String: String] = [
         "白噪音": "White noise",
         "雨聲": "Rain",
         "海浪": "Waves",
@@ -99,7 +99,6 @@ enum L10n {
         "回來陪夥伴專注 25 分鐘吧": "Come focus for 25 minutes with your buddy",
         "專注完成": "Focus complete",
         "完成了 %lld 分鐘，休息一下吧": "You focused %lld minutes. Take a break.",
-String: String] = [
                 "清空后这套皮肤会变回「未上传」，其他皮肤不受影响。": "After clearing, this skin goes back to “not uploaded”. Other skins are not affected.",
         "这些备份只存在这台设备上。卸载 App 会连备份一起删掉，所以它救不了「换机」——换机请用「导出数据」。": "These backups live only on this device. Uninstalling the app deletes them too, so they cannot move you to a new phone — use Export Data for that.",
 "%.1f 小时": "%.1f h",
@@ -627,7 +626,7 @@ String: String] = [
         "，加 %@ 经验": ", plus %@ exp",
     ]
 
-    private static let autoZhHans: [
+    private static let autoZhHans: [String: String] = [
         "白噪音": "白噪音",
         "雨聲": "雨声",
         "海浪": "海浪",
@@ -644,7 +643,6 @@ String: String] = [
         "回來陪夥伴專注 25 分鐘吧": "回来陪伙伴专注 25 分钟吧",
         "專注完成": "专注完成",
         "完成了 %lld 分鐘，休息一下吧": "完成了 %lld 分钟，休息一下吧",
-String: String] = [
         "%.1f 小时": "%.1f 小时",
         "%@ %@，加 %@ 经验": "%@ %@，加 %@ 经验",
         "%@ 专注 %@ 分钟": "%@ 专注 %@ 分钟",
