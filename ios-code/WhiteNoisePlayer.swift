@@ -53,7 +53,19 @@ final class WhiteNoisePlayer: ObservableObject {
     /// 播放失敗時給 UI 看的訊息（不要靜默吞掉，否則使用者只看到按鈕沒反應）。
     @Published private(set) var lastError: String?
 
+    /// 音量（0…1），會被記住。
+    @Published private(set) var volume: Float = 0.8
+    /// 睡眠定時：nil = 不自動停止。
+    @Published private(set) var sleepTimerMinutes: Int?
+
     private static let kindDefaultsKey = "whiteNoiseKind"
+    private static let volumeDefaultsKey = "whiteNoiseVolume"
+    private static let fadeInterval: TimeInterval = 0.05
+    private static let fadeDuration: TimeInterval = 1.2
+
+    private var fadeTimer: Timer?
+    private var sleepTimer: Timer?
+    private var isFadingOut = false
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -68,6 +80,85 @@ final class WhiteNoisePlayer: ObservableObject {
         if let raw = UserDefaults.standard.string(forKey: Self.kindDefaultsKey),
            let saved = WhiteNoiseKind(rawValue: raw) {
             kind = saved
+        }
+        let savedVolume = UserDefaults.standard.object(forKey: Self.volumeDefaultsKey) as? Double
+        if let savedVolume {
+            volume = Float(min(1, max(0, savedVolume)))
+        }
+    }
+
+    // MARK: - 音量 / 定時
+
+    func setVolume(_ value: Float) {
+        let clamped = min(1, max(0, value))
+        volume = clamped
+        UserDefaults.standard.set(Double(clamped), forKey: Self.volumeDefaultsKey)
+        if fadeTimer == nil && !isFadingOut {
+            player.volume = clamped
+        }
+    }
+
+    /// nil = 取消定時。
+    func setSleepTimer(_ minutes: Int?) {
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+
+        guard let minutes else {
+            sleepTimerMinutes = nil
+            return
+        }
+
+        sleepTimerMinutes = minutes
+        let timer = Timer.scheduledTimer(withTimeInterval: Double(minutes) * 60,
+                                         repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.sleepTimerMinutes = nil
+            self.stop()
+        }
+        sleepTimer = timer
+    }
+
+    var sleepTimerLabel: String {
+        guard let minutes = sleepTimerMinutes else { return L10n.string("不自動停止") }
+        return L10n.format("%lld 分鐘後停止", minutes)
+    }
+
+    private func fadeIn() {
+        fadeTimer?.invalidate()
+        player.volume = 0
+        let steps = max(1, Int(Self.fadeDuration / Self.fadeInterval))
+        var step = 0
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            step += 1
+            let progress = Float(min(1, Double(step) / Double(steps)))
+            self.player.volume = self.volume * progress
+            if step >= steps {
+                timer.invalidate()
+                self.fadeTimer = nil
+                self.player.volume = self.volume
+            }
+        }
+    }
+
+    private func fadeOut(then finish: @escaping () -> Void) {
+        guard isPlaying, !isFadingOut else { finish(); return }
+        isFadingOut = true
+        fadeTimer?.invalidate()
+        let start = player.volume
+        let steps = max(1, Int((Self.fadeDuration * 0.8) / Self.fadeInterval))
+        var step = 0
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            step += 1
+            let progress = Float(min(1, Double(step) / Double(steps)))
+            self.player.volume = start * (1 - progress)
+            if step >= steps {
+                timer.invalidate()
+                self.fadeTimer = nil
+                self.isFadingOut = false
+                finish()
+            }
         }
     }
 
@@ -130,9 +221,11 @@ final class WhiteNoisePlayer: ObservableObject {
 
             observeInterruption()
             player.scheduleBuffer(buffer, at: nil, options: .loops)
+            player.volume = 0
             player.play()
             isPlaying = true
             lastError = nil
+            fadeIn()
         } catch {
             isPlaying = false
             lastError = L10n.format("白噪音播放失敗：%@", "\(error.localizedDescription)")
@@ -142,6 +235,19 @@ final class WhiteNoisePlayer: ObservableObject {
     }
 
     func stop() {
+        guard isPlaying else { return }
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        sleepTimerMinutes = nil
+        fadeOut { [weak self] in
+            self?.stopImmediately()
+        }
+    }
+
+    private func stopImmediately() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        isFadingOut = false
         player.stop()
         if engine.isRunning {
             engine.stop()
@@ -326,6 +432,8 @@ final class WhiteNoisePlayer: ObservableObject {
     }
 
     deinit {
+        fadeTimer?.invalidate()
+        sleepTimer?.invalidate()
         if let interruptionObserver = interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
         }

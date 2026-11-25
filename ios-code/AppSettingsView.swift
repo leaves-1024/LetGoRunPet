@@ -11,6 +11,9 @@ struct AppSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var appLanguage = ""
     @AppStorage("appTheme") private var appTheme = AppTheme.garden.rawValue
+    @AppStorage("reminderEnabled") private var reminderEnabled = false
+    @AppStorage("reminderHour") private var reminderHour = 20
+    @AppStorage("reminderMinute") private var reminderMinute = 0
 
     var body: some View {
         NavigationStack {
@@ -18,6 +21,7 @@ struct AppSettingsView: View {
                 VStack(spacing: 20) {
                     themeSection
                     languageSection
+                    reminderSection
                 }
                 .padding(20)
             }
@@ -33,6 +37,67 @@ struct AppSettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var reminderSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.string("提醒"))
+                .font(.display(22))
+                .foregroundColor(.themeText)
+
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(isOn: Binding(
+                    get: { reminderEnabled },
+                    set: { enabled in
+                        reminderEnabled = enabled
+                        if enabled {
+                            LocalNotifier.shared.requestAuthorization { granted in
+                                if granted {
+                                    LocalNotifier.shared.scheduleDailyReminder(hour: reminderHour,
+                                                                                minute: reminderMinute)
+                                } else {
+                                    reminderEnabled = false
+                                }
+                            }
+                        } else {
+                            LocalNotifier.shared.cancelDailyReminder()
+                        }
+                    }
+                )) {
+                    Text(L10n.string("每日提醒我專注一次"))
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .foregroundColor(.themeText)
+                }
+                .tint(.themeGreen)
+
+                if reminderEnabled {
+                    DatePicker(selection: Binding(
+                        get: {
+                            Calendar.current.date(bySettingHour: reminderHour,
+                                                  minute: reminderMinute,
+                                                  second: 0,
+                                                  of: Date()) ?? Date()
+                        },
+                        set: { newValue in
+                            let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                            reminderHour = parts.hour ?? 20
+                            reminderMinute = parts.minute ?? 0
+                            LocalNotifier.shared.scheduleDailyReminder(hour: reminderHour,
+                                                                        minute: reminderMinute)
+                        }
+                    ), displayedComponents: .hourAndMinute) {
+                        Text(L10n.string("提醒時間"))
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundColor(.themeText.opacity(0.8))
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color.themeCard)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.themeBorder, lineWidth: 1))
         }
     }
 

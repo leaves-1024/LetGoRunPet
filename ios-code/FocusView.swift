@@ -58,6 +58,7 @@ struct FocusView: View {
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 20) {
                                 headerText
+                                noiseControls
                                 controlsView
                                 actionButtonsView
                                 statsView
@@ -67,6 +68,7 @@ struct FocusView: View {
                 } else {
                     VStack(spacing: 24) {
                         headerText
+                        noiseControls
                         Spacer()
                         clockView(size: 270)
                         Spacer()
@@ -137,6 +139,43 @@ struct FocusView: View {
         }
     }
     
+    /// 只有播放中才出現：音量 + 定時停止。
+    @ViewBuilder
+    private var noiseControls: some View {
+        if noise.isPlaying {
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.wave.1.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color.themeText.opacity(0.55))
+
+                Slider(value: Binding(
+                    get: { Double(noise.volume) },
+                    set: { noise.setVolume(Float($0)) }
+                ), in: 0...1)
+                .tint(Color.themeGreen)
+
+                Menu {
+                    Button(L10n.string("不自動停止")) { noise.setSleepTimer(nil) }
+                    ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                        Button(L10n.format("%lld 分鐘後停止", minutes)) {
+                            noise.setSleepTimer(minutes)
+                        }
+                    }
+                } label: {
+                    Text(noise.sleepTimerLabel)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundColor(Color.themeText.opacity(0.7))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.themeCard)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.themeBorder, lineWidth: 1))
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
     private var headerText: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
@@ -339,6 +378,7 @@ struct FocusView: View {
             settleSession(reason: .completed)
             noise.stop()
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            LocalNotifier.shared.notifyFocusFinished(minutes: selectedMinutes)
             withAnimation { showCompletionOverlay = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 withAnimation { showCompletionOverlay = false }

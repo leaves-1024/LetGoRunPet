@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import UserNotifications
 
 @main
 struct LetGoRunPetApp: App {
@@ -131,3 +132,71 @@ extension Notification.Name {
     static let debugPetTap = Notification.Name("letgorunpet.debugPetTap")
 }
 #endif
+
+
+// MARK: - 本地通知
+
+/// 提醒（每日一次）與專注完成通知。
+/// 放在這支檔案裡是為了避免新增檔案還要改 project.pbxproj。
+final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = LocalNotifier()
+
+    private let center = UNUserNotificationCenter.current()
+    private static let reminderID = "letgorunpet.daily-reminder"
+    private static let focusID = "letgorunpet.focus-finished"
+
+    private override init() {
+        super.init()
+        center.delegate = self
+    }
+
+    func requestAuthorization(_ completion: ((Bool) -> Void)? = nil) {
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            DispatchQueue.main.async { completion?(granted) }
+        }
+    }
+
+    /// 每天固定時間提醒；重複呼叫會覆蓋舊的。
+    func scheduleDailyReminder(hour: Int, minute: Int) {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
+        guard hour >= 0, hour < 24, minute >= 0, minute < 60 else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = L10n.string("該專注一下了")
+        content.body = L10n.string("回來陪夥伴專注 25 分鐘吧")
+        content.sound = .default
+
+        var components = DateComponents()
+        components.hour = hour
+        components.minute = minute
+
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+        center.add(UNNotificationRequest(identifier: Self.reminderID,
+                                         content: content,
+                                         trigger: trigger))
+    }
+
+    func cancelDailyReminder() {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
+    }
+
+    /// 專注結束立刻跳一張通知（App 在前景時也顯示）。
+    func notifyFocusFinished(minutes: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = L10n.string("專注完成")
+        content.body = L10n.format("完成了 %lld 分鐘，休息一下吧", minutes)
+        content.sound = .default
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.focusID,
+                                         content: content,
+                                         trigger: trigger))
+    }
+
+    // App 在前景時也讓通知顯示出來
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                               willPresent notification: UNNotification,
+                               withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+}
