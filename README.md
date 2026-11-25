@@ -7,9 +7,9 @@
 
 # LetGoRunPet
 
-**考试周的学习闭环，加一只不评判你的宠物**
+考试周的学习闭环，加一只不评判你的宠物。
 
-没有任务也能一键专注 · 存下错题自动排复习 · 每次完成都由它接住
+没有任务也能一键专注 · 存下错题自动排复习 · 每次完成都有反馈
 
 ![iOS](https://img.shields.io/badge/iOS-16.0%2B-000000?style=flat-square&logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-5.0-F05138?style=flat-square&logo=swift&logoColor=white)
@@ -56,8 +56,7 @@
 | 任务行一键专注 | 任务行上的 ▶ 直接进专注，自动绑定 |
 | 错题生成复习 | 存错题 → 排 1/3/7/14 日复习 → 自动进今天 |
 
-> **宠物只陪伴，不评判。**
-> 不死亡、不生病、断签只等待。它有自己的作息：白天精神，深夜会困，第二天自己恢复。
+宠物只陪伴，不评判：不死亡、不生病，断签只等待。白天精神，深夜会困，第二天自己恢复。
 
 ## 界面
 
@@ -97,10 +96,8 @@
   </tr>
 </table>
 
-> 这些图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动截图（`.github/workflows/build.yml` 的 `simulator-preview`），
-> 不是手拍的。要重新生成，在 Actions 里手动跑一次 workflow：下拉里选拍哪一页（默认「今天」，
-> 选 `tour` 会把五个页面和每套皮肤都拍一遍），要不要录演示视频也在那儿选。
-> 第三张里的自定义皮肤是 CI 把内置灰模的三张图当作自定义图喂进去拍出来的。
+> 截图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动生成（`.github/workflows/build.yml` 的 `simulator-preview`）。
+> 重新生成：Actions 手动跑一次 workflow，选截哪一页（默认「今天」，`tour` 会拍五个页面和每套皮肤），是否录演示视频也在那里选。
 
 ## 下载与运行
 
@@ -116,8 +113,7 @@
 ### 1. 拿到代码
 
 > [!IMPORTANT]
-> 仓库目前是**私有**的。需要先让负责人把你的 GitHub 账号加成 collaborator，
-> 否则 clone 会返回 404（不是仓库不存在，是没有权限）。
+> 仓库是**公开**的，直接 clone 即可，不需要加 collaborator。
 
 ```bash
 git clone https://github.com/leaves-1024/LetGoRunPet.git
@@ -163,7 +159,7 @@ open LetGoRunPet.xcodeproj
 
 ## 怎么算的
 
-经验不存数字，全部由账本现场派生——这样不会出现「等级和经验对不上」：
+经验不存数字，全部由账本现场派生，所以不会出现等级与经验对不上：
 
 - 每条专注、每次完成目标、每次复习都是账本里的一条记录，只增不改
 - 等级与当前经验由总经验现算，规则集中在 `ExpRules.swift`
@@ -222,7 +218,7 @@ docs/                   产品与需求文档、数据模型、界面截图
 | 数据只存本机 | 卸载 App 数据就没了。换机请先用「我的 → 导出数据」，在新设备「导入数据」恢复 |
 | 本机备份也是本机 | 「我的 → 本机备份」只留 7 份快照在 `Documents/Backups`，救手滑删数据，救不了卸载或换机；卸载时和 `Documents` 一起删 |
 | 地图定位 | 模拟器默认位置在 Cupertino，要在 `Features → Location` 里设成香港坐标才会看到附近地点 |
-| 编译验证 | `测试` 靠 GitHub Actions 编译：手动触发一次，会在 macOS 上编译并在模拟器里启动截图；`main` 只收人点过一遍的代码 |
+| 编译验证 | 每次推送 GitHub Actions 都会在 macOS 上编译（`.github/workflows/build.yml`）；截图任务要手动触发 |
 
 ## 素材与授权
 
@@ -234,14 +230,10 @@ docs/                   产品与需求文档、数据模型、界面截图
 | `Resources/DefaultPet` | [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) 官方灰模 | 默认占位形象，版权归原作者 |
 | `Resources/Skins/blonde`、`frieren` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；版权归 linkiwwi，本项目仅用于课程学习与演示 |
 
-> 角色包取自 BUG Clicker 渠道，作者为 **linkiwwi**。许可证为「个人的：仅限个人、非商业和非盈利用途」，
-> 并要求公共用途注明作者；条款同时不允许把资产文件按原样再分发。
+> 角色包作者为 linkiwwi，许可证为「个人的：仅限个人、非商业、非盈利用途」，公共用途需注明作者，且不允许按原样再分发资产文件。
 >
-> 本仓库是**公开**仓库，仅供课程学习与演示使用，不构成对素材的再分发授权。
-> 其中 `Resources/Skins/blonde`、`frieren` 来自 BUG Clicker 角色包，版权归 linkiwwi；
-> 仓库公开只是为了利用 GitHub 的免费 CI 额度，**不是**把这些素材按原样对外发布。
-> 如果作者提出异议，我们会立刻把两个目录移出仓库（加进 `.gitignore`，本机自己放进 `Resources/Skins/`）；
-> App 有回落机制，素材缺失时会自动用默认灰模，不会崩，也不会偷偷改掉用户的选择。
+> 本仓库公开仅用于课程学习与演示，不构成对素材的再分发授权；公开只是为了使用 GitHub 免费 CI 额度。
+> 若作者提出异议，会把 `Resources/Skins/blonde`、`frieren` 移出仓库并加进 `.gitignore`；App 有回落机制，素材缺失时用默认灰模。
 
 ## 文档
 
@@ -265,8 +257,7 @@ python3 scripts/preflight.py
 | `main` | 稳定线，只合入编译验证过的代码 |
 | `测试` | 集成分支，日常开发在这里 |
 
-> 曾经的两条实验分支已经处理掉：`实验/自定义宠物` 的自定义上传已合进 `测试`，并改成了皮肤列表里的第五套（「自定义」）；
-> `实验/动森视觉` 已删除——UI 已经按新风格重做完，那条分支留在那里只会误导。
+> 两条实验分支已处理：`实验/自定义宠物` 的上传功能合进 `测试` 并改成皮肤列表里的第五套；`实验/动森视觉` 已删除，UI 已按新风格重做。
 
 | | 负责 |
 |---|---|
