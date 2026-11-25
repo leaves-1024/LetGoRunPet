@@ -627,6 +627,9 @@ struct PetView: View {
                     .foregroundColor(Color.themeTextSecondary)
 
                 Spacer()
+
+                // 活力值放到经验这一行的右侧：单独占一行会把「成长日志」挤出首屏
+                energyInline
             }
 
             GeometryReader { geometry in
@@ -666,6 +669,47 @@ struct PetView: View {
     private var expProgress: CGFloat {
         guard store.pet.maxExp > 0 else { return 0 }
         return CGFloat(min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp))))
+    }
+
+    /// 活力值。以前它只影响经验倍率和氛围，界面上完全看不见；
+    /// 现在贴在经验这一行的右侧，不额外占高度，也不再加第二条进度条（经验已经是条）。
+    private var energyInline: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(energyTint)
+                .frame(width: 6, height: 6)
+
+            Text("\(energy.value)")
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .monospacedDigit()
+                .foregroundColor(Color.themeText)
+
+            Text("·")
+                .font(.system(.footnote, design: .rounded))
+                .foregroundColor(Color.themeTextQuaternary)
+
+            Text(energyTierText)
+                .font(.system(.footnote, design: .rounded).weight(.medium))
+                .foregroundColor(energyTint)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.string("活力") + " \(energy.value)，" + energyTierText)
+    }
+
+    private var energyTierText: String {
+        switch energy.tier {
+        case .energized: return L10n.string("元氣")
+        case .steady: return L10n.string("平穩")
+        case .sleepy: return L10n.string("睏倦")
+        }
+    }
+
+    private var energyTint: Color {
+        switch energy.tier {
+        case .energized: return Color.themeGreen
+        case .steady: return Color.themeTextTertiary
+        case .sleepy: return Color.orange.opacity(0.85)
+        }
     }
 
     // MARK: - 头部交互（只变脸，不碰身体弹跳）
