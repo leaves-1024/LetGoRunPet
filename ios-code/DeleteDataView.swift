@@ -118,7 +118,9 @@ struct DeleteDataView: View {
         EnergyStore.shared.reset()
 
         // 6. 地图收藏（存在 UserDefaults 的一个数组里）
+        //    地图页把收藏缓存在内存里，这里发通知让它重读，不然要重启才干净。
         UserDefaults.standard.removeObject(forKey: "letgorunpet.map.favourites.v1")
+        NotificationCenter.default.post(name: .mapFavouritesCleared, object: nil)
 
         // 7. 自定义宠物图片：记录、图和 UserDefaults 键一起清
         //    （以前只删 PetCustom 目录和三条旧键，留着记录就会出现一堆空壳皮肤）

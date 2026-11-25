@@ -272,15 +272,36 @@ struct MapPlace: Identifiable, Codable, Equatable {
 
 /// 用 UserDefaults + JSON 存收藏，不碰队友的 SwiftData 数据层。
 /// v1 足够用；以后要跨设备同步，再换成 SwiftData / CloudKit。
+extension Notification.Name {
+    /// 「删除我的数据」清掉收藏键之后发出来，让地图页重新读一次。
+    static let mapFavouritesCleared = Notification.Name("letgorunpet.map.favouritesCleared")
+}
+
 final class MapFavouritesStore: ObservableObject {
     @Published private(set) var places: [MapPlace] = []
 
     private let storageKey = "letgorunpet.map.favourites.v1"
     private let defaults: UserDefaults
+    private var clearObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         load()
+        // 收藏是删了键就算清空，但本对象把数据缓存在内存里；
+        // 不跟着通知重读，就会出现「删了数据、收藏页却还是旧的，重启才干净」。
+        clearObserver = NotificationCenter.default.addObserver(
+            forName: .mapFavouritesCleared,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.load()
+        }
+    }
+
+    deinit {
+        if let clearObserver {
+            NotificationCenter.default.removeObserver(clearObserver)
+        }
     }
 
     var ids: Set<String> {
@@ -352,7 +373,11 @@ final class MapFavouritesStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = defaults.data(forKey: storageKey) else { return }
+        guard let data = defaults.data(forKey: storageKey) else {
+            // 键被删掉（删除我的数据）时必须清空，否则内存里还留着旧收藏。
+            places = []
+            return
+        }
         guard let decoded = try? JSONDecoder().decode([MapPlace].self, from: data) else {
             // 旧版本数据损坏时不要让 App 崩溃，直接当作空收藏。
             places = []
