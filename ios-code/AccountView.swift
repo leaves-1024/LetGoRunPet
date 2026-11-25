@@ -56,11 +56,11 @@ struct AccountView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle(L10n.string("账号"))
+            .navigationTitle("账号")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.string("完成")) { dismiss() }
+                    Button("完成") { dismiss() }
                         .fontWeight(.semibold)
                         .tint(Color.themeGreen)
                 }
@@ -70,17 +70,17 @@ struct AccountView: View {
             .onChange(of: avatarItem) { newItem in
                 loadAvatar(newItem)
             }
-            .confirmationDialog(L10n.string("头像"),
+            .confirmationDialog("头像",
                                 isPresented: $showAvatarMenu,
                                 titleVisibility: .hidden) {
-                Button(L10n.string("选择图片")) { showPicker = true }
+                Button("选择图片") { showPicker = true }
                 if account.avatarImage != nil {
-                    Button(L10n.string("移除头像"), role: .destructive) { account.removeAvatar() }
+                    Button("移除头像", role: .destructive) { account.removeAvatar() }
                 }
-                Button(L10n.string("取消"), role: .cancel) { }
+                Button("取消", role: .cancel) { }
             }
-            .alert(L10n.string("提示"), isPresented: errorBinding) {
-                Button(L10n.string("好"), role: .cancel) { errorMessage = nil }
+            .alert("提示", isPresented: errorBinding) {
+                Button("好", role: .cancel) { errorMessage = nil }
             } message: {
                 Text(errorMessage ?? "")
             }
@@ -121,17 +121,17 @@ struct AccountView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.string("修改头像"))
-            .accessibilityHint(L10n.string("选择图片或移除头像"))
+            .accessibilityLabel("修改头像")
+            .accessibilityHint("选择图片或移除头像")
 
             VStack(alignment: .leading, spacing: 7) {
-                Text(account.profile?.displayName ?? L10n.string("未创建档案"))
+                Text(account.profile?.displayName ?? "未创建档案")
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
                     .lineLimit(1)
 
                 HStack(spacing: 6) {
-                    badge(L10n.string("本机档案"), color: Color.themeText.opacity(0.5))
+                    badge("本机档案", color: Color.themeText.opacity(0.5))
                     if account.isSignedInWithGoogle {
                         badge("Google", color: Color.themeGreen)
                     }
@@ -164,13 +164,13 @@ struct AccountView: View {
 
     private var profileCard: some View {
         VStack(spacing: 10) {
-            field(L10n.string("昵称"), text: $username)
-            field(L10n.string("邮箱（可留空）"), text: $email, keyboard: .emailAddress)
+            field("昵称", text: $username)
+            field("邮箱（可留空）", text: $email, keyboard: .emailAddress)
 
             Button {
                 save()
             } label: {
-                Text(isEditingExisting ? L10n.string("保存") : L10n.string("创建档案"))
+                Text(isEditingExisting ? "保存" : "创建档案")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -181,8 +181,8 @@ struct AccountView: View {
             .buttonStyle(.plain)
             .disabled(!canSave)
             .opacity(canSave ? 1 : 0.45)
-            .accessibilityLabel(isEditingExisting ? L10n.string("保存") : L10n.string("创建档案"))
-            .accessibilityHint(L10n.string("保存昵称和邮箱"))
+            .accessibilityLabel(isEditingExisting ? "保存" : "创建档案")
+            .accessibilityHint("保存昵称和邮箱")
         }
         .cardSurface()
     }
@@ -211,7 +211,7 @@ struct AccountView: View {
         if account.saveProfile(username: username, email: email) {
             prefill()
         } else {
-            errorMessage = L10n.string("保存失败，请再试一次。")
+            errorMessage = "保存失败，请再试一次。"
         }
     }
 
@@ -233,7 +233,7 @@ struct AccountView: View {
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.5))
                     .lineLimit(1)
-                    .accessibilityLabel(L10n.string("Google 状态"))
+                    .accessibilityLabel("Google 状态")
                     .accessibilityValue(googleState)
             }
 
@@ -245,9 +245,9 @@ struct AccountView: View {
     }
 
     private var googleState: String {
-        if !googleConfigured { return L10n.string("未配置") }
+        if !googleConfigured { return "未配置" }
         if let google = account.profile?.google { return google.email }
-        return L10n.string("未绑定")
+        return "未绑定"
     }
 
     @ViewBuilder
@@ -256,20 +256,20 @@ struct AccountView: View {
             Button {
                 account.unbindGoogle()
             } label: {
-                googleButtonLabel(L10n.string("解除"))
+                googleButtonLabel("解除")
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.string("解除 Google 绑定"))
+            .accessibilityLabel("解除 Google 绑定")
         } else {
             Button {
                 startGoogleSignIn()
             } label: {
-                googleButtonLabel(googleBusy ? L10n.string("登录中") : L10n.string("登录"))
+                googleButtonLabel(googleBusy ? "登录中" : "登录")
             }
             .buttonStyle(.plain)
             .disabled(googleBusy || !googleConfigured || account.profile == nil)
             .opacity(googleBusy || !googleConfigured || account.profile == nil ? 0.45 : 1)
-            .accessibilityLabel(googleBusy ? L10n.string("正在登录 Google") : L10n.string("登录 Google"))
+            .accessibilityLabel(googleBusy ? "正在登录 Google" : "登录 Google")
         }
     }
 
@@ -285,7 +285,7 @@ struct AccountView: View {
 
     private func startGoogleSignIn() {
         guard account.profile != nil else {
-            errorMessage = L10n.string("先保存昵称，再登录 Google。")
+            errorMessage = "先保存昵称，再登录 Google。"
             return
         }
 
@@ -310,11 +310,11 @@ struct AccountView: View {
             defer { avatarItem = nil }
             guard let data = try? await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data) else {
-                errorMessage = L10n.string("这张图片读不出来，换一张试试。")
+                errorMessage = "这张图片读不出来，换一张试试。"
                 return
             }
             if !account.saveAvatar(image) {
-                errorMessage = L10n.string("头像保存失败，请再试一次。")
+                errorMessage = "头像保存失败，请再试一次。"
             }
         }
     }
