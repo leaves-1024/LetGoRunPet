@@ -12,6 +12,9 @@ name: multilang-screenshots
 #   Actions -> multilang-screenshots -> Run workflow -> pick the experiment branch
 
 on:
+  # Also run on pushes to the experiment branch (name escaped so this file stays ASCII).
+  push:
+    branches: ["\u5B9E\u9A8C/\u81EA\u52A8\u672C\u5730\u5316"]
   workflow_dispatch:
 
 jobs:
