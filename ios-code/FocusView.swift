@@ -37,7 +37,7 @@ struct FocusView: View {
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
-    init(goal: Goal = Goal(title: "專注計時", estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium),
+    init(goal: Goal = Goal(title: L10n.string("專注計時"), estimatedMinutes: 25, startTime: Date(), endTime: Date().addingTimeInterval(25*60), priority: .medium),
          goalID: UUID? = nil) {
         self.goal = goal
         self.goalID = goalID
@@ -82,7 +82,7 @@ struct FocusView: View {
                         Image(systemName: "star.circle.fill")
                             .font(.system(size: 60))
                             .foregroundColor(.yellow)
-                        Text(lastAwardedExp > 0 ? "專注完成 +\(lastAwardedExp) exp" : "專注完成（未達計分條件或今日額度已滿，不計經驗）")
+                        Text(lastAwardedExp > 0 ? L10n.format("專注完成 +%@ exp", "\(lastAwardedExp)") : L10n.string("專注完成（未達計分條件或今日額度已滿，不計經驗）"))
                             .font(.title2.bold())
                             .foregroundColor(.white)
                     }

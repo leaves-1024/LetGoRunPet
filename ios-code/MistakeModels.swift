@@ -80,7 +80,7 @@ struct MistakeRecord: Identifiable, Codable, Equatable {
 
     var displaySubject: String {
         let trimmed = subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "未分类" : trimmed
+        return L10n.subject(trimmed.isEmpty ? "未分类" : trimmed)
     }
 
     /// 从未复习 = 放了几天；已复习但到期 = 逾期几天（日界差，不是 24 小时差）。
@@ -121,9 +121,9 @@ enum MistakeStatusFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部"
-        case .needsReview: return "待复习"
-        case .reviewed: return "已复习"
+        case .all: return L10n.string("全部")
+        case .needsReview: return L10n.string("待复习")
+        case .reviewed: return L10n.string("已复习")
         }
     }
 
@@ -264,7 +264,7 @@ final class MistakeStore: ObservableObject {
                 image: UIImage?,
                 removeImage: Bool) -> Bool {
         guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else {
-            lastError = "这条错题已经不在列表里了，请返回后重试。"
+            lastError = L10n.string("这条错题已经不在列表里了，请返回后重试。")
             return false
         }
 
@@ -413,7 +413,7 @@ final class MistakeStore: ObservableObject {
             try fileManager.createDirectory(at: imagesDirectory,
                                             withIntermediateDirectories: true)
         } catch {
-            lastError = "无法创建错题图片文件夹：\(error.localizedDescription)"
+            lastError = L10n.format("无法创建错题图片文件夹：%@", "\(error.localizedDescription)")
         }
     }
 
@@ -424,7 +424,7 @@ final class MistakeStore: ObservableObject {
     private func saveImage(_ image: UIImage) -> String? {
         let resized = image.resized(maxDimension: 1600)
         guard let data = resized.jpegData(compressionQuality: 0.82) else {
-            lastError = "图片压缩失败，请换一张图。"
+            lastError = L10n.string("图片压缩失败，请换一张图。")
             return nil
         }
 
@@ -433,7 +433,7 @@ final class MistakeStore: ObservableObject {
             try data.write(to: imageURL(for: fileName), options: .atomic)
             return fileName
         } catch {
-            lastError = "图片保存失败：\(error.localizedDescription)"
+            lastError = L10n.format("图片保存失败：%@", "\(error.localizedDescription)")
             return nil
         }
     }
@@ -465,14 +465,14 @@ final class MistakeStore: ObservableObject {
             // 讀失敗 ≠ 沒有資料。標記起來，之後任何寫入都會被擋住，
             // 免得一次解碼錯誤就把整份錯題本覆寫成空的。
             loadFailed = true
-            lastError = "读取错题本失败：\(error.localizedDescription)"
+            lastError = L10n.format("读取错题本失败：%@", "\(error.localizedDescription)")
         }
     }
 
     @discardableResult
     private func save() -> Bool {
         guard !loadFailed else {
-            lastError = "錯題本讀取失敗，為避免覆蓋原有資料，這次不會儲存；請重開 App 或先備份 mistakes.json。"
+            lastError = L10n.string("錯題本讀取失敗，為避免覆蓋原有資料，這次不會儲存；請重開 App 或先備份 mistakes.json。")
             return false
         }
 
@@ -489,7 +489,7 @@ final class MistakeStore: ObservableObject {
             NotificationCenter.default.post(name: .mistakesDidChange, object: self)
             return true
         } catch {
-            lastError = "保存错题本失败：\(error.localizedDescription)"
+            lastError = L10n.format("保存错题本失败：%@", "\(error.localizedDescription)")
             return false
         }
     }

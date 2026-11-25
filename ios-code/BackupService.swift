@@ -196,11 +196,11 @@ struct BackupView: View {
                     .padding(20)
                 }
             }
-            .navigationTitle("本机备份")
+            .navigationTitle(L10n.string("本机备份"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button(L10n.string("完成")) { dismiss() }
                         .fontWeight(.semibold)
                         .tint(Color.themeGreen)
                 }
@@ -208,13 +208,13 @@ struct BackupView: View {
             .confirmationDialog(restoreTitle,
                                 isPresented: restoreBinding,
                                 titleVisibility: .visible) {
-                Button("恢复", role: .destructive) { restorePending() }
-                Button("取消", role: .cancel) { pending = nil }
+                Button(L10n.string("恢复"), role: .destructive) { restorePending() }
+                Button(L10n.string("取消"), role: .cancel) { pending = nil }
             } message: {
-                Text("会用这份备份覆盖现在的专注记录与经验，当前数据会先留一份回滚文件。")
+                Text(L10n.string("会用这份备份覆盖现在的专注记录与经验，当前数据会先留一份回滚文件。"))
             }
-            .alert("本机备份", isPresented: $showMessage) {
-                Button("好", role: .cancel) { }
+            .alert(L10n.string("本机备份"), isPresented: $showMessage) {
+                Button(L10n.string("好"), role: .cancel) { }
             } message: {
                 Text(message ?? "")
             }
@@ -230,7 +230,7 @@ struct BackupView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(Color.themeGreen)
 
-            Text("这些备份只存在这台设备上。卸载 App 会连备份一起删掉，所以它救不了「换机」——换机请用「导出数据」。")
+            Text(L10n.string("这些备份只存在这台设备上。卸载 App 会连备份一起删掉，所以它救不了「换机」——换机请用「导出数据」。"))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -247,7 +247,7 @@ struct BackupView: View {
             Button {
                 backupNow()
             } label: {
-                Text("现在备份一次")
+                Text(L10n.string("现在备份一次"))
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -256,14 +256,14 @@ struct BackupView: View {
                     .cornerRadius(14)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("现在备份一次")
+            .accessibilityLabel(L10n.string("现在备份一次"))
         }
         .softCard(padding: 16, cornerRadius: 20)
     }
 
     private var latestText: String {
         guard let latest = backups.latest else { return "还没有备份" }
-        return "最近一次：\(dateText(latest.createdAt)) · \(latest.sizeText)"
+        return L10n.format("最近一次：%@ · %@", "\(dateText(latest.createdAt))", "\(latest.sizeText)")
     }
 
     // MARK: - 列表
@@ -291,7 +291,7 @@ struct BackupView: View {
 
                     Spacer(minLength: 0)
 
-                    Button("恢复") { pending = record }
+                    Button(L10n.string("恢复")) { pending = record }
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeGreen)
                         .buttonStyle(.plain)
@@ -313,11 +313,11 @@ struct BackupView: View {
 
     private var emptyCard: some View {
         VStack(spacing: 8) {
-            Text("还没有备份")
+            Text(L10n.string("还没有备份"))
                 .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText.opacity(0.7))
 
-            Text("每次启动 App 会自动备一份，也可以点上面的按钮立刻备。")
+            Text(L10n.string("每次启动 App 会自动备一份，也可以点上面的按钮立刻备。"))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeTextSecondary)
                 .multilineTextAlignment(.center)
@@ -334,16 +334,16 @@ struct BackupView: View {
     }
 
     private var restoreTitle: String {
-        let when = pending.map { dateText($0.createdAt) } ?? "这份备份"
-        return "恢复到 \(when)？"
+        let when = pending.map { dateText($0.createdAt) } ?? L10n.string("这份备份")
+        return L10n.format("恢复到 %@？", "\(when)")
     }
 
     private func backupNow() {
         do {
             let record = try BackupService.shared.backupNow()
-            message = "已备份（\(record.sizeText)）。"
+            message = L10n.format("已备份（%@）。", "\(record.sizeText)")
         } catch {
-            message = "备份失败，稍后再试。"
+            message = L10n.string("备份失败，稍后再试。")
         }
         showMessage = true
     }
@@ -353,7 +353,7 @@ struct BackupView: View {
         pending = nil
         do {
             let count = try BackupService.shared.restore(record)
-            message = "已恢复 \(count) 条经验记录。"
+            message = L10n.format("已恢复 %@ 条经验记录。", "\(count)")
         } catch {
             message = error.localizedDescription
         }
@@ -366,11 +366,11 @@ struct BackupView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_Hans_CN")
         if calendar.isDateInToday(date) {
-            formatter.dateFormat = "今天 HH:mm"
+            formatter.dateFormat = L10n.string("今天 HH:mm")
         } else if calendar.isDateInYesterday(date) {
-            formatter.dateFormat = "昨天 HH:mm"
+            formatter.dateFormat = L10n.string("昨天 HH:mm")
         } else {
-            formatter.dateFormat = "M 月 d 日 HH:mm"
+            formatter.dateFormat = L10n.string("M 月 d 日 HH:mm")
         }
         return formatter.string(from: date)
     }

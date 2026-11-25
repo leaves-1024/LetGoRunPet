@@ -73,34 +73,34 @@ struct MistakeDetailView: View {
                         Image(systemName: "photo")
                             .font(.system(size: 34, weight: .semibold))
                             .foregroundColor(Color.themeText.opacity(0.35))
-                        Text("这张图已经不存在了")
+                        Text(L10n.string("这张图已经不存在了"))
                             .font(.system(.subheadline, design: .rounded))
                             .foregroundColor(Color.themeText.opacity(0.6))
-                        Button("关闭") { showImageViewer = false }
+                        Button(L10n.string("关闭")) { showImageViewer = false }
                             .font(.system(.subheadline, design: .rounded).weight(.semibold))
                             .foregroundColor(Color.themeGreen)
                     }
                 }
             }
         }
-        .confirmationDialog("删除这道错题？",
+        .confirmationDialog(L10n.string("删除这道错题？"),
                             isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
-            Button("删除", role: .destructive) {
+            Button(L10n.string("删除"), role: .destructive) {
                 // 刪檔失敗就不要離開這一頁，否則使用者以為刪掉了、其實還在。
                 if store.delete(record) {
                     onBack()
                 } else {
-                    planMessage = store.lastError ?? "删除失败，请稍后再试。"
+                    planMessage = store.lastError ?? L10n.string("删除失败，请稍后再试。")
                     showPlanAlert = true
                 }
             }
-            Button("取消", role: .cancel) { }
+            Button(L10n.string("取消"), role: .cancel) { }
         } message: {
-            Text("图片和备注都会一起删除，无法恢复。")
+            Text(L10n.string("图片和备注都会一起删除，无法恢复。"))
         }
-        .alert("复习计划", isPresented: $showPlanAlert) {
-            Button("好", role: .cancel) { }
+        .alert(L10n.string("复习计划"), isPresented: $showPlanAlert) {
+            Button(L10n.string("好"), role: .cancel) { }
         } message: {
             Text(planMessage)
         }
@@ -124,7 +124,7 @@ struct MistakeDetailView: View {
             }
             .buttonStyle(.plain)
 
-            Text("错题详情")
+            Text(L10n.string("错题详情"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
@@ -143,7 +143,7 @@ struct MistakeDetailView: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("编辑错题")
+            .accessibilityLabel(L10n.string("编辑错题"))
 
             Button {
                 showDeleteConfirm = true
@@ -160,7 +160,7 @@ struct MistakeDetailView: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("删除错题")
+            .accessibilityLabel(L10n.string("删除错题"))
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -184,7 +184,7 @@ struct MistakeDetailView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.system(size: 9, weight: .bold))
-                    Text("轻点看大图")
+                    Text(L10n.string("轻点看大图"))
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                 }
                 .foregroundColor(Color.themeCard)
@@ -201,7 +201,7 @@ struct MistakeDetailView: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("查看大图")
+        .accessibilityLabel(L10n.string("查看大图"))
     }
 
     // MARK: - 标题 / 标签
@@ -262,7 +262,7 @@ struct MistakeDetailView: View {
                 Image(systemName: record.needsReview ? "clock.fill" : "checkmark.circle.fill")
                     .foregroundColor(record.needsReview ? Color.themeYellow : Color.themeGreen)
 
-                Text(record.needsReview ? "待复习" : "已复习")
+                Text(record.needsReview ? L10n.string("待复习") : L10n.string("已复习"))
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
@@ -273,15 +273,15 @@ struct MistakeDetailView: View {
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
                 } else if let nextReviewAt = record.nextReviewAt {
-                    Text("下次复习 \(Self.dateFormatter.string(from: nextReviewAt))")
+                    Text(L10n.format("下次复习 %@", "\(Self.dateFormatter.string(from: nextReviewAt))"))
                         .font(.system(.caption2, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.5))
                 }
             }
 
             Text(record.needsReview
-                 ? "不用一次做完；今天只看这一道，也算进度。"
-                 : "下次复习在 \(record.daysUntilNextReview ?? 0) 天后；提前复习也会更新间隔。")
+                 ? L10n.string("不用一次做完；今天只看这一道，也算进度。")
+                 : L10n.format("下次复习在 %@ 天后；提前复习也会更新间隔。", "\(record.daysUntilNextReview ?? 0)"))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
@@ -292,7 +292,7 @@ struct MistakeDetailView: View {
                 store.markReviewed(record)
                 _ = appStore.exp.review(mistakeID: record.id, round: nextRound)
             } label: {
-                Text(record.needsReview ? "标记为已复习" : "提前复习")
+                Text(record.needsReview ? L10n.string("标记为已复习") : L10n.string("提前复习"))
                     .font(.system(.footnote, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -306,7 +306,7 @@ struct MistakeDetailView: View {
                 Button {
                     store.markNeedsReview(record)
                 } label: {
-                    Text("重新加入待复习")
+                    Text(L10n.string("重新加入待复习"))
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeGreen)
                         .frame(maxWidth: .infinity)
@@ -329,9 +329,9 @@ struct MistakeDetailView: View {
 
     private var reviewSubtitle: String {
         if record.reviewedAt != nil {
-            return record.waitingDays == 0 ? "今天到期" : "已到期 \(record.waitingDays) 天"
+            return record.waitingDays == 0 ? L10n.string("今天到期") : L10n.format("已到期 %@ 天", "\(record.waitingDays)")
         }
-        return record.waitingDays == 0 ? "今天加入" : "已经放了 \(record.waitingDays) 天"
+        return record.waitingDays == 0 ? L10n.string("今天加入") : L10n.format("已经放了 %@ 天", "\(record.waitingDays)")
     }
 
     // MARK: - 变成今天的任务（错题 → 任务建议）
@@ -345,21 +345,21 @@ struct MistakeDetailView: View {
             HStack(spacing: 5) {
                 Image(systemName: "checklist")
                     .font(.system(size: 10, weight: .bold))
-                Text("今日任务")
+                Text(L10n.string("今日任务"))
                     .font(.system(.caption, design: .rounded).weight(.bold))
 
                 Spacer(minLength: 0)
 
                 if linkedOpenTask {
-                    Text("\(reviewMinutes) 分钟 · 待完成")
+                    Text(L10n.format("%@ 分钟 · 待完成", "\(reviewMinutes)"))
                         .font(.system(size: 10, design: .rounded))
                 }
             }
             .foregroundColor(Color.themeText.opacity(0.55))
 
             Text(linkedOpenTask
-                 ? "已经在今天的清单里了。回到 Today 点 ▶ 就能直接开始复习。"
-                 : "把这道题放进今天的清单，\(reviewMinutes) 分钟就够；不用一次做完。")
+                 ? L10n.string("已经在今天的清单里了。回到 Today 点 ▶ 就能直接开始复习。")
+                 : L10n.format("把这道题放进今天的清单，%@ 分钟就够；不用一次做完。", "\(reviewMinutes)"))
                 .font(.system(.caption, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.68))
                 .fixedSize(horizontal: false, vertical: true)
@@ -370,8 +370,8 @@ struct MistakeDetailView: View {
                 HStack(spacing: 6) {
                     Image(systemName: linkedOpenTask ? "checkmark.circle.fill" : "plus.circle.fill")
                     Text(linkedOpenTask
-                         ? "已加入今天"
-                         : (linkedEverCreatedTask ? "再加入一次复习" : "让它成为今天的任务"))
+                         ? L10n.string("已加入今天")
+                         : (linkedEverCreatedTask ? L10n.string("再加入一次复习") : L10n.string("让它成为今天的任务")))
                 }
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .foregroundColor(linkedOpenTask ? Color.themeGreen : Color.themeCard)
@@ -388,7 +388,7 @@ struct MistakeDetailView: View {
                     GoalStorage.removeTodayReviewTask(forMistakeID: mistakeID)
                     refreshTaskLink()
                 } label: {
-                    Text("从今天移除")
+                    Text(L10n.string("从今天移除"))
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText.opacity(0.5))
                         .frame(maxWidth: .infinity)
@@ -405,13 +405,13 @@ struct MistakeDetailView: View {
                                                            priority: record.needsReview ? .high : .medium)
                 refreshTaskLink()
                 planMessage = count > 0
-                    ? "已加入 \(count) 個複習任務（1 / 3 / 7 / 14 天）。未來任務可在 Calendar 查看。"
-                    : "1 / 3 / 7 / 14 天的複習任務已經存在。"
+                    ? L10n.format("已加入 %@ 個複習任務（1 / 3 / 7 / 14 天）。未來任務可在 Calendar 查看。", "\(count)")
+                    : L10n.string("1 / 3 / 7 / 14 天的複習任務已經存在。")
                 showPlanAlert = true
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar.badge.plus")
-                    Text("安排 1/3/7/14 日複習")
+                    Text(L10n.string("安排 1/3/7/14 日複習"))
                 }
                 .font(.system(.caption, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeGreen)
@@ -453,7 +453,7 @@ struct MistakeDetailView: View {
             HStack(spacing: 4) {
                 Image(systemName: "text.alignleft")
                     .font(.system(size: 10, weight: .bold))
-                Text("备注")
+                Text(L10n.string("备注"))
                     .font(.system(.caption, design: .rounded).weight(.bold))
             }
             .foregroundColor(Color.themeText.opacity(0.5))
@@ -480,7 +480,7 @@ struct MistakeDetailView: View {
         Button(action: onEdit) {
             HStack(spacing: 6) {
                 Image(systemName: "pencil")
-                Text("编辑这道错题")
+                Text(L10n.string("编辑这道错题"))
             }
             .font(.system(.footnote, design: .rounded).weight(.bold))
             .foregroundColor(Color.themeText)
@@ -540,7 +540,7 @@ struct MistakeImageViewer: View {
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("关闭大图")
+                .accessibilityLabel(L10n.string("关闭大图"))
 
                 if scale > 1.01 {
                     Button {
@@ -554,7 +554,7 @@ struct MistakeImageViewer: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("还原大小")
+                    .accessibilityLabel(L10n.string("还原大小"))
                 }
             }
             .padding(.top, 18)
@@ -562,7 +562,7 @@ struct MistakeImageViewer: View {
         }
         .overlay(alignment: .bottom) {
             if scale <= 1.01 {
-                Text("双指放大 · 双击缩放 · 下滑关闭")
+                Text(L10n.string("双指放大 · 双击缩放 · 下滑关闭"))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(.white.opacity(0.55))
                     .padding(.bottom, 26)

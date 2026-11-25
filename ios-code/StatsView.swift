@@ -31,7 +31,7 @@ struct StatsView: View {
     @State private var selectedFocusDay: Date?
     @State private var selectedTaskDay: Date?
 
-    private let weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+    private let weekdayNames = [L10n.string("周日"), L10n.string("周一"), L10n.string("周二"), L10n.string("周三"), L10n.string("周四"), L10n.string("周五"), L10n.string("周六")]
 
     /// 0 = 本周；-1 = 上一周；不允许翻到未来周
     @State private var weekOffset: Int = 0
@@ -41,7 +41,7 @@ struct StatsView: View {
 
     enum ChartStyle: String, CaseIterable {
         case bar, line
-        var title: String { self == .bar ? "柱状" : "折线" }
+        var title: String { self == .bar ? L10n.string("柱状") : L10n.string("折线") }
     }
 
     private var chartStyle: ChartStyle {
@@ -128,7 +128,7 @@ struct StatsView: View {
 
                     // 顶部标题（只在独立 Tab 里显示）
                     if !embedded {
-                        Text("统计")
+                        Text(L10n.string("统计"))
                             .font(.system(.largeTitle, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeText)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,9 +144,9 @@ struct StatsView: View {
 
                     // 图表卡片 1：本周专注时长
                     chartCard(
-                        title: "专注时长（分钟）",
+                        title: L10n.string("专注时长（分钟）"),
                         emptyIcon: "🌱",
-                        emptyHint: "还没有记录哦，快去专注吧～",
+                        emptyHint: L10n.string("还没有记录哦，快去专注吧～"),
                         data: focusData,
                         selection: $selectedFocusDay,
                         bubbleText: { focusBubbleText(for: $0) }
@@ -154,9 +154,9 @@ struct StatsView: View {
 
                     // 图表卡片 2：每日完成任务数
                     chartCard(
-                        title: "完成任务数（个）",
+                        title: L10n.string("完成任务数（个）"),
                         emptyIcon: "📚",
-                        emptyHint: "还没有完成记录哦，勾选一个任务吧～",
+                        emptyHint: L10n.string("还没有完成记录哦，勾选一个任务吧～"),
                         data: taskData,
                         selection: $selectedTaskDay,
                         bubbleText: { taskBubbleText(for: $0) }
@@ -181,14 +181,14 @@ struct StatsView: View {
                     .background(Circle().fill(Color.themeHairline))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("上一周")
+            .accessibilityLabel(L10n.string("上一周"))
 
             VStack(spacing: 2) {
-                Text(weekOffset == 0 ? "本周" : "\(weekRangeText)")
+                Text(weekOffset == 0 ? L10n.string("本周") : "\(weekRangeText)")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
-                Text("第 \(weekNumber) 周 · \(weekRangeText)")
+                Text(L10n.format("第 %@ 周 · %@", "\(weekNumber)", "\(weekRangeText)"))
                     .font(.system(.caption2, design: .rounded))
                     .foregroundColor(Color.themeTextTertiary)
             }
@@ -205,7 +205,7 @@ struct StatsView: View {
             }
             .buttonStyle(.plain)
             .disabled(weekOffset >= 0)
-            .accessibilityLabel("下一周")
+            .accessibilityLabel(L10n.string("下一周"))
         }
         .padding(.horizontal, 4)
     }
@@ -244,9 +244,9 @@ struct StatsView: View {
     private var weeklySummary: String {
         let total = Int(focusData.reduce(0) { $0 + $1.value })
         if total == 0 {
-            return "这一周你和小跑还没有一起专注，去点亮第一根柱子吧～"
+            return L10n.string("这一周你和小跑还没有一起专注，去点亮第一根柱子吧～")
         }
-        return "这一周你和小跑共同度过了 \(total) 分钟"
+        return L10n.format("这一周你和小跑共同度过了 %@ 分钟", "\(total)")
     }
 
     private var summaryCard: some View {
@@ -289,15 +289,15 @@ struct StatsView: View {
                 Chart(data) { item in
                     if chartStyle == .line {
                         LineMark(
-                            x: .value("星期", item.label),
-                            y: .value("数值", animateIn ? item.value : 0)
+                            x: .value(L10n.string("星期"), item.label),
+                            y: .value(L10n.string("数值"), animateIn ? item.value : 0)
                         )
                         .foregroundStyle(Color.themeGreen)
                         .interpolationMethod(.monotone)
 
                         PointMark(
-                            x: .value("星期", item.label),
-                            y: .value("数值", animateIn ? item.value : 0)
+                            x: .value(L10n.string("星期"), item.label),
+                            y: .value(L10n.string("数值"), animateIn ? item.value : 0)
                         )
                         .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
                                          ? Color.themeYellow
@@ -314,8 +314,8 @@ struct StatsView: View {
                         }
                     } else {
                         BarMark(
-                            x: .value("星期", item.label),
-                            y: .value("数值", animateIn ? item.value : 0)
+                            x: .value(L10n.string("星期"), item.label),
+                            y: .value(L10n.string("数值"), animateIn ? item.value : 0)
                         )
                         // 今天用暖黄突出，其余用草绿
                         .foregroundStyle(Calendar.current.isDate(item.date, inSameDayAs: today)
@@ -425,26 +425,26 @@ struct StatsView: View {
         let minutes = Int(item.value)
 
         guard minutes > 0 else {
-            return "\(item.label)，那天你们休息了一下，小跑在窝里睡了个午觉"
+            return L10n.format("%@，那天你们休息了一下，小跑在窝里睡了个午觉", "\(item.label)")
         }
 
         let actions = [
-            "在草地上打了个滚",
-            "晒了会儿太阳",
-            "数了数飘过去的云"
+            L10n.string("在草地上打了个滚"),
+            L10n.string("晒了会儿太阳"),
+            L10n.string("数了数飘过去的云")
         ]
         let action = actions[minutes % actions.count]
-        return "\(item.label)，你专注了 \(minutes) 分钟，小跑趁机\(action)"
+        return L10n.format("%@，你专注了 %@ 分钟，小跑趁机%@", "\(item.label)", "\(minutes)", "\(action)")
     }
 
     private func taskBubbleText(for item: DayValue) -> String {
         let count = Int(item.value)
 
         guard count > 0 else {
-            return "\(item.label)，那天没有完成任务，小跑也乖乖等你回来"
+            return L10n.format("%@，那天没有完成任务，小跑也乖乖等你回来", "\(item.label)")
         }
 
-        return "\(item.label)，你完成了 \(count) 个任务，小跑给你鼓掌！"
+        return L10n.format("%@，你完成了 %@ 个任务，小跑给你鼓掌！", "\(item.label)", "\(count)")
     }
 
     // MARK: - 空状态
@@ -472,13 +472,13 @@ struct StatsView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("这一周最佳数据")
+                Text(L10n.string("这一周最佳数据"))
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
                 Spacer()
 
-                Text(weekOffset == 0 ? "本周" : "该周")
+                Text(weekOffset == 0 ? L10n.string("本周") : L10n.string("该周"))
                     .font(.system(.caption, design: .rounded))
                     .foregroundColor(Color.themeTextTertiary)
             }
@@ -486,21 +486,21 @@ struct StatsView: View {
             if hasFocus, let bestDay {
                 HStack(spacing: 12) {
                     statTile(icon: "🏆",
-                             title: "专注最多的一天",
+                             title: L10n.string("专注最多的一天"),
                              value: bestDay.label,
-                             detail: "\(Int(bestDay.value)) 分钟")
+                             detail: L10n.format("%@ 分钟", "\(Int(bestDay.value))"))
 
                     statTile(icon: "⏱️",
-                             title: "累计专注",
+                             title: L10n.string("累计专注"),
                              value: formattedTotal(totalMinutes),
-                             detail: "近 7 天合计")
+                             detail: L10n.string("近 7 天合计"))
                 }
             } else {
                 HStack(spacing: 10) {
                     Text("🌱")
                         .font(.system(size: 20))
 
-                    Text("这周还没有专注记录，点亮第一根柱子吧～")
+                    Text(L10n.string("这周还没有专注记录，点亮第一根柱子吧～"))
                         .font(.system(.footnote, design: .rounded))
                         .foregroundColor(Color.themeTextSecondary)
                 }
@@ -538,9 +538,9 @@ struct StatsView: View {
     /// 分钟数转成「X.X 小时」或「X 分钟」
     private func formattedTotal(_ minutes: Double) -> String {
         if minutes >= 60 {
-            return String(format: "%.1f 小时", minutes / 60)
+            return String(format: L10n.string("%.1f 小时"), minutes / 60)
         }
-        return "\(Int(minutes)) 分钟"
+        return L10n.format("%@ 分钟", "\(Int(minutes))")
     }
 
     // MARK: - 星期文案

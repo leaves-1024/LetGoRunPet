@@ -356,23 +356,23 @@ struct GoalsPageView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
-                Color(UIColor.systemGroupedBackground).ignoresSafeArea()
+                Color.themeBg.ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     // 頂部：進度條與搜尋
                     VStack(spacing: 12) {
                         HStack {
-                            Text("今日 \(todayProgress.completed)/\(todayProgress.total) 完成")
+                            Text(L10n.format("今日 %@/%@ 完成", "\(todayProgress.completed)", "\(todayProgress.total)"))
                                 .font(.subheadline.bold())
-                                .foregroundColor(.primary)
+                                .foregroundColor(Color.themeText)
                             Spacer()
                         }
                         ProgressView(value: todayProgress.percentage)
-                            .tint(.green)
+                            .tint(Color.themeGreen)
 
                         HStack {
                             Image(systemName: "magnifyingglass").foregroundColor(.gray)
-                            TextField("搜尋目標...", text: $searchText)
+                            TextField(L10n.string("搜尋目標..."), text: $searchText)
                             if !searchText.isEmpty {
                                 Button(action: { searchText = "" }) {
                                     Image(systemName: "xmark.circle.fill").foregroundColor(.gray)
@@ -380,25 +380,25 @@ struct GoalsPageView: View {
                             }
                         }
                         .padding(8)
-                        .background(Color.white)
+                        .background(Color.themeSurface)
                         .cornerRadius(10)
                     }
                     .padding()
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
+                    .background(Color.themeBg)
 
                     // 篩選與排序
                     HStack {
-                        Picker("篩選", selection: $filterOption) {
-                            ForEach(FilterOption.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        Picker(L10n.string("篩選"), selection: $filterOption) {
+                            ForEach(FilterOption.allCases, id: \.self) { Text(L10n.string($0.rawValue)).tag($0) }
                         }
                         .pickerStyle(.menu)
-                        .tint(.green)
+                        .tint(Color.themeGreen)
                         Spacer()
-                        Picker("排序", selection: $sortOption) {
-                            ForEach(SortOption.allCases, id: \.self) { Text("按\($0.rawValue)").tag($0) }
+                        Picker(L10n.string("排序"), selection: $sortOption) {
+                            ForEach(SortOption.allCases, id: \.self) { Text(L10n.format("按%@", L10n.string($0.rawValue))).tag($0) }
                         }
                         .pickerStyle(.menu)
-                        .tint(.green)
+                        .tint(Color.themeGreen)
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 8)
@@ -406,9 +406,9 @@ struct GoalsPageView: View {
                     // 目標列表
                     if displayedGoals.isEmpty {
                         Spacer()
-                        Text(goals.isEmpty ? "目前沒有目標"
-                             : todayGoals.isEmpty ? "今天沒有目標" : "沒有符合的目標")
-                            .foregroundColor(.gray)
+                        Text(goals.isEmpty ? L10n.string("目前沒有目標")
+                             : todayGoals.isEmpty ? L10n.string("今天沒有目標") : L10n.string("沒有符合的目標"))
+                            .foregroundColor(Color.themeTextTertiary)
                         Spacer()
                     } else {
                         List(selection: $selection) {
@@ -417,6 +417,7 @@ struct GoalsPageView: View {
                                     toggleGoalCompletion(goal)
                                 })
                                 .contentShape(Rectangle())
+                                .listRowBackground(Color.themeSurface)
                                 .onTapGesture {
                                     editingGoal = goal
                                 }
@@ -424,21 +425,21 @@ struct GoalsPageView: View {
                                     Button(role: .destructive) {
                                         deleteSingleGoal(goal)
                                     } label: {
-                                        Label("刪除", systemImage: "trash")
+                                        Label(L10n.string("刪除"), systemImage: "trash")
                                     }
                                 }
                                 .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                     Button {
                                         path.append(goal)
                                     } label: {
-                                        Label("專注", systemImage: "play.fill")
+                                        Label(L10n.string("專注"), systemImage: "play.fill")
                                     }
-                                    .tint(.green)
+                                    .tint(Color.themeGreen)
 
                                     Button {
                                         if !goal.isCompleted { toggleGoalCompletion(goal) }
                                     } label: {
-                                        Label("完成", systemImage: "checkmark")
+                                        Label(L10n.string("完成"), systemImage: "checkmark")
                                     }
                                     .tint(.blue)
                                 }
@@ -447,10 +448,14 @@ struct GoalsPageView: View {
                             .onMove(perform: moveGoal)
                         }
                         .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .background(Color.themeBg)
                     }
                 }
             }
-            .navigationTitle("我的目標")
+            .navigationTitle(L10n.string("我的目標"))
+            .toolbarBackground(Color.themeBg, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .navigationDestination(for: Goal.self) { goal in
                 FocusView(goal: goal, goalID: goal.id)
             }
@@ -458,7 +463,7 @@ struct GoalsPageView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: { showingCalendar = true }) {
                         Image(systemName: "calendar")
-                            .foregroundColor(.green)
+                            .foregroundColor(Color.themeGreen)
                     }
                     .accessibilityLabel("Calendar")
                 }
@@ -466,7 +471,7 @@ struct GoalsPageView: View {
                     MistakeBookLauncher()
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton().tint(.green)
+                    EditButton().tint(Color.themeGreen)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: { showingAddSheet = true }) {
@@ -479,7 +484,7 @@ struct GoalsPageView: View {
                             goals.removeAll { goal in selection.contains(goal.id) }
                             selection.removeAll()
                         }) {
-                            Text("刪除選中 (\(selection.count))").foregroundColor(.red).bold()
+                            Text(L10n.format("刪除選中 (%@)", "\(selection.count)")).foregroundColor(.red).bold()
                         }
                     }
                 }
@@ -514,11 +519,11 @@ struct GoalsPageView: View {
                 lastPersistedGoals = loaded
                 goals = loaded
             }
-            .alert("經驗未發放", isPresented: Binding(
+            .alert(L10n.string("經驗未發放"), isPresented: Binding(
                 get: { quotaMessage != nil },
                 set: { if !$0 { quotaMessage = nil } }
             )) {
-                Button("知道了", role: .cancel) { quotaMessage = nil }
+                Button(L10n.string("知道了"), role: .cancel) { quotaMessage = nil }
             } message: {
                 Text(quotaMessage ?? "")
             }
@@ -537,7 +542,7 @@ struct GoalsPageView: View {
             switch store.exp.redeemGoal(goalID: goals[index].id,
                                         estimatedMinutes: goals[index].estimatedMinutes) {
             case .notEnoughQuota:
-                quotaMessage = "今日專注額度不足，這次完成沒有發放經驗。先專注累積額度，或明天再勾。"
+                quotaMessage = L10n.string("今日專注額度不足，這次完成沒有發放經驗。先專注累積額度，或明天再勾。")
             case .awarded, .alreadyRedeemed, .invalidMinute:
                 break
             }
@@ -608,7 +613,7 @@ struct GoalRowView: View {
         HStack(spacing: 16) {
             Button(action: toggleCompletion) {
                 Image(systemName: goal.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(goal.isCompleted ? .green : .gray.opacity(0.5))
+                    .foregroundColor(goal.isCompleted ? Color.themeGreen : Color.themeTextQuaternary)
                     .font(.title2)
             }
             .buttonStyle(.plain)
@@ -618,9 +623,9 @@ struct GoalRowView: View {
                     Text(goal.title)
                         .font(.headline)
                         .strikethrough(goal.isCompleted)
-                        .foregroundColor(goal.isCompleted ? .gray : .primary)
+                        .foregroundColor(goal.isCompleted ? Color.themeTextTertiary : Color.themeText)
                     Spacer()
-                    Text(goal.priority.rawValue)
+                    Text(goal.priority.title)
                         .font(.caption.bold())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -630,12 +635,12 @@ struct GoalRowView: View {
                 }
                 HStack {
                     Image(systemName: "clock")
-                    Text("預計 \(goal.estimatedMinutes) 分鐘")
+                    Text(L10n.format("預計 %@ 分鐘", "\(goal.estimatedMinutes)"))
                     Spacer()
                     Text("\(goal.startTime.formatted(date: .omitted, time: .shortened))")
                 }
                 .font(.caption)
-                .foregroundColor(.gray)
+                .foregroundColor(Color.themeTextSecondary)
             }
         }
         .padding(.vertical, 8)
@@ -671,37 +676,39 @@ struct AddGoalView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text("目標資訊")) {
-                    TextField("目標標題", text: $title)
-                    Picker("優先級", selection: $priority) {
-                        ForEach(Priority.allCases) { p in Text(p.rawValue).tag(p) }
+                Section(header: Text(L10n.string("目標資訊"))) {
+                    TextField(L10n.string("目標標題"), text: $title)
+                    Picker(L10n.string("優先級"), selection: $priority) {
+                        ForEach(Priority.allCases) { p in Text(p.title).tag(p) }
                     }
                 }
-                Section(header: Text("時間設定")) {
+                Section(header: Text(L10n.string("時間設定"))) {
                     HStack {
-                        Text("預計完成時間")
+                        Text(L10n.string("預計完成時間"))
                         Spacer()
-                        Stepper("\(estimatedMinutes) 分鐘", value: $estimatedMinutes, in: 5...300, step: 5)
+                        Stepper(L10n.format("%@ 分鐘", "\(estimatedMinutes)"), value: $estimatedMinutes, in: 5...300, step: 5)
                     }
-                    DatePicker("開始時間", selection: $startTime, displayedComponents: [.date, .hourAndMinute])
-                    DatePicker("結束時間", selection: $endTime, in: startTime..., displayedComponents: [.date, .hourAndMinute])
+                    DatePicker(L10n.string("開始時間"), selection: $startTime, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker(L10n.string("結束時間"), selection: $endTime, in: startTime..., displayedComponents: [.date, .hourAndMinute])
                 }
             }
-            .navigationTitle(existing == nil ? "新增目標" : "編輯目標")
+            .scrollContentBackground(.hidden)
+            .background(Color.themeBg)
+            .navigationTitle(existing == nil ? L10n.string("新增目標") : L10n.string("編輯目標"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(L10n.string("取消")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("儲存") {
+                    Button(L10n.string("儲存")) {
                         // DatePicker 的 `in: startTime...` 只在拖動時夾值；先設好結束時間、
                         // 再往回改開始時間，狀態裡的 endTime 仍可能早於 startTime。
                         // 這種任務存進去，行事曆會把它從開始時間畫到 24:00，所以存檔前再夾一次。
                         let minimumEnd = startTime.addingTimeInterval(TimeInterval(estimatedMinutes * 60))
                         let safeEndTime = max(endTime, minimumEnd)
                         var newGoal = Goal(
-                            title: title.isEmpty ? "未命名目標" : title,
+                            title: title.isEmpty ? L10n.string("未命名目標") : title,
                             estimatedMinutes: estimatedMinutes,
                             startTime: startTime,
                             endTime: safeEndTime,

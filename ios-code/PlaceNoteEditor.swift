@@ -65,7 +65,7 @@ struct PlaceNoteEditor: View {
             Button {
                 dismiss()
             } label: {
-                Text("取消")
+                Text(L10n.string("取消"))
                     .font(.system(.footnote, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeText.opacity(0.65))
                     .padding(.horizontal, 10)
@@ -75,7 +75,7 @@ struct PlaceNoteEditor: View {
 
             Spacer()
 
-            Text("我的笔记")
+            Text(L10n.string("我的笔记"))
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText)
 
@@ -84,7 +84,7 @@ struct PlaceNoteEditor: View {
             Button {
                 save()
             } label: {
-                Text("保存")
+                Text(L10n.string("保存"))
                     .font(.system(.footnote, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeCard)
                     .padding(.horizontal, 15)
@@ -135,7 +135,7 @@ struct PlaceNoteEditor: View {
 
     private var tagsSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("标签", subtitle: "给未来的自己一个提示；只存在这台手机。")
+            sectionTitle(L10n.string("标签"), subtitle: L10n.string("给未来的自己一个提示；只存在这台手机。"))
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)],
                       alignment: .leading,
@@ -146,7 +146,7 @@ struct PlaceNoteEditor: View {
             }
 
             HStack(spacing: 8) {
-                TextField("添加标签，例如：插座多", text: $customTagInput)
+                TextField(L10n.string("添加标签，例如：插座多"), text: $customTagInput)
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText)
                     .padding(.horizontal, 11)
@@ -219,11 +219,11 @@ struct PlaceNoteEditor: View {
 
     private var noteSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("笔记", subtitle: "例如：下午比较安静、插座在墙边、低消一杯饮料。")
+            sectionTitle(L10n.string("笔记"), subtitle: L10n.string("例如：下午比较安静、插座在墙边、低消一杯饮料。"))
 
             ZStack(alignment: .topLeading) {
                 if note.isEmpty {
-                    Text("写一点下次来这里会用到的东西…")
+                    Text(L10n.string("写一点下次来这里会用到的东西…"))
                         .font(.system(.footnote, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.35))
                         .padding(.horizontal, 12)

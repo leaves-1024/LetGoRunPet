@@ -28,15 +28,15 @@ enum GoogleAuthError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            return "还没有配置 Google 登录，可以继续使用本机档案。"
+            return L10n.string("还没有配置 Google 登录，可以继续使用本机档案。")
         case .cancelled:
-            return "已取消 Google 登录。"
+            return L10n.string("已取消 Google 登录。")
         case .badResponse:
-            return "Google 返回了无法识别的结果，请稍后再试。"
+            return L10n.string("Google 返回了无法识别的结果，请稍后再试。")
         case .tokenExchangeFailed:
-            return "换取登录凭证失败，请检查网络后重试。"
+            return L10n.string("换取登录凭证失败，请检查网络后重试。")
         case .userInfoFailed:
-            return "读取 Google 账号信息失败，请稍后再试。"
+            return L10n.string("读取 Google 账号信息失败，请稍后再试。")
         case .underlying(let message):
             return message
         }

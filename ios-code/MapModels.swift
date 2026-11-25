@@ -22,16 +22,16 @@ enum MapPlaceKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .study: return "自修室"
-        case .food: return "食肆"
+        case .study: return L10n.string("自修室")
+        case .food: return L10n.string("食肆")
         }
     }
 
     /// 用在列表第二行的说明，避免用户以为「自修室」只包含图书馆。
     var subtitle: String {
         switch self {
-        case .study: return "图书馆 / 自修室"
-        case .food: return "餐厅 / 咖啡店 / 面包店"
+        case .study: return L10n.string("图书馆 / 自修室")
+        case .food: return L10n.string("餐厅 / 咖啡店 / 面包店")
         }
     }
 
@@ -71,9 +71,9 @@ enum MapPlaceFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部"
-        case .study: return "自修室"
-        case .food: return "食肆"
+        case .all: return L10n.string("全部")
+        case .study: return L10n.string("自修室")
+        case .food: return L10n.string("食肆")
         }
     }
 
@@ -386,7 +386,7 @@ final class MapFavouritesStore: ObservableObject {
 
 enum MapFormat {
     static func distance(_ meters: CLLocationDistance?) -> String {
-        guard let meters = meters, meters.isFinite, meters >= 0 else { return "距离未知" }
+        guard let meters = meters, meters.isFinite, meters >= 0 else { return L10n.string("距离未知") }
         if meters < 1000 {
             return "\(Int(meters.rounded())) m"
         }
@@ -394,10 +394,10 @@ enum MapFormat {
     }
 
     static func travelTime(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite, seconds > 0 else { return "时间未知" }
+        guard seconds.isFinite, seconds > 0 else { return L10n.string("时间未知") }
         let minutes = max(1, Int((seconds / 60).rounded()))
         if minutes < 60 {
-            return "\(minutes) 分钟"
+            return L10n.format("%@ 分钟", "\(minutes)")
         }
         let hours = minutes / 60
         let remainder = minutes % 60

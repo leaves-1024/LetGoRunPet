@@ -118,7 +118,7 @@ struct MapPanelView: View {
                 HStack(spacing: 4) {
                     Image(systemName: isPanelCollapsed ? "chevron.up" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
-                    Text(isPanelCollapsed ? "展开列表" : "收起列表")
+                    Text(isPanelCollapsed ? L10n.string("展开列表") : L10n.string("收起列表"))
                         .font(.system(size: 10, design: .rounded).weight(.semibold))
                 }
                 .foregroundColor(Color.themeText.opacity(0.45))
@@ -132,7 +132,7 @@ struct MapPanelView: View {
                 )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isPanelCollapsed ? "展开地点列表" : "收起地点列表，放大地图")
+            .accessibilityLabel(isPanelCollapsed ? L10n.string("展开地点列表") : L10n.string("收起地点列表，放大地图"))
         }
     }
 
@@ -193,7 +193,7 @@ struct MapPanelView: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Color.themeBorder)
 
-            TextField("搜索地点（例如：图书馆、咖啡店）", text: $viewModel.keyword)
+            TextField(L10n.string("搜索地点（例如：图书馆、咖啡店）"), text: $viewModel.keyword)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .focused($searchFieldFocused)
@@ -276,9 +276,9 @@ struct MapPanelView: View {
                     }
                 } label: {
                     if viewModel.radiusKm == km {
-                        Label("\(Int(km)) 公里", systemImage: "checkmark")
+                        Label(L10n.format("%@ 公里", "\(Int(km))"), systemImage: "checkmark")
                     } else {
-                        Text("\(Int(km)) 公里")
+                        Text(L10n.format("%@ 公里", "\(Int(km))"))
                     }
                 }
             }
@@ -309,26 +309,26 @@ struct MapPanelView: View {
                 ProgressView()
                     .scaleEffect(0.65)
                 Text(viewModel.places.isEmpty
-                     ? "正在搜索附近…"
-                     : "已找到 \(viewModel.places.count) 个，继续补全…")
+                     ? L10n.string("正在搜索附近…")
+                     : L10n.format("已找到 %@ 个，继续补全…", "\(viewModel.places.count)"))
             } else if let error = viewModel.errorMessage, viewModel.places.isEmpty {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundColor(Color.themeYellow)
                 Text(error)
                     .lineLimit(1)
-                Button("重试") {
+                Button(L10n.string("重试")) {
                     onSearch()
                 }
                 .fontWeight(.bold)
             } else if viewModel.hasSearched {
                 if viewModel.usedWholeHongKongFallback {
-                    Text("附近没有")
-                    Text("· 已扩大到全港 \(viewModel.places.count) 个")
+                    Text(L10n.string("附近没有"))
+                    Text(L10n.format("· 已扩大到全港 %@ 个", "\(viewModel.places.count)"))
                         .foregroundColor(Color.themeGreen)
                     Spacer(minLength: 2)
                 } else {
-                    Text("\(viewModel.places.count) 个地点")
-                    Text("· 按推荐排序")
+                    Text(L10n.format("%@ 个地点", "\(viewModel.places.count)"))
+                    Text(L10n.string("· 按推荐排序"))
                         .foregroundColor(Color.themeText.opacity(0.45))
 
                     Spacer(minLength: 2)
@@ -336,16 +336,16 @@ struct MapPanelView: View {
                     if viewModel.isLoadingMore {
                         ProgressView()
                             .scaleEffect(0.6)
-                        Text("加载中")
+                        Text(L10n.string("加载中"))
                     } else if viewModel.canLoadMore {
-                        Button("加载更多") {
+                        Button(L10n.string("加载更多")) {
                             viewModel.loadMore()
                         }
                         .fontWeight(.bold)
                     }
                 }
             } else {
-                Text("选择分类，或搜索这个区域")
+                Text(L10n.string("选择分类，或搜索这个区域"))
             }
 
             if !viewModel.isSearching && viewModel.errorMessage == nil {
@@ -363,8 +363,8 @@ struct MapPanelView: View {
                 .font(.system(size: 10))
                 .foregroundColor(Color.themeYellow)
             Text(favourites.places.isEmpty
-                 ? "还没有收藏"
-                 : "\(favourites.places.count) 个收藏 · 保存在这台手机")
+                 ? L10n.string("还没有收藏")
+                 : L10n.format("%@ 个收藏 · 保存在这台手机", "\(favourites.places.count)"))
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -381,11 +381,11 @@ struct MapPanelView: View {
             favouritesContent
         } else if viewModel.isSearching && viewModel.places.isEmpty {
             MapStateView(systemName: "location.magnifyingglass",
-                         title: "正在搜索附近",
-                         message: "先显示中心结果，再补全周边区块。范围越大，需要的时间越长。")
+                         title: L10n.string("正在搜索附近"),
+                         message: L10n.string("先显示中心结果，再补全周边区块。范围越大，需要的时间越长。"))
         } else if let error = viewModel.errorMessage, viewModel.places.isEmpty {
             MapStateView(systemName: "exclamationmark.triangle",
-                         title: "搜索没有完成",
+                         title: L10n.string("搜索没有完成"),
                          message: error,
                          actionTitle: "重试",
                          action: {
@@ -393,18 +393,18 @@ struct MapPanelView: View {
                          })
         } else if viewModel.hasSearched && viewModel.places.isEmpty {
             MapStateView(systemName: "mappin.slash",
-                         title: "没有找到地点",
-                         message: "试试扩大搜索范围，或换一个更具体的关键字。",
-                         actionTitle: "扩大到 10 km",
+                         title: L10n.string("没有找到地点"),
+                         message: L10n.string("试试扩大搜索范围，或换一个更具体的关键字。"),
+                         actionTitle: L10n.string("扩大到 10 km"),
                          action: {
                              viewModel.radiusKm = 10
                              onSearch()
                          })
         } else if !viewModel.hasSearched {
             MapStateView(systemName: "map",
-                         title: "从附近开始",
-                         message: "拖动地图，或从左上角选择地区，然后点「搜索此区域」；也可以直接选一个分类。",
-                         actionTitle: "搜索此区域",
+                         title: L10n.string("从附近开始"),
+                         message: L10n.string("拖动地图，或从左上角选择地区，然后点「搜索此区域」；也可以直接选一个分类。"),
+                         actionTitle: L10n.string("搜索此区域"),
                          action: {
                              onSearch()
                          })
@@ -451,9 +451,9 @@ struct MapPanelView: View {
         Group {
             if favourites.places.isEmpty {
                 MapStateView(systemName: "star",
-                             title: "还没有收藏",
-                             message: "在地点详情点右上角的星星，收藏会保存在这台手机上，下次打开还在。",
-                             actionTitle: "去找地点",
+                             title: L10n.string("还没有收藏"),
+                             message: L10n.string("在地点详情点右上角的星星，收藏会保存在这台手机上，下次打开还在。"),
+                             actionTitle: L10n.string("去找地点"),
                              action: {
                                  panelMode = .nearby
                              })
@@ -511,7 +511,7 @@ struct MapPanelView: View {
                         .font(.system(size: 14, weight: .semibold))
                 }
 
-                Text(viewModel.isLoadingMore ? "正在加载…" : "加载更多")
+                Text(viewModel.isLoadingMore ? L10n.string("正在加载…") : "加载更多")
                     .font(.system(.footnote, design: .rounded).weight(.bold))
             }
             .foregroundColor(Color.themeGreen)
@@ -571,7 +571,7 @@ struct PlaceRow: View {
                                 .lineLimit(1)
 
                             if isRecommended {
-                                Text("推荐")
+                                Text(L10n.string("推荐"))
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundColor(Color.themeCard)
                                     .padding(.horizontal, 5)
@@ -615,7 +615,7 @@ struct PlaceRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isFavourite ? "取消收藏" : "收藏地点")
+            .accessibilityLabel(isFavourite ? L10n.string("取消收藏") : L10n.string("收藏地点"))
         }
         .padding(isCompact ? 9 : 11)
         .background(Color.themeCard)

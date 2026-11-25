@@ -46,7 +46,7 @@ struct ProfileView: View {
                 }
             }
             .onAppear(perform: requestFullPageExport)
-            .navigationTitle("我的")
+            .navigationTitle(L10n.string("我的"))
             .navigationBarTitleDisplayMode(.large)
             .toolbarBackground(Color.themeBg, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -77,25 +77,25 @@ struct ProfileView: View {
                     pendingImportURL = url
                     showImportConfirm = true
                 case .failure:
-                    importMessage = "没有选到文件。"
+                    importMessage = L10n.string("没有选到文件。")
                     showImportAlert = true
                 }
             }
-            .confirmationDialog("导入会覆盖当前数据",
+            .confirmationDialog(L10n.string("导入会覆盖当前数据"),
                                 isPresented: $showImportConfirm,
                                 titleVisibility: .visible) {
-                Button("覆盖并导入", role: .destructive) {
+                Button(L10n.string("覆盖并导入"), role: .destructive) {
                     if let url = pendingImportURL {
                         performImport(url)
                     }
                     pendingImportURL = nil
                 }
-                Button("取消", role: .cancel) { pendingImportURL = nil }
+                Button(L10n.string("取消"), role: .cancel) { pendingImportURL = nil }
             } message: {
-                Text("当前的经验、专注记录和成长日志会被这份备份替换，无法撤回。")
+                Text(L10n.string("当前的经验、专注记录和成长日志会被这份备份替换，无法撤回。"))
             }
-            .alert("导入数据", isPresented: $showImportAlert) {
-                Button("好", role: .cancel) { }
+            .alert(L10n.string("导入数据"), isPresented: $showImportAlert) {
+                Button(L10n.string("好"), role: .cancel) { }
             } message: {
                 Text(importMessage)
             }
@@ -172,7 +172,7 @@ struct ProfileView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 7) {
-                        Text(account.profile?.displayName ?? "未创建档案")
+                        Text(account.profile?.displayName ?? L10n.string("未创建档案"))
                             .font(.system(.title3, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeText)
                             .lineLimit(1)
@@ -209,9 +209,9 @@ struct ProfileView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("账号，\(account.profile?.displayName ?? "未创建档案")")
-        .accessibilityValue(account.isSignedInWithGoogle ? "已绑定 Google" : "本机档案")
-        .accessibilityHint("打开账号页")
+        .accessibilityLabel(L10n.format("账号，%@", "\(account.profile?.displayName ?? L10n.string("未创建档案"))"))
+        .accessibilityValue(account.isSignedInWithGoogle ? L10n.string("已绑定 Google") : L10n.string("本机档案"))
+        .accessibilityHint(L10n.string("打开账号页"))
     }
 
     private var petRow: some View {
@@ -257,9 +257,9 @@ struct ProfileView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("宠物 \(store.pet.name)，等级 \(store.pet.level)")
-        .accessibilityValue("经验 \(store.pet.exp) / \(store.pet.maxExp)")
-        .accessibilityHint("打开伙伴页")
+        .accessibilityLabel(L10n.format("宠物 %@，等级 %@", "\(store.pet.name)", "\(store.pet.level)"))
+        .accessibilityValue(L10n.format("经验 %@ / %@", "\(store.pet.exp)", "\(store.pet.maxExp)"))
+        .accessibilityHint(L10n.string("打开伙伴页"))
     }
 
     /// 经验条：自己画（ProgressView 默认底轨偏灰、颜色也不可控）
@@ -299,7 +299,7 @@ struct ProfileView: View {
         return VStack(alignment: .leading, spacing: 14) {
             // 「本周看板」固定看当前这一周，不受下面图表的时间切换器影响：
             // 名字里带「看板」就是为了和「第 N 周」那个切换器区分开
-            Text("本周看板")
+            Text(L10n.string("本周看板"))
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText.opacity(0.75))
                 .accessibilityHidden(true)
@@ -309,13 +309,13 @@ struct ProfileView: View {
                 emptyWeekBoard
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    tile(title: "专注", value: "\(minutes)", unit: "分钟",
+                    tile(title: L10n.string("专注"), value: "\(minutes)", unit: L10n.string("分钟"),
                          delta: weekDelta(current: minutes, previous: minutesBefore))
-                    tile(title: "完成目标", value: "\(goals)", unit: "个",
+                    tile(title: L10n.string("完成目标"), value: "\(goals)", unit: L10n.string("个"),
                          delta: weekDelta(current: goals, previous: goalsBefore))
-                    tile(title: "获得经验", value: "\(expGained)", unit: "exp",
+                    tile(title: L10n.string("获得经验"), value: "\(expGained)", unit: "exp",
                          delta: weekDelta(current: expGained, previous: expBefore))
-                    tile(title: "连续天数", value: "\(streak)", unit: "天")
+                    tile(title: L10n.string("连续天数"), value: "\(streak)", unit: L10n.string("天"))
                 }
             }
         }
@@ -341,7 +341,7 @@ struct ProfileView: View {
     /// 空态允许一句话，只写状态和下一步，不写用法科普。
     private var emptyWeekBoard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("这周还有 \(daysLeftInWeek) 天，从一段 25 分钟开始")
+            Text(L10n.format("这周还有 %@ 天，从一段 25 分钟开始", "\(daysLeftInWeek)"))
                 .font(.system(.footnote, design: .rounded))
                 .foregroundColor(Color.themeTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -349,7 +349,7 @@ struct ProfileView: View {
             Button {
                 router.tab = .focus
             } label: {
-                Text("开始第一段专注")
+                Text(L10n.string("开始第一段专注"))
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundColor(Color.themeCard)
                     .frame(maxWidth: .infinity)
@@ -358,7 +358,7 @@ struct ProfileView: View {
                     .cornerRadius(14)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("开始第一段专注")
+            .accessibilityLabel(L10n.string("开始第一段专注"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -369,10 +369,10 @@ struct ProfileView: View {
 
         /// VoiceOver 用的说法：↑18% → 比上周上升 18%
         var spokenText: String {
-            if text == "持平" { return "与上周持平" }
-            if text == "新增" { return "上周没有记录，本周新增" }
+            if text == "持平" { return L10n.string("与上周持平") }
+            if text == "新增" { return L10n.string("上周没有记录，本周新增") }
             let percent = text.dropFirst()
-            return isUp ? "比上周上升 \(percent)" : "比上周下降 \(percent)"
+            return isUp ? L10n.format("比上周上升 %@", "\(percent)") : L10n.format("比上周下降 %@", "\(percent)")
         }
     }
 
@@ -380,11 +380,11 @@ struct ProfileView: View {
     /// （0 → 45 分钟正是最该被看见的一次进步，可惜百分比算不出来）。
     private func weekDelta(current: Int, previous: Int) -> WeekDelta? {
         if previous == 0 {
-            return current > 0 ? WeekDelta(text: "新增", isUp: true) : nil
+            return current > 0 ? WeekDelta(text: L10n.string("新增"), isUp: true) : nil
         }
-        guard previous != current else { return WeekDelta(text: "持平", isUp: true) }
+        guard previous != current else { return WeekDelta(text: L10n.string("持平"), isUp: true) }
         let change = Int((Double(current - previous) / Double(previous) * 100).rounded())
-        guard change != 0 else { return WeekDelta(text: "持平", isUp: true) }
+        guard change != 0 else { return WeekDelta(text: L10n.string("持平"), isUp: true) }
         return WeekDelta(text: change > 0 ? "↑\(change)%" : "↓\(abs(change))%",
                          isUp: change > 0)
     }
@@ -457,7 +457,7 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("本周看板\(title)")
+        .accessibilityLabel(L10n.format("本周看板%@", "\(title)"))
         .accessibilityValue("\(value) \(unit)" + (delta.map { "，\($0.spokenText)" } ?? ""))
     }
 
@@ -465,19 +465,19 @@ struct ProfileView: View {
 
     private var settingsCard: some View {
         VStack(spacing: 0) {
-            row(icon: "gearshape.fill", title: "设置") {
+            row(icon: "gearshape.fill", title: L10n.string("设置")) {
                 showAppSettings = true
             }
 
             divider
 
-            row(icon: "person.crop.circle", title: "账号") {
+            row(icon: "person.crop.circle", title: L10n.string("账号")) {
                 showAccount = true
             }
 
             divider
 
-            row(icon: "leaf.fill", title: "成长日志") {
+            row(icon: "leaf.fill", title: L10n.string("成长日志")) {
                 showGrowthLog = true
             }
 
@@ -487,7 +487,7 @@ struct ProfileView: View {
             // （7 行 + 6 条分隔线 = 13 会报 Extra argument in call），
             // Group 只占一个位置，布局和间距都不变。
             Group {
-                row(icon: "square.and.arrow.up", title: "导出数据") {
+                row(icon: "square.and.arrow.up", title: L10n.string("导出数据")) {
                     exportData()
                 }
 
@@ -499,13 +499,13 @@ struct ProfileView: View {
 
                 divider
 
-                row(icon: "clock.arrow.circlepath", title: "本机备份") {
+                row(icon: "clock.arrow.circlepath", title: L10n.string("本机备份")) {
                     showBackup = true
                 }
 
                 divider
 
-                row(icon: "trash", title: "删除我的数据", danger: true) {
+                row(icon: "trash", title: L10n.string("删除我的数据"), danger: true) {
                     showDeleteData = true
                 }
             }
@@ -592,7 +592,7 @@ struct ProfileView: View {
     private func performImport(_ url: URL) {
         do {
             let count = try exp.importDatabase(from: url)
-            importMessage = "已恢复 \(count) 条经验记录。"
+            importMessage = L10n.format("已恢复 %@ 条经验记录。", "\(count)")
         } catch {
             importMessage = error.localizedDescription
         }

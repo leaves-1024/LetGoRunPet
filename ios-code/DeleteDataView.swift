@@ -34,7 +34,7 @@ struct DeleteDataView: View {
                         .foregroundColor(.red)
                 }
 
-                Text("您想要将您数据从该设备删除吗？")
+                Text(L10n.string("您想要将您数据从该设备删除吗？"))
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
                     .multilineTextAlignment(.center)
@@ -42,7 +42,7 @@ struct DeleteDataView: View {
                     .padding(.top, 28)
                     .padding(.horizontal, 4)
 
-                Text("您的数据将立即从该设备中移除，您的所有数据和进度都将丢失，并且我们无法恢复已删除的数据。")
+                Text(L10n.string("您的数据将立即从该设备中移除，您的所有数据和进度都将丢失，并且我们无法恢复已删除的数据。"))
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.6))
                     .multilineTextAlignment(.center)
@@ -56,7 +56,7 @@ struct DeleteDataView: View {
                 Button {
                     deleteEverything()
                 } label: {
-                    Text("删除我的数据")
+                    Text(L10n.string("删除我的数据"))
                         .font(.system(.headline, design: .rounded).weight(.bold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
@@ -70,7 +70,7 @@ struct DeleteDataView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("返回")
+                    Text(L10n.string("返回"))
                         .font(.system(.headline, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText)
                         .frame(maxWidth: .infinity)

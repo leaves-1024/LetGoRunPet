@@ -46,7 +46,7 @@ final class LocationService: NSObject, ObservableObject {
         case .authorizedWhenInUse, .authorizedAlways:
             manager.startUpdatingLocation()
         case .denied, .restricted:
-            errorMessage = "定位权限未开启，将以地图中心作为搜索起点。"
+            errorMessage = L10n.string("定位权限未开启，将以地图中心作为搜索起点。")
         @unknown default:
             break
         }
@@ -73,7 +73,7 @@ extension LocationService: CLLocationManagerDelegate {
             errorMessage = nil
             manager.startUpdatingLocation()
         case .denied, .restricted:
-            errorMessage = "定位权限未开启，将以地图中心作为搜索起点。"
+            errorMessage = L10n.string("定位权限未开启，将以地图中心作为搜索起点。")
         case .notDetermined:
             break
         @unknown default:
@@ -93,6 +93,6 @@ extension LocationService: CLLocationManagerDelegate {
         if let clError = error as? CLError, clError.code == .locationUnknown {
             return
         }
-        errorMessage = "暂时拿不到定位，请检查定位服务。"
+        errorMessage = L10n.string("暂时拿不到定位，请检查定位服务。")
     }
 }
