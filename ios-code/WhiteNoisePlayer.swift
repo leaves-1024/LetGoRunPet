@@ -2,16 +2,58 @@
 //  WhiteNoisePlayer.swift
 //  LetGoRunPet
 //
-//  Self-contained focus ambience. No bundled audio asset.
+//  Self-contained focus ambience. No bundled audio asset: every sound is
+//  synthesised in code, looped seamlessly and cached per kind.
 //
 
 import AVFoundation
 import Combine
 
+// MARK: - 音色
+
+enum WhiteNoiseKind: String, CaseIterable, Identifiable {
+    case white
+    case rain
+    case waves
+    case forest
+    case stream
+    case wind
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .white:  return L10n.string("白噪音")
+        case .rain:   return L10n.string("雨聲")
+        case .waves:  return L10n.string("海浪")
+        case .forest: return L10n.string("森林")
+        case .stream: return L10n.string("溪流")
+        case .wind:   return L10n.string("風聲")
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .white:  return "waveform"
+        case .rain:   return "cloud.rain.fill"
+        case .waves:  return "water.waves"
+        case .forest: return "leaf.fill"
+        case .stream: return "drop.fill"
+        case .wind:   return "wind"
+        }
+    }
+}
+
+// MARK: - 播放器
+
 final class WhiteNoisePlayer: ObservableObject {
     @Published private(set) var isPlaying = false
+    /// 目前選的音色（會被記住，下次進頁面沿用）。
+    @Published private(set) var kind: WhiteNoiseKind = .white
     /// 播放失敗時給 UI 看的訊息（不要靜默吞掉，否則使用者只看到按鈕沒反應）。
     @Published private(set) var lastError: String?
+
+    private static let kindDefaultsKey = "whiteNoiseKind"
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -19,8 +61,34 @@ final class WhiteNoisePlayer: ObservableObject {
     private var didConnect = false
     private var interruptionObserver: NSObjectProtocol?
 
+    /// 每種音色只合成一次，切回來不用重算（合成一次約 8 秒樣本）。
+    private var bufferCache: [WhiteNoiseKind: AVAudioPCMBuffer] = [:]
+
+    init() {
+        if let raw = UserDefaults.standard.string(forKey: Self.kindDefaultsKey),
+           let saved = WhiteNoiseKind(rawValue: raw) {
+            kind = saved
+        }
+    }
+
     func toggle() {
         isPlaying ? stop() : start()
+    }
+
+    /// 選一個音色：正在播同一種就停，否則切換後直接播。
+    func select(_ option: WhiteNoiseKind) {
+        if isPlaying && kind == option {
+            stop()
+            return
+        }
+
+        if isPlaying {
+            stop()
+        }
+
+        kind = option
+        UserDefaults.standard.set(option.rawValue, forKey: Self.kindDefaultsKey)
+        start()
     }
 
     func start() {
@@ -33,7 +101,7 @@ final class WhiteNoisePlayer: ObservableObject {
 
             guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100,
                                              channels: 1) else {
-                lastError = "無法建立音訊格式"
+                lastError = L10n.string("無法建立音訊格式")
                 return
             }
 
@@ -43,11 +111,15 @@ final class WhiteNoisePlayer: ObservableObject {
                 didConnect = true
             }
 
-            if buffer == nil {
-                buffer = makeNoiseBuffer(format: format)
+            let current = kind
+            if let cached = bufferCache[current] {
+                buffer = cached
+            } else {
+                buffer = makeBuffer(kind: current, format: format)
+                bufferCache[current] = buffer
             }
             guard let buffer else {
-                lastError = "無法產生白噪音緩衝"
+                lastError = L10n.string("無法產生音訊緩衝")
                 return
             }
 
@@ -63,7 +135,7 @@ final class WhiteNoisePlayer: ObservableObject {
             lastError = nil
         } catch {
             isPlaying = false
-            lastError = "白噪音播放失敗：\(error.localizedDescription)"
+            lastError = L10n.format("白噪音播放失敗：%@", "\(error.localizedDescription)")
             // 已經把 session 設成 active 才失敗時，要還原，否則會擋住其他 App 的播放。
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -95,21 +167,162 @@ final class WhiteNoisePlayer: ObservableObject {
         }
     }
 
-    private func makeNoiseBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
-        let frames = AVAudioFrameCount(44_100 * 2)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format,
-                                            frameCapacity: frames),
+    // MARK: - 合成
+
+    private func makeBuffer(kind: WhiteNoiseKind, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let samples = seamlessLoop(makeSamples(kind: kind), fadeSamples: 6_615) // 0.15 s
+        guard !samples.isEmpty,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format,
+                                            frameCapacity: AVAudioFrameCount(samples.count)),
               let channel = buffer.floatChannelData?[0] else { return nil }
 
-        buffer.frameLength = frames
-        var smoothed: Float = 0
-        for index in 0..<Int(frames) {
-            // Slight low-pass smoothing: less hiss than pure white noise.
-            let white = Float.random(in: -1...1)
-            smoothed = smoothed * 0.35 + white * 0.65
-            channel[index] = smoothed * 0.075
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        for index in 0..<samples.count {
+            channel[index] = samples[index]
         }
         return buffer
+    }
+
+    /// 8 秒、44.1 kHz 單聲道；所有低頻調變的頻率都取 1/8 Hz 的整數倍，接縫才不會有斷點。
+    private func makeSamples(kind: WhiteNoiseKind) -> [Float] {
+        let sampleRate: Double = 44_100
+        let seconds: Double = 8
+        let count = Int(sampleRate * seconds)
+        var out = [Float](repeating: 0, count: count)
+
+        switch kind {
+        case .white:
+            var smoothed: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                smoothed = smoothed * 0.35 + white * 0.65
+                out[index] = smoothed * 0.075
+            }
+
+        case .rain:
+            // 偏亮的高頻底噪 + 隨機雨滴
+            var smoothed: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                smoothed = smoothed * 0.2 + white * 0.8
+                out[index] = smoothed * 0.045
+            }
+            addDroplets(&out, sampleRate: sampleRate, perSecond: 70, gain: 0.10, tone: 1_200...3_200)
+
+        case .waves:
+            // 棕色噪聲 + 8 秒一個浪的包絡（剛好整數週期，接縫平滑）
+            var brown: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                brown = (brown + white * 0.02) * 0.995
+                let time = Double(index) / sampleRate
+                let swell = 0.30 + 0.70 * Float(pow(max(0, sin(2 * .pi * time / seconds)), 1.7))
+                out[index] = brown * 1.6 * swell
+            }
+
+        case .forest:
+            // 低頻風聲鋪底 + 鳥叫
+            var smoothed: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                smoothed = smoothed * 0.08 + white * 0.02
+                let time = Double(index) / sampleRate
+                let shimmer = 0.85 + 0.15 * Float(sin(2 * .pi * 3 * time / seconds))
+                out[index] = smoothed * 2.2 * shimmer
+            }
+            addChirps(&out, sampleRate: sampleRate, perLoop: 5)
+
+        case .stream:
+            // 中頻噪聲 + 快速起伏 + 水泡
+            var smoothed: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                smoothed = smoothed * 0.55 + white * 0.45
+                let time = Double(index) / sampleRate
+                let ripple = 0.85 + 0.15 * Float(sin(2 * .pi * 24 * time / seconds))
+                out[index] = smoothed * 0.06 * ripple
+            }
+            addDroplets(&out, sampleRate: sampleRate, perSecond: 22, gain: 0.06, tone: 700...1_800)
+
+        case .wind:
+            // 低通噪聲 + 兩個慢速 LFO
+            var smoothed: Float = 0
+            for index in 0..<count {
+                let white = Float.random(in: -1...1)
+                smoothed = smoothed * 0.05 + white * 0.012
+                let time = Double(index) / sampleRate
+                let lfo1 = Float(sin(2 * .pi * 1 * time / seconds))
+                let lfo2 = Float(sin(2 * .pi * 3 * time / seconds + 1.1))
+                let gust = 0.55 + 0.30 * lfo1 + 0.15 * lfo2
+                out[index] = smoothed * 3.4 * max(0.05, gust)
+            }
+        }
+
+        // 防止相加後爆音
+        for index in 0..<count {
+            out[index] = max(-0.9, min(0.9, out[index]))
+        }
+        return out
+    }
+
+    /// 隨機的短促「滴」聲（雨滴、水泡共用）。超出尾端的部分繞回開頭，接縫才不會斷。
+    private func addDroplets(_ out: inout [Float],
+                             sampleRate: Double,
+                             perSecond: Int,
+                             gain: Float,
+                             tone: ClosedRange<Float>) {
+        let count = out.count
+        let seconds = Double(count) / sampleRate
+        let total = max(1, Int(seconds) * perSecond)
+
+        for _ in 0..<total {
+            let start = Int.random(in: 0..<count)
+            let length = Int.random(in: 120...420)
+            let level = Float.random(in: (gain * 0.3)...gain)
+            let frequency = Float.random(in: tone)
+            let step = 2 * Float.pi * frequency / Float(sampleRate)
+            var phase: Float = 0
+
+            for offset in 0..<length {
+                let envelope = expf(-Float(offset) / (Float(length) * 0.32))
+                phase += step
+                out[(start + offset) % count] += sinf(phase) * envelope * level
+            }
+        }
+    }
+
+    /// 鳥叫：短促、頻率微微上揚的哨音。
+    private func addChirps(_ out: inout [Float], sampleRate: Double, perLoop: Int) {
+        let count = out.count
+
+        for _ in 0..<max(1, perLoop) {
+            let start = Int.random(in: 0..<count)
+            let length = Int.random(in: 2_600...6_000)
+            let base = Float.random(in: 2_200...3_600)
+            let level = Float.random(in: 0.02...0.05)
+            var phase: Float = 0
+
+            for offset in 0..<length {
+                let progress = Float(offset) / Float(length)
+                let envelope = sinf(Float.pi * progress) * (1 - progress * 0.5)
+                let frequency = base * (1 + 0.30 * sinf(6 * Float.pi * progress))
+                phase += 2 * Float.pi * frequency / Float(sampleRate)
+                out[(start + offset) % count] += sinf(phase) * envelope * level
+            }
+        }
+    }
+
+    /// 把尾巴的 fade 段交叉淡入開頭，然後剪掉尾巴 → 循環播放聽不出接縫。
+    private func seamlessLoop(_ samples: [Float], fadeSamples: Int) -> [Float] {
+        guard samples.count > fadeSamples * 2, fadeSamples > 0 else { return samples }
+        var out = samples
+        let count = samples.count
+
+        for index in 0..<fadeSamples {
+            let weight = Float(index) / Float(fadeSamples)
+            out[index] = samples[index] * weight + samples[count - fadeSamples + index] * (1 - weight)
+        }
+        return Array(out[0..<(count - fadeSamples)])
     }
 
     deinit {
