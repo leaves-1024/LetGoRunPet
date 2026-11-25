@@ -146,7 +146,25 @@ struct FocusView: View {
 
                 Spacer(minLength: 0)
 
-                Button(action: { noise.toggle() }) {
+                Menu {
+                    ForEach(WhiteNoiseKind.allCases) { option in
+                        Button {
+                            noise.select(option)
+                        } label: {
+                            Label(option.title,
+                                  systemImage: noise.kind == option ? "checkmark" : option.symbolName)
+                        }
+                    }
+
+                    if noise.isPlaying {
+                        Divider()
+                        Button(role: .destructive) {
+                            noise.stop()
+                        } label: {
+                            Label(L10n.string("停止播放"), systemImage: "stop.fill")
+                        }
+                    }
+                } label: {
                     Image(systemName: noise.isPlaying ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(Color.themeText.opacity(0.7))
@@ -155,7 +173,6 @@ struct FocusView: View {
                         .clipShape(Circle())
                         .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(noise.isPlaying ? "Turn off white noise" : "Turn on white noise")
             }
 
