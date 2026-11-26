@@ -31,6 +31,9 @@ struct MistakeEditorView: View {
     @State private var fullScreenMode: FullScreenMode?
     @State private var activeAlert: EditorAlert?
     @State private var showDiscardConfirm = false
+    /// 文字识别：`isRecognizing` 撑转圈，`ocrResult` 有值就弹结果面板。
+    @State private var isRecognizing = false
+    @State private var ocrResult: MistakeOCR.Result?
     /// 存檔中：避免連點「保存」建立兩筆（dismiss 是動畫後才生效）
     @State private var isSaving = false
 
@@ -120,24 +123,34 @@ struct MistakeEditorView: View {
                 )
             }
         }
+        .sheet(item: $ocrResult) { result in
+            MistakeOCRSheet(
+                result: result,
+                onFillTitle: { text in title = text },
+                onFillNote: { text in
+                    let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    note = trimmed.isEmpty ? text : trimmed + "\n" + text
+                }
+            )
+        }
         .alert(item: $activeAlert) { alert in
             if alert.showsSettingsAction {
                 return Alert(title: Text(alert.title),
                              message: Text(alert.message),
-                             primaryButton: .default(Text(L10n.string(L10n.string("去设置")))) { openAppSettings() },
-                             secondaryButton: .cancel(Text(L10n.string(L10n.string("取消")))))
+                             primaryButton: .default(Text(L10n.string("去设置"))) { openAppSettings() },
+                             secondaryButton: .cancel(Text(L10n.string("取消"))))
             }
             return Alert(title: Text(alert.title),
                          message: Text(alert.message),
-                         dismissButton: .default(Text(L10n.string(L10n.string("好")))))
+                         dismissButton: .default(Text(L10n.string("好"))))
         }
-        .confirmationDialog(L10n.string(L10n.string("放弃这次的修改？")),
+        .confirmationDialog(L10n.string("放弃这次的修改？"),
                             isPresented: $showDiscardConfirm,
                             titleVisibility: .visible) {
-            Button(L10n.string(L10n.string("放弃修改")), role: .destructive) { dismiss() }
-            Button(L10n.string(L10n.string("继续编辑")), role: .cancel) { }
+            Button(L10n.string("放弃修改"), role: .destructive) { dismiss() }
+            Button(L10n.string("继续编辑"), role: .cancel) { }
         } message: {
-            Text(L10n.string(L10n.string("关掉之后，这次填的题目、备注和标签都不会保存。")))
+            Text(L10n.string("关掉之后，这次填的题目、备注和标签都不会保存。"))
         }
         // 有未保存内容时，挡住下滑关闭，避免手滑丢数据。
         .interactiveDismissDisabled(hasUnsavedChanges)
@@ -147,7 +160,7 @@ struct MistakeEditorView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Button(L10n.string(L10n.string("取消"))) {
+            Button(L10n.string("取消")) {
                 attemptCancel()
             }
             .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -162,7 +175,7 @@ struct MistakeEditorView: View {
 
             Spacer()
 
-            Button(L10n.string(L10n.string("保存"))) {
+            Button(L10n.string("保存")) {
                 save()
             }
             .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -214,13 +227,15 @@ struct MistakeEditorView: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                ocrButton
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "photo.badge.plus")
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundColor(Color.themeGreen)
 
-                    Text(L10n.string(L10n.string("加一张错题照片")))
+                    Text(L10n.string("加一张错题照片"))
                         .font(.system(.footnote, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText.opacity(0.7))
 
@@ -252,12 +267,42 @@ struct MistakeEditorView: View {
                 HStack(spacing: 6) {
                     ProgressView()
                         .scaleEffect(0.7)
-                    Text(L10n.string(L10n.string("正在读取照片…")))
+                    Text(L10n.string("正在读取照片…"))
                         .font(.system(.caption, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.55))
                 }
             }
         }
+    }
+
+    /// 文字识别入口：只对有图的错题显示（没图没什么可认的）。
+    private var ocrButton: some View {
+        Button {
+            runOCR()
+        } label: {
+            HStack(spacing: 6) {
+                if isRecognizing {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                    Text(L10n.string("正在识别文字…"))
+                } else {
+                    Image(systemName: "text.viewfinder")
+                    Text(L10n.string("识别文字"))
+                }
+            }
+            .font(.system(.footnote, design: .rounded).weight(.bold))
+            .foregroundColor(Color.themeGreen)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .background(Color.themeCard)
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.themeBorder.opacity(0.4), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isRecognizing)
     }
 
     private var displayedImage: UIImage? {
@@ -276,7 +321,7 @@ struct MistakeEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             sectionHeader(L10n.string("题目"), subtitle: nil)
 
-            TextField(L10n.string(L10n.string("例如：定积分换元法这道题")), text: $title)
+            TextField(L10n.string("例如：定积分换元法这道题"), text: $title)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .padding(.horizontal, 12)
@@ -294,7 +339,7 @@ struct MistakeEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             sectionHeader(L10n.string("科目"), subtitle: nil)
 
-            TextField(L10n.string(L10n.string("科目（例如：数学）")), text: $subject)
+            TextField(L10n.string("科目（例如：数学）"), text: $subject)
                 .font(.system(.subheadline, design: .rounded))
                 .foregroundColor(Color.themeText)
                 .padding(.horizontal, 12)
@@ -339,7 +384,7 @@ struct MistakeEditorView: View {
             sectionHeader(L10n.string("标签"), subtitle: nil)
 
             HStack(spacing: 8) {
-                TextField(L10n.string(L10n.string("例如：极限、粗心、公式记录")), text: $tagInput)
+                TextField(L10n.string("例如：极限、粗心、公式记录"), text: $tagInput)
                     .font(.system(.subheadline, design: .rounded))
                     .foregroundColor(Color.themeText)
                     .submitLabel(.done)
@@ -407,7 +452,7 @@ struct MistakeEditorView: View {
 
             ZStack(alignment: .topLeading) {
                 if note.isEmpty {
-                    Text(L10n.string(L10n.string("写下错因、正确思路、容易再错的地方…")))
+                    Text(L10n.string("写下错因、正确思路、容易再错的地方…"))
                         .font(.system(.subheadline, design: .rounded))
                         .foregroundColor(Color.themeText.opacity(0.35))
                         .padding(.horizontal, 13)
@@ -439,7 +484,7 @@ struct MistakeEditorView: View {
                 .foregroundColor(Color.themeYellow)
                 .padding(.top, 1)
 
-            Text(L10n.string(L10n.string("同一张图里有多道题，可以分开存成多条；之后可以再做框选裁剪。")))
+            Text(L10n.string("同一张图里有多道题，可以分开存成多条；之后可以再做框选裁剪。"))
                 .font(.system(.caption2, design: .rounded))
                 .foregroundColor(Color.themeText.opacity(0.5))
                 .fixedSize(horizontal: false, vertical: true)
@@ -578,6 +623,23 @@ struct MistakeEditorView: View {
             fullScreenMode = .crop(image)
         } else {
             showAlert(L10n.string("还没有图片"), L10n.string("先选一张图片，再裁剪。"))
+        }
+    }
+
+    /// 识别当前图里的文字：认到就弹结果面板，认不到就说清楚，不要静默失败。
+    private func runOCR() {
+        guard let image = displayedImage, !isRecognizing else { return }
+        isRecognizing = true
+        MistakeOCR.recognize(image) { result in
+            isRecognizing = false
+            if result.isEmpty {
+                activeAlert = EditorAlert(
+                    title: L10n.string("识别文字"),
+                    message: L10n.string("没识别到文字，换一张更清楚的图，或者手动输入。")
+                )
+            } else {
+                ocrResult = result
+            }
         }
     }
 

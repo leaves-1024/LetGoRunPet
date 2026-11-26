@@ -647,6 +647,14 @@ enum L10n {
         "适合久坐": "Good for long stays",
         "近地铁": "Near the MTR",
         "可通宵": "Open late",
+        // 错题本「识别文字」（Vision，本地识别）
+        "识别文字": "Recognize text",
+        "正在识别文字…": "Reading text…",
+        "没识别到文字，换一张更清楚的图，或者手动输入。": "No text found — try a clearer photo, or type it in.",
+        "识别结果": "Recognized text",
+        "填入题目": "Use as title",
+        "填入备注": "Add to note",
+        "全部复制": "Copy all",
     ]
 
     private static let autoZhHans: [String: String] = [
@@ -1214,6 +1222,14 @@ enum L10n {
         "适合久坐": "适合久坐",
         "近地铁": "近地铁",
         "可通宵": "可通宵",
+        // 错题本「识别文字」
+        "识别文字": "识别文字",
+        "正在识别文字…": "正在识别文字…",
+        "没识别到文字，换一张更清楚的图，或者手动输入。": "没识别到文字，换一张更清楚的图，或者手动输入。",
+        "识别结果": "识别结果",
+        "填入题目": "填入题目",
+        "填入备注": "填入备注",
+        "全部复制": "全部复制",
     ]
 
     // MARK: - 科目名（資料用中文存，顯示時先翻譯）
