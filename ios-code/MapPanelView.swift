@@ -25,6 +25,8 @@ struct MapPanelView: View {
     @State private var noteTarget: MapPlace?
 
     let onSearch: () -> Void
+    /// 空态里「切到香港」用：把地图移回香港并重搜。
+    let onFocusHongKong: () -> Void
     let onSelect: (MapPlace) -> Void
     let onRoute: (MapPlace) -> Void
     let onLocate: () -> Void
@@ -241,7 +243,11 @@ struct MapPanelView: View {
         let selected = viewModel.filter == filter
 
         return Button {
+            guard viewModel.filter != filter else { return }
+            // 先清掉旧结果：否则新搜索被「搜索中」挡掉时，列表还是上一个类别的店，
+            // 看起来就像「自修室筛出了食肆」。
             viewModel.filter = filter
+            viewModel.clearResults()
             searchFieldFocused = false
             onSearch()
         } label: {
@@ -392,14 +398,23 @@ struct MapPanelView: View {
                              onSearch()
                          })
         } else if viewModel.hasSearched && viewModel.places.isEmpty {
-            MapStateView(systemName: "mappin.slash",
-                         title: L10n.string("没有找到地点"),
-                         message: L10n.string("试试扩大搜索范围，或换一个更具体的关键字。"),
-                         actionTitle: L10n.string("扩大到 10 km"),
-                         action: {
-                             viewModel.radiusKm = 10
-                             onSearch()
-                         })
+            if viewModel.isOutsideHongKong {
+                // 模拟器默认位置在 Cupertino，香港的店当然搜不到；直接给一键切回香港。
+                MapStateView(systemName: "location.slash",
+                             title: L10n.string("当前位置不在香港"),
+                             message: L10n.string("这个 App 的地点库在香港。模拟器默认位置在 Cupertino，点下面切回香港再搜。"),
+                             actionTitle: L10n.string("切到香港"),
+                             action: { onFocusHongKong() })
+            } else {
+                MapStateView(systemName: "mappin.slash",
+                             title: L10n.string("没有找到地点"),
+                             message: L10n.string("试试扩大搜索范围，或换一个更具体的关键字。"),
+                             actionTitle: L10n.string("扩大到 10 km"),
+                             action: {
+                                 viewModel.radiusKm = 10
+                                 onSearch()
+                             })
+            }
         } else if !viewModel.hasSearched {
             MapStateView(systemName: "map",
                          title: L10n.string("从附近开始"),

@@ -59,6 +59,8 @@
 		AC0000000000000000000032 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000032 /* BackupService.swift */; };
 		AC0000000000000000000037 /* MistakeOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000037 /* MistakeOCR.swift */; };
 		AC0000000000000000000038 /* DebugSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000038 /* DebugSelfTest.swift */; };
+		AC000000000000000000003C /* MapSearchCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000000000000000000003C /* MapSearchCache.swift */; };
+		AC0000000000000000000039 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000039 /* Sounds */; };
 		AC0000000000000000000033 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000033 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
@@ -120,6 +122,8 @@
 		AB0000000000000000000036 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		AB0000000000000000000037 /* MistakeOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeOCR.swift; sourceTree = "<group>"; };
 		AB0000000000000000000038 /* DebugSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSelfTest.swift; sourceTree = "<group>"; };
+		AB000000000000000000003C /* MapSearchCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSearchCache.swift; sourceTree = "<group>"; };
+		AB0000000000000000000039 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Sounds; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -141,6 +145,7 @@
 				3F280D483093210600F9B9C5 /* Products */,
 				AB0000000000000000000019 /* DefaultPet */,
 				AB000000000000000000001F /* Skins */,
+				AB0000000000000000000039 /* Sounds */,
 			);
 			sourceTree = "<group>";
 		};
@@ -190,6 +195,7 @@
 				AB0000000000000000000013 /* MistakeModels.swift */,
 				AB0000000000000000000037 /* MistakeOCR.swift */,
 				AB0000000000000000000038 /* DebugSelfTest.swift */,
+				AB000000000000000000003C /* MapSearchCache.swift */,
 				AB0000000000000000000005 /* MockData.swift */,
 				AB0000000000000000000006 /* PetView.swift */,
 				AB0000000000000000000014 /* PlaceDetailPanel.swift */,
@@ -291,6 +297,7 @@
 				AC0000000000000000000019 /* DefaultPet in Resources */,
 				AC000000000000000000001F /* Skins in Resources */,
 				AC0000000000000000000033 /* InfoPlist.strings in Resources */,
+				AC0000000000000000000039 /* Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -346,6 +353,7 @@
 				AC0000000000000000000032 /* BackupService.swift in Sources */,
 				AC0000000000000000000037 /* MistakeOCR.swift in Sources */,
 				AC0000000000000000000038 /* DebugSelfTest.swift in Sources */,
+				AC000000000000000000003C /* MapSearchCache.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,

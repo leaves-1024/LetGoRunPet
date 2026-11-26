@@ -53,13 +53,18 @@ struct PlaceSearchOutcome {
     let canLoadMore: Bool
 }
 
-enum MapSearchError: LocalizedError {
+enum MapSearchError: LocalizedError, Equatable {
     case allRequestsFailed
+    case rateLimited
 
     var errorDescription: String? {
         switch self {
         case .allRequestsFailed:
             return L10n.string("搜索失败，请检查网络后重试。")
+        case .rateLimited:
+            // Apple 的 GeoServices 有未公开限流（>50 次/分钟会回 GEOErrorDomain -3），
+            // 这时候说「检查网络」会误导用户。
+            return L10n.string("Apple 地圖暫時限流，請等一分鐘再試。")
         }
     }
 }
@@ -73,6 +78,38 @@ final class PlaceSearchService {
     /// Apple 对 MKLocalSearch 有未公开的限流：一次把 20+（「加载更多」时甚至 70+）个请求
     /// 全部并发发出去，失败率会明显上升，也费电。这里改成「一批一批」跑。
     private let maxConcurrentRequests = 5
+
+    /// Apple GeoServices 限流标记（GEOErrorDomain -3）：一次搜索里只要撞到，就把整次失败报成「限流」。
+    private let throttleLock = NSLock()
+    private var throttledFlag = false
+
+    var didThrottle: Bool {
+        throttleLock.lock()
+        defer { throttleLock.unlock() }
+        return throttledFlag
+    }
+
+    func markThrottled() {
+        throttleLock.lock()
+        throttledFlag = true
+        throttleLock.unlock()
+    }
+
+    func resetThrottleFlag() {
+        throttleLock.lock()
+        throttledFlag = false
+        throttleLock.unlock()
+    }
+
+    /// Apple 的限流错误：domain GEOErrorDomain / code -3，或者文案里带 Throttled / 50 requests。
+    static func isThrottled(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == "GEOErrorDomain" && nsError.code == -3 { return true }
+        // MapKit 自己也有一个「请求被限流」的码：MKErrorDomain 3 = loadingThrottled。
+        if nsError.domain == "MKErrorDomain" && nsError.code == 3 { return true }
+        let text = nsError.localizedDescription.lowercased()
+        return text.contains("throttl") || text.contains("more than 50 requests")
+    }
 
     private let batchQueue = DispatchQueue(label: "letgorunpet.map.search.batches")
     /// 所有可變狀態（世代）都由這個串行佇列保護，避免兩把鎖的鎖序問題。
@@ -225,6 +262,7 @@ final class PlaceSearchService {
         let lock = NSLock()
         var collected: [MapPlace] = []
         var failures = 0
+        var throttled = false
 
         for item in searches {
             group.enter()
@@ -235,7 +273,12 @@ final class PlaceSearchService {
                     lock.lock()
                     collected.append(contentsOf: places)
                     lock.unlock()
-                } else if error != nil || response == nil {
+                } else if let error = error {
+                    lock.lock()
+                    failures += 1
+                    if Self.isThrottled(error) { self?.markThrottled() }
+                    lock.unlock()
+                } else if response == nil {
                     lock.lock()
                     failures += 1
                     lock.unlock()
@@ -339,6 +382,7 @@ final class SearchCollector {
         defer { lock.unlock() }
         return failures
     }
+
 }
 
 private extension PlaceSearchService {
@@ -437,9 +481,11 @@ private extension PlaceSearchService {
                 let allPlaces = collector.places
 
                 if allPlaces.isEmpty && collector.failureCount == items.count {
-                    DispatchQueue.main.async {
-                        completion(.failure(MapSearchError.allRequestsFailed))
-                    }
+                    // 是被 Apple 限流还是真的连不上？前者要说清楚，不然用户只会一直重试。
+                    let throttled = self?.didThrottle ?? false
+                    self?.resetThrottleFlag()
+                    let error: MapSearchError = throttled ? .rateLimited : .allRequestsFailed
+                    DispatchQueue.main.async { completion(.failure(error)) }
                     return
                 }
 
@@ -502,15 +548,17 @@ private extension PlaceSearchService {
         let region = MKCoordinateRegion(center: center,
                                         latitudinalMeters: radius * 2,
                                         longitudinalMeters: radius * 2)
-        let latStep = region.span.latitudeDelta / 3.0
-        let lonStep = region.span.longitudeDelta / 3.0
+        // 2×2 而不是 3×3：Apple 限流是 50 次/分钟，而一次搜索还要乘类别数。
+        // 9 块 × 2 类 = 18 个请求，点三次就爆；4 块 × 2 类 = 8 个，宽裕很多。
+        let latStep = region.span.latitudeDelta / 2.0
+        let lonStep = region.span.longitudeDelta / 2.0
 
         var tiles: [PlaceSearchTile] = []
-        for row in -1...1 {
-            for column in -1...1 {
+        for row in [0, 1] {
+            for column in [0, 1] {
                 let tileCenter = CLLocationCoordinate2D(
-                    latitude: center.latitude + Double(row) * latStep,
-                    longitude: center.longitude + Double(column) * lonStep
+                    latitude: center.latitude + (Double(row) - 0.5) * latStep,
+                    longitude: center.longitude + (Double(column) - 0.5) * lonStep
                 )
                 tiles.append(PlaceSearchTile(center: tileCenter,
                                              radius: radius * 0.5,

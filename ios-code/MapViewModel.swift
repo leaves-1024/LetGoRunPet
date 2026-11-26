@@ -16,6 +16,43 @@ final class MapViewModel: ObservableObject {
     @Published private(set) var isLoadingMore = false
     @Published private(set) var hasSearched = false
     @Published private(set) var errorMessage: String?
+    /// Apple 地圖限流後的冷卻截止時間（nil = 正常）。
+    private var cooldownUntil: Date?
+    /// 上一次搜索的中心（用来判断是不是在香港范围外，例如模拟器默认在 Cupertino）。
+    private(set) var lastSearchCenter: CLLocationCoordinate2D?
+
+    /// 香港大致范围；超出这个框就认为「当前位置不在香港」。
+    static let hongKongBounds = (lat: 22.15...22.56, lon: 113.83...114.45)
+
+    var isOutsideHongKong: Bool {
+        guard let center = lastSearchCenter else { return false }
+        return !Self.hongKongBounds.lat.contains(center.latitude)
+            || !Self.hongKongBounds.lon.contains(center.longitude)
+    }
+
+    /// 搜索中被挡下的最后一次请求，结束后补跑（避免切换筛选后列表不更新）。
+    private var pendingCenter: CLLocationCoordinate2D?
+    /// 补跑 pending 搜索时绕过 1.5 秒 / 4 次每分钟的限速。
+    private var bypassRateLimit = false
+
+    /// 最近一分钟内的搜索时间点：硬性限制 2 次/分钟。
+    private var recentSearches: [Date] = []
+
+    /// 上一次真正发出搜索的时间：用来挡住连点。
+    private var lastSearchStartedAt: Date?
+    /// 上次成功的搜索结果（同一组条件 30 秒内直接复用，避免连点打爆 Apple 配额）。
+    private var cachedSignature: String?
+    private var cachedAt: Date?
+    private var cachedPlaces: [MapPlace] = []
+
+    private static func signature(center: CLLocationCoordinate2D,
+                                  radius: Double,
+                                  filter: MapPlaceFilter,
+                                  keyword: String) -> String {
+        String(format: "%.5f,%.5f,%.0f,%@,%@",
+               center.latitude, center.longitude, radius,
+               String(describing: filter), keyword.lowercased())
+    }
     @Published private(set) var canLoadMore = false
     @Published private(set) var searchCenter: CLLocationCoordinate2D?
 
@@ -40,10 +77,71 @@ final class MapViewModel: ObservableObject {
     // MARK: - 搜索
 
     func search(center: CLLocationCoordinate2D) {
+        // 一次搜索本来就有一批分块请求在跑；这时再点只会 cancel + 重发，请求数翻倍，
+        // 很快就会撞上 Apple 的 50 次/分钟限流。所以搜索中直接忽略新的点击。
+        if isSearching {
+            // 不直接丢掉用户的意图：记下最后一次，等当前搜索结束再补跑。
+            pendingCenter = center
+            return
+        }
+
+        // 两次搜索至少隔 1.5 秒；60 秒内最多 4 次（一次搜索约 8–10 个请求，4 次仍在 Apple
+        // 的 50 次/分钟以内）。缓存命中的搜索不计入这个预算。
+        if !bypassRateLimit, let last = lastSearchStartedAt, Date().timeIntervalSince(last) < 1.5 {
+            return
+        }
+
+        // 同一個範圍／篩選／關鍵字 30 秒內搜過就直接用快取：連點「重試」不會再發 20 個請求。
+        let signature = Self.signature(center: center, radius: radiusMeters,
+                                       filter: filter, keyword: keyword)
+        if signature == cachedSignature,
+           let cachedAt, Date().timeIntervalSince(cachedAt) < 30,
+           !cachedPlaces.isEmpty {
+            places = cachedPlaces
+            hasSearched = true
+            isSearching = false
+            errorMessage = nil
+            return
+        }
+
+        // 上次启动／更早搜过的结果：10 分钟内直接复用，不再发请求（离线也能看）。
+        if let diskCached = MapSearchCache.shared.places(for: signature) {
+            places = diskCached
+            cachedSignature = signature
+            cachedAt = Date()
+            cachedPlaces = diskCached
+            hasSearched = true
+            isSearching = false
+            errorMessage = nil
+            return
+        }
+
+        if !bypassRateLimit {
+            recentSearches = recentSearches.filter { Date().timeIntervalSince($0) < 60 }
+            if recentSearches.count >= 4 {
+                errorMessage = L10n.string("搜索太頻繁，請等一分鐘再試。")
+                return
+            }
+            recentSearches.append(Date())
+            lastSearchStartedAt = Date()
+        }
+
+        // 被 Apple 地圖限流之後有一分鐘冷卻期：這段時間不再發請求，只告訴用戶還要等多久。
+        if let until = cooldownUntil {
+            let remaining = Int(until.timeIntervalSinceNow.rounded(.up))
+            if remaining > 0 {
+                errorMessage = L10n.format("搜索太頻繁，請 %@ 秒後再試。", "\(remaining)")
+                return
+            }
+            cooldownUntil = nil
+        }
+
         let query = PlaceSearchQuery(center: center,
                                      radius: radiusMeters,
                                      filter: filter,
                                      keyword: keyword.trimmingCharacters(in: .whitespacesAndNewlines))
+
+        lastSearchCenter = center
 
         let token = UUID()
         searchToken = token
@@ -75,6 +173,11 @@ final class MapViewModel: ObservableObject {
 
             switch result {
             case .success(let outcome):
+                self.runPendingSearch()
+                self.cachedSignature = signature
+                self.cachedAt = Date()
+                self.cachedPlaces = outcome.places
+                MapSearchCache.shared.store(outcome.places, for: signature)
                 self.places = outcome.places
                 self.saturatedTiles = outcome.saturatedTiles
                 self.canLoadMore = outcome.canLoadMore
@@ -85,14 +188,35 @@ final class MapViewModel: ObservableObject {
                 }
 
             case .failure(let error):
+                self.runPendingSearch()
                 // 如果中心结果已经回来了，就保留它；只有完全没结果时才显示错误。
+                let throttled = (error as? MapSearchError) == .rateLimited
+                if throttled {
+                    // 限流时再打兜底搜索只会雪上加霜，先冷却一分钟。
+                    self.cooldownUntil = Date().addingTimeInterval(60)
+                }
                 if self.places.isEmpty {
                     self.errorMessage = error.localizedDescription
-                    self.runWholeHongKongFallback(for: query, token: token)
+                    if !throttled {
+                        self.runWholeHongKongFallback(for: query, token: token)
+                    }
                 }
                 self.canLoadMore = false
             }
         })
+    }
+
+    /// 补跑被挡下的那次搜索（不受限流间隔影响，因为它是用户最新的意图）。
+    private func runPendingSearch() {
+        guard let center = pendingCenter else { return }
+        pendingCenter = nil
+        // 延到这次 completion 处理完之后再跑，否则旧结果会把新结果盖掉。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            self.bypassRateLimit = true
+            self.search(center: center)
+            self.bypassRateLimit = false
+        }
     }
 
     /// 关键字搜索在本地区域没结果时的兜底：用香港全域再搜一次，只发 1–2 个请求。

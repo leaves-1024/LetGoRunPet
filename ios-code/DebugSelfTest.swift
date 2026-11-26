@@ -67,7 +67,7 @@ enum DebugSelfTest {
 
                 player.stop()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    print("SELFTEST-NOISE after-stop isPlaying=\(player.isPlaying) engine=\(player.debugEngineRunning)")
+                    print("SELFTEST-NOISE after-stop isPlaying=\(player.isPlaying) players=\(player.debugPlayerCount)")
                 }
             }
         }

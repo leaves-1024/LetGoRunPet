@@ -656,6 +656,20 @@ enum L10n {
         "填入备注": "Add to note",
         "全部复制": "Copy all",
         "休息": "Break",
+        "当前位置不在香港": "You're not in Hong Kong",
+        "这个 App 的地点库在香港。模拟器默认位置在 Cupertino，点下面切回香港再搜。": "This app's places are in Hong Kong. The simulator defaults to Cupertino — tap below to jump back to Hong Kong.",
+        "切到香港": "Jump to Hong Kong",
+        "搜索太頻繁，請等一分鐘再試。": "Too many searches — please wait a minute.",
+        "Apple 地圖暫時限流，請等一分鐘再試。": "Apple Maps is rate-limiting requests. Try again in a minute.",
+        "搜索太頻繁，請 %@ 秒後再試。": "Too many searches — try again in %@ s.",
+        "無法讀取音訊檔": "Can't load the audio file",
+        "開始": "Start",
+        "結束": "End",
+        "暫停": "Pause",
+        "繼續": "Resume",
+        "跳過": "Skip",
+        "專注時間": "Focus Time",
+        "休息時間": "Break Time",
     ]
 
     private static let autoZhHans: [String: String] = [
@@ -1232,6 +1246,20 @@ enum L10n {
         "填入备注": "填入备注",
         "全部复制": "全部复制",
         "休息": "休息",
+        "当前位置不在香港": "当前位置不在香港",
+        "这个 App 的地点库在香港。模拟器默认位置在 Cupertino，点下面切回香港再搜。": "这个 App 的地点库在香港。模拟器默认位置在 Cupertino，点下面切回香港再搜。",
+        "切到香港": "切到香港",
+        "搜索太頻繁，請等一分鐘再試。": "搜索太频繁，请等一分钟再试。",
+        "Apple 地圖暫時限流，請等一分鐘再試。": "Apple 地图暂时限流，请等一分钟再试。",
+        "搜索太頻繁，請 %@ 秒後再試。": "搜索太频繁，请 %@ 秒后再试。",
+        "無法讀取音訊檔": "无法读取音频文件",
+        "開始": "开始",
+        "結束": "结束",
+        "暫停": "暂停",
+        "繼續": "继续",
+        "跳過": "跳过",
+        "專注時間": "专注时间",
+        "休息時間": "休息时间",
     ]
 
     // MARK: - 科目名（資料用中文存，顯示時先翻譯）

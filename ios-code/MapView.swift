@@ -237,6 +237,9 @@ struct MapView: View {
                      onSearch: {
                          searchHere()
                      },
+                     onFocusHongKong: {
+                         focusedOnHongKong()
+                     },
                      onSelect: { place in
                          select(place)
                      },
@@ -437,6 +440,19 @@ struct MapView: View {
         }
     }
 
+    /// 空态「切到香港」：把镜头移回维港 + 重搜一次。
+    private func focusedOnHongKong() {
+        selectedDistrict = nil
+        withAnimation(.easeInOut(duration: 0.35)) {
+            region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 22.3193, longitude: 114.1694),
+                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+            )
+        }
+        hasCenteredOnUser = true
+        if hasActiveSearch { searchHere() }
+    }
+
     private func chooseDistrict(_ district: HKDistrict) {
         selectedDistrict = district
         selectedPlace = nil
@@ -457,6 +473,13 @@ struct MapView: View {
 
     private func centerOnUser() {
         if let coordinate = locationService.coordinate {
+            // 模拟器默认在 Cupertino；把人带到三藩市只会搜出一堆美国餐厅。
+            // App 的地点库在香港，所以定位不在香港时直接回香港，并告诉用户原因。
+            guard isInsideHongKong(coordinate) else {
+                focusedOnHongKong()
+                return
+            }
+
             selectedDistrict = nil
             hasCenteredOnUser = true
             centerMap(on: coordinate, span: 0.02)

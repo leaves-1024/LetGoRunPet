@@ -121,6 +121,18 @@ struct FocusView: View {
                     selectedMinutes = lastFocusMinutes
                 }
                 updateTime()
+                #if DEBUG
+                // 截图用：`-startBreak` 直接从「休息」模式打开
+                if ProcessInfo.processInfo.arguments.contains("-startBreak") {
+                    isBreak = true
+                    totalTime = TimeInterval(breakMinutes * 60)
+                    timeRemaining = totalTime
+                }
+                // 截图用：`-startRunning` 启动即开始跑倒计时（看控件隐藏后的样子）
+                if ProcessInfo.processInfo.arguments.contains("-startRunning") {
+                    toggleTimer()
+                }
+                #endif
                 isInitialized = true
             }
         }
@@ -177,7 +189,7 @@ struct FocusView: View {
     private var headerText: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Focus")
+                Text(L10n.string("專注"))
                     .font(.system(.largeTitle, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText)
 
@@ -213,7 +225,7 @@ struct FocusView: View {
                         .clipShape(Circle())
                         .overlay(Circle().stroke(Color.themeBorder, lineWidth: 1.5))
                 }
-                .accessibilityLabel(noise.isPlaying ? "Turn off white noise" : "Turn on white noise")
+                .accessibilityLabel(noise.isPlaying ? L10n.string("停止播放") : L10n.string("白噪音"))
             }
 
             Text(L10n.format("目標：%@ · 預計 %lld 分鐘", goal.title, selectedMinutes))
@@ -237,30 +249,66 @@ struct FocusView: View {
                 Text(formatTime(timeRemaining))
                     .font(.system(size: 52, weight: .bold, design: .rounded))
                     .foregroundColor(isBreak ? Color(red: 0.2, green: 0.4, blue: 0.6) : Color.themeText)
-                Text(isBreak ? "Break Time" : "Focus Time")
+                Text(isBreak ? L10n.string("休息時間") : L10n.string("專注時間"))
                     .font(.system(.footnote, design: .rounded))
                     .foregroundColor(Color.themeText.opacity(0.6))
             }
         }.frame(width: size, height: size)
     }
 
-    /// 未开始：显示专注时长；休息中：显示休息时长；计时中：两个都不显示。
+    /// 只有「还没开始」时才显示时长控件：先选这一轮是专注还是休息，再选长度。
+    /// 一旦开始（专注或休息都算），整块隐藏 —— 底部留给宠物跑动。
     @ViewBuilder
     private var durationArea: some View {
-        if isBreak {
-            breakLengthControl
-        } else if !isRunning && !isPaused {
-            controlsView
+        if !isRunning && !isPaused {
+            VStack(spacing: 10) {
+                modePicker
+
+                if isBreak {
+                    breakLengthControl
+                } else {
+                    controlsView
+                }
+            }
         }
     }
 
-    /// 休息时长：5 / 10 / 15 / 20 分钟，中途点会按新时长重新起算。
+    /// 开头选「专注 / 休息」：默认专注，选休息就按休息长度倒计时。
+    private var modePicker: some View {
+        HStack(spacing: 4) {
+            modeButton(L10n.string("專注"), isOn: !isBreak) { switchMode(toBreak: false) }
+            modeButton(L10n.string("休息"), isOn: isBreak) { switchMode(toBreak: true) }
+        }
+        .padding(4)
+        .background(Color.themeCard.opacity(0.55))
+        .clipShape(Capsule())
+    }
+
+    private func modeButton(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundColor(isOn ? .white : Color.themeText.opacity(0.65))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 7)
+                .background(isOn ? Color.themeGreen : Color.clear)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func switchMode(toBreak: Bool) {
+        guard !isRunning, !isPaused, isBreak != toBreak else { return }
+        isBreak = toBreak
+        if toBreak { sessionOpen = false }
+        totalTime = TimeInterval((toBreak ? breakMinutes : selectedMinutes) * 60)
+        timeRemaining = totalTime
+        settledOffset = 0
+    }
+
+    /// 休息时长：5 / 10 / 15 / 20 分钟，只在休息还没开始时可选。
     private var breakLengthControl: some View {
         HStack(spacing: 8) {
-            Text(L10n.string("休息"))
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundColor(Color.themeText.opacity(0.65))
-
             ForEach([5, 10, 15, 20], id: \.self) { minutes in
                 Button {
                     applyBreakLength(minutes)
@@ -327,7 +375,7 @@ struct FocusView: View {
                         .background(Color.themeBorder.opacity(0.5)).clipShape(Circle())
                 }
                 
-                Text("\(isBreak ? breakMinutes : selectedMinutes) Mins")
+                Text(L10n.format("%@ 分鐘", "\(isBreak ? breakMinutes : selectedMinutes)"))
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .foregroundColor(Color.themeText).frame(width: 80)
                 
@@ -355,20 +403,20 @@ struct FocusView: View {
             HStack(spacing: 16) {
                 if isRunning || isPaused {
                     Button(action: { toggleTimer() }) {
-                        Text(isPaused ? "Resume" : "Pause")
+                        Text(isPaused ? L10n.string("繼續") : L10n.string("暫停"))
                             .font(.system(.headline, design: .rounded).weight(.bold))
                             .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16)
                             .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).cornerRadius(20)
                     }
                 } else {
                     Button(action: { toggleTimer() }) {
-                        Text("Start").font(.system(.headline, design: .rounded).weight(.bold))
+                        Text(L10n.string("開始")).font(.system(.headline, design: .rounded).weight(.bold))
                             .foregroundColor(Color.themeCard).frame(maxWidth: .infinity).padding(.vertical, 16)
                             .background(Color.themeGreen).cornerRadius(20)
                     }
                 }
                 Button(action: { endTimer() }) {
-                    Text("End").font(.system(.headline, design: .rounded).weight(.bold))
+                    Text(L10n.string("結束")).font(.system(.headline, design: .rounded).weight(.bold))
                         .foregroundColor(Color.themeText).frame(maxWidth: .infinity).padding(.vertical, 16)
                         .background(Color.themeCard).cornerRadius(20)
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.themeBorder, lineWidth: 2))
@@ -377,7 +425,7 @@ struct FocusView: View {
 
             if isRunning || isPaused {
                 Button(action: { skipTimer() }) {
-                    Text("Skip")
+                    Text(L10n.string("跳過"))
                         .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundColor(Color.themeText.opacity(0.55))
                 }
