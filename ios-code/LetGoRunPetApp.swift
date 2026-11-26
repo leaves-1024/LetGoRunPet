@@ -68,6 +68,13 @@ struct RootView: View {
             .onAppear {
                 ThemeManager.shared.apply(appTheme)
             }
+            .onAppear {
+                // 通知权限：第一次启动就问一次（系统只会问一次）。
+                // CI / 截图 / 自检带启动参数时不弹，否则权限框会挡在截图上。
+                if !Self.isAutomationLaunch {
+                    LocalNotifier.shared.requestAuthorization()
+                }
+            }
             .onChange(of: appTheme) { newValue in
                 ThemeManager.shared.apply(newValue)
             }
@@ -84,6 +91,20 @@ struct RootView: View {
                 }
                 #endif
             }
+    }
+
+    /// 自动化启动（CI 截图、录屏、自检）时不要弹系统权限框。
+    static var isAutomationLaunch: Bool {
+        ProcessInfo.processInfo.arguments.contains { argument in
+            argument == "-autoTour"
+                || argument == "-exportFullPage"
+                || argument == "-ocrSelfTest"
+                || argument == "-noiseSelfTest"
+                || argument == "-notifSelfTest"
+                || argument.hasPrefix("-startTab")
+                || argument.hasPrefix("-force")
+                || argument.hasPrefix("-seed")
+        }
     }
 
     #if DEBUG

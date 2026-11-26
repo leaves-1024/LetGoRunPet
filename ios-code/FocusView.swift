@@ -59,9 +59,8 @@ struct FocusView: View {
                             VStack(spacing: 20) {
                                 headerText
                                 noiseControls
-                                controlsView
+                                durationArea
                                 actionButtonsView
-                                statsView
                             }.padding(.vertical, 20)
                         }.frame(width: geo.size.width * 0.45)
                     }.padding(.horizontal, 30)
@@ -72,9 +71,8 @@ struct FocusView: View {
                         Spacer()
                         clockView(size: 270)
                         Spacer()
-                        controlsView
+                        durationArea
                         actionButtonsView
-                        statsView
                     }.padding(.bottom, 28)
                 }
                 
@@ -246,63 +244,110 @@ struct FocusView: View {
         }.frame(width: size, height: size)
     }
 
-    /// 专注时长可选值（休息段是另一套）。
-    private var durationOptions: [Int] {
-        isBreak ? [5, 10, 15, 20, 30] : [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 90, 120]
-    }
-
-    private var currentDuration: Int {
-        isBreak ? breakMinutes : selectedMinutes
-    }
-
-    private func applyDuration(_ minutes: Int) {
+    /// 未开始：显示专注时长；休息中：显示休息时长；计时中：两个都不显示。
+    @ViewBuilder
+    private var durationArea: some View {
         if isBreak {
-            breakMinutes = minutes
-        } else {
-            selectedMinutes = minutes
-            lastFocusMinutes = minutes
+            breakLengthControl
+        } else if !isRunning && !isPaused {
+            controlsView
         }
-        updateTime()
+    }
+
+    /// 休息时长：5 / 10 / 15 / 20 分钟，中途点会按新时长重新起算。
+    private var breakLengthControl: some View {
+        HStack(spacing: 8) {
+            Text(L10n.string("休息"))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundColor(Color.themeText.opacity(0.65))
+
+            ForEach([5, 10, 15, 20], id: \.self) { minutes in
+                Button {
+                    applyBreakLength(minutes)
+                } label: {
+                    Text(L10n.format("%@ 分鐘", "\(minutes)"))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundColor(breakMinutes == minutes ? .white : Color.themeText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(breakMinutes == minutes ? Color.themeGreen : Color.white.opacity(0.55))
+                        .cornerRadius(13)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .background(Color(red: 0.96, green: 0.93, blue: 0.86))
+        .cornerRadius(24)
+    }
+
+    private func applyBreakLength(_ minutes: Int) {
+        breakMinutes = minutes
+        totalTime = TimeInterval(minutes * 60)
+        timeRemaining = totalTime
+        settledOffset = 0
+        if isRunning {
+            targetEndTime = Date().addingTimeInterval(timeRemaining)
+        }
     }
 
     private var controlsView: some View {
-        Menu {
-            ForEach(durationOptions, id: \.self) { minutes in
-                Button {
-                    applyDuration(minutes)
-                } label: {
-                    if minutes == currentDuration {
-                        Label(L10n.format("%@ 分鐘", "\(minutes)"), systemImage: "checkmark")
-                    } else {
-                        Text(L10n.format("%@ 分鐘", "\(minutes)"))
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ForEach([25, 45, 60], id: \.self) { min in
+                    Button(action: {
+                        selectedMinutes = min
+                        lastFocusMinutes = min
+                        updateTime()
+                    }) {
+                        Text("\(min)")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(selectedMinutes == min && !isBreak ? .white : Color.themeText)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .background(selectedMinutes == min && !isBreak ? Color.themeGreen : Color.white.opacity(0.5))
+                            .cornerRadius(15)
                     }
                 }
             }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "timer")
-                    .font(.system(size: 13, weight: .bold))
-
-                Text(L10n.format("%@ 分鐘", "\(currentDuration)"))
+            .padding(.bottom, 4)
+            
+            HStack(spacing: 20) {
+                Button(action: {
+                    if isBreak {
+                        if breakMinutes > 5 { breakMinutes -= 5; updateTime() }
+                    } else {
+                        if selectedMinutes > 5 { selectedMinutes -= 5; lastFocusMinutes = selectedMinutes; updateTime() }
+                    }
+                }) {
+                    Image(systemName: "minus").font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color.themeText)
+                        .frame(width: 36, height: 36)
+                        .background(Color.themeBorder.opacity(0.5)).clipShape(Circle())
+                }
+                
+                Text("\(isBreak ? breakMinutes : selectedMinutes) Mins")
                     .font(.system(.title3, design: .rounded).weight(.bold))
-
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color.themeText).frame(width: 80)
+                
+                Button(action: {
+                    if isBreak {
+                        if breakMinutes < 60 { breakMinutes += 5; updateTime() }
+                    } else {
+                        if selectedMinutes < 120 { selectedMinutes += 5; lastFocusMinutes = selectedMinutes; updateTime() }
+                    }
+                }) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
+                        .foregroundColor(isBreak ? .white : Color.themeCard)
+                        .frame(width: 36, height: 36)
+                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).clipShape(Circle())
+                }
             }
-            .foregroundColor(Color.themeText)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .background(Color.white.opacity(0.55))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color.themeBorder.opacity(0.5), lineWidth: 1))
         }
-        .accessibilityLabel(L10n.string("選擇專注時長"))
-        .padding(.vertical, 12)
-        .padding(.horizontal, 20)
-        .background(Color(red: 0.96, green: 0.93, blue: 0.86))
-        .cornerRadius(30)
-        .opacity(isRunning || isPaused ? 0.5 : 1.0)
-        .disabled(isRunning || isPaused)
+        .padding(.vertical, 12).padding(.horizontal, 20)
+        .background(Color(red: 0.96, green: 0.93, blue: 0.86)).cornerRadius(30)
+        .opacity(isRunning || isPaused ? 0.5 : 1.0).disabled(isRunning || isPaused)
     }
 
     private var actionButtonsView: some View {
@@ -340,18 +385,6 @@ struct FocusView: View {
         }.padding(.horizontal, 20)
     }
 
-    private var statsView: some View {
-        HStack(spacing: 12) {
-            Text(L10n.format("今日累計專注: %lld 分鐘", store.exp.todayRealMinutes))
-            Text("|").foregroundColor(Color.themeText.opacity(0.3))
-            // 用 ExpStore 的「同日去重目標完成數」當唯一口徑，
-            // 不要讀 Today 頁手動累加的 @AppStorage（跨日會殘留、也會和 ExpStore 對不上）。
-            Text(L10n.format("今日完成目標: %lld 個", store.exp.completedGoalCount(on: Date())))
-        }
-        .font(.system(size: 14, weight: .medium, design: .rounded))
-        .foregroundColor(Color.themeText.opacity(0.6)).padding(.bottom, 20)
-    }
-    
     private func toggleTimer() {
         if isRunning {
             // 先把當下剩餘秒數寫回 timeRemaining，再停掉 deadline；

@@ -655,7 +655,7 @@ enum L10n {
         "填入题目": "Use as title",
         "填入备注": "Add to note",
         "全部复制": "Copy all",
-        "選擇專注時長": "Choose focus length",
+        "休息": "Break",
     ]
 
     private static let autoZhHans: [String: String] = [
@@ -1231,7 +1231,7 @@ enum L10n {
         "填入题目": "填入题目",
         "填入备注": "填入备注",
         "全部复制": "全部复制",
-        "選擇專注時長": "选择专注时长",
+        "休息": "休息",
     ]
 
     // MARK: - 科目名（資料用中文存，顯示時先翻譯）
