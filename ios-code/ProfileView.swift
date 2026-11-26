@@ -99,8 +99,8 @@ struct ProfileView: View {
             } message: {
                 Text(importMessage)
             }
-            .alert("导出数据", isPresented: $showExportAlert) {
-                Button("好", role: .cancel) { }
+            .alert(L10n.string("导出数据"), isPresented: $showExportAlert) {
+                Button(L10n.string("好"), role: .cancel) { }
             } message: {
                 Text(exportMessage)
             }
@@ -493,7 +493,7 @@ struct ProfileView: View {
 
                 divider
 
-                row(icon: "square.and.arrow.down", title: "导入数据") {
+                row(icon: "square.and.arrow.down", title: L10n.string("导入数据")) {
                     showingImporter = true
                 }
 
@@ -569,7 +569,7 @@ struct ProfileView: View {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(exp.database) else {
-            exportMessage = "数据没能转成文件，导出失败。"
+            exportMessage = L10n.string("数据没能转成文件，导出失败。")
             showExportAlert = true
             return
         }
@@ -583,7 +583,7 @@ struct ProfileView: View {
             showShare = true
         } catch {
             exportedURL = nil
-            exportMessage = "写文件失败（可能是空间不够），这次没有导出成功。"
+            exportMessage = L10n.string("写文件失败（可能是空间不够），这次没有导出成功。")
             showExportAlert = true
         }
     }

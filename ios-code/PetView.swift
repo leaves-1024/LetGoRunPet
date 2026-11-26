@@ -1048,7 +1048,7 @@ struct PetCustomizeSheet: View {
                     .padding(20)
                 }
             }
-            .navigationTitle(record?.name ?? "自定义皮肤")
+            .navigationTitle(record?.name ?? L10n.string("自定义皮肤"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

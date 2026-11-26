@@ -262,7 +262,7 @@ struct BackupView: View {
     }
 
     private var latestText: String {
-        guard let latest = backups.latest else { return "还没有备份" }
+        guard let latest = backups.latest else { return L10n.string("还没有备份") }
         return L10n.format("最近一次：%@ · %@", "\(dateText(latest.createdAt))", "\(latest.sizeText)")
     }
 

@@ -68,8 +68,8 @@ enum MapPanelMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .nearby: return "附近"
-        case .favourites: return "收藏"
+        case .nearby: return L10n.string("附近")
+        case .favourites: return L10n.string("收藏")
         }
     }
 
@@ -292,7 +292,7 @@ struct MapView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "map.fill")
-                Text(selectedDistrict?.name ?? "全球")
+                Text(selectedDistrict?.name ?? L10n.string("全球"))
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .bold))
             }
@@ -314,7 +314,9 @@ struct MapView: View {
         HStack(spacing: 6) {
             ProgressView()
                 .scaleEffect(0.7)
-            Text(viewModel.places.isEmpty ? "搜索中" : "已找到 \(viewModel.places.count) 个")
+            Text(viewModel.places.isEmpty
+                 ? L10n.string("搜索中")
+                 : L10n.format("已找到 %@ 个", "\(viewModel.places.count)"))
                 .font(.system(.caption, design: .rounded).weight(.semibold))
                 .foregroundColor(Color.themeText)
         }

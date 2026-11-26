@@ -196,7 +196,7 @@ struct PlaceNoteEditor: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 9, weight: .bold))
                 }
-                Text(tag)
+                Text(L10n.string(tag))
                     .lineLimit(1)
             }
             .font(.system(.caption, design: .rounded).weight(.semibold))

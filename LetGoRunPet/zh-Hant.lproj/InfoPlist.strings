@@ -1,0 +1,3 @@
+/* 系統權限彈窗文案。跟隨系統語言，不受 App 內「語言」設定影響。 */
+"NSCameraUsageDescription" = "拍下錯題照片，方便之後複習；照片只保存在這台手機上";
+"NSLocationWhenInUseUsageDescription" = "需要您的位置來顯示附近的專注地點";

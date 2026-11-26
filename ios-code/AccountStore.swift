@@ -36,7 +36,7 @@ struct LocalProfile: Codable, Equatable {
         let trimmed = username.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { return trimmed }
         if let name = google?.name, !name.isEmpty { return name }
-        return "未命名"
+        return L10n.string("未命名")
     }
 }
 

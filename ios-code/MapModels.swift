@@ -426,10 +426,12 @@ enum MapFormat {
         }
         let hours = minutes / 60
         let remainder = minutes % 60
-        return remainder == 0 ? "\(hours) 小时" : "\(hours) 小时 \(remainder) 分钟"
+        return remainder == 0
+            ? L10n.format("%@ 小时", "\(hours)")
+            : L10n.format("%@ 小时 %@ 分钟", "\(hours)", "\(remainder)")
     }
 
     static func count(_ count: Int) -> String {
-        "\(count) 个"
+        L10n.format("%@ 个", "\(count)")
     }
 }

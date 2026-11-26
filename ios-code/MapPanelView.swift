@@ -387,7 +387,7 @@ struct MapPanelView: View {
             MapStateView(systemName: "exclamationmark.triangle",
                          title: L10n.string("搜索没有完成"),
                          message: error,
-                         actionTitle: "重试",
+                         actionTitle: L10n.string("重试"),
                          action: {
                              onSearch()
                          })
@@ -511,7 +511,7 @@ struct MapPanelView: View {
                         .font(.system(size: 14, weight: .semibold))
                 }
 
-                Text(viewModel.isLoadingMore ? L10n.string("正在加载…") : "加载更多")
+                Text(viewModel.isLoadingMore ? L10n.string("正在加载…") : L10n.string("加载更多"))
                     .font(.system(.footnote, design: .rounded).weight(.bold))
             }
             .foregroundColor(Color.themeGreen)
