@@ -442,4 +442,35 @@ final class WhiteNoisePlayer: ObservableObject {
             engine.stop()
         }
     }
+
+    #if DEBUG
+    /// `-noiseSelfTest` 用：把「引擎跑没跑、有没有真的排上非静音样本」一次讲清楚。
+    /// 听感要人耳判断；这里只能证明信号链是通的、缓冲不是静音。
+    var debugEngineRunning: Bool { engine.isRunning }
+
+    var debugReport: String {
+        var rms: Float = 0
+        var peak: Float = 0
+        var frames = -1
+        if let buffer {
+            frames = Int(buffer.frameLength)
+            if let channel = buffer.floatChannelData?[0] {
+                var sum: Float = 0
+                for index in 0..<frames {
+                    let value = channel[index]
+                    sum += value * value
+                    peak = max(peak, abs(value))
+                }
+                rms = frames > 0 ? sqrtf(sum / Float(frames)) : 0
+            }
+        }
+        return "isPlaying=\(isPlaying) engine=\(engine.isRunning) node=\(player.isPlaying) "
+            + "frames=\(frames) rms=\(String(format: "%.4f", rms)) "
+            + "peak=\(String(format: "%.3f", peak)) "
+            + "peak-dBFS=\(String(format: "%.1f", 20 * log10(max(peak, 0.000001)))) "
+            + "volume=\(String(format: "%.2f", player.volume)) "
+            + "session=\(AVAudioSession.sharedInstance().category.rawValue) "
+            + "error=\(lastError ?? "none")"
+    }
+    #endif
 }

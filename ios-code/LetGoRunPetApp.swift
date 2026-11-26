@@ -37,6 +37,9 @@ struct LetGoRunPetApp: App {
             }
             UserDefaults.standard.set(id, forKey: "selectedSkinID")
         }
+        // 命令行自检：`-ocrSelfTest` / `-noiseSelfTest` / `-notifSelfTest`
+        // 见 DebugSelfTest.swift，结果用 `xcrun simctl launch --console-pty` 看。
+        DebugSelfTest.runIfRequested()
         #endif
     }
 
@@ -157,7 +160,7 @@ final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// 每天固定時間提醒；重複呼叫會覆蓋舊的。
-    func scheduleDailyReminder(hour: Int, minute: Int) {
+    func scheduleDailyReminder(hour: Int, minute: Int, completion: ((Error?) -> Void)? = nil) {
         center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
         guard hour >= 0, hour < 24, minute >= 0, minute < 60 else { return }
 
@@ -173,7 +176,10 @@ final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
         center.add(UNNotificationRequest(identifier: Self.reminderID,
                                          content: content,
-                                         trigger: trigger))
+                                         trigger: trigger)) { error in
+            // 没授权时 add 会报错，但以前是静默丢掉；留个回调给自检和排查用。
+            DispatchQueue.main.async { completion?(error) }
+        }
     }
 
     func cancelDailyReminder() {

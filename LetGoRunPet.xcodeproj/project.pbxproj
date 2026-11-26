@@ -58,6 +58,7 @@
 		AC0000000000000000000031 /* PageSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000031 /* PageSnapshot.swift */; };
 		AC0000000000000000000032 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000032 /* BackupService.swift */; };
 		AC0000000000000000000037 /* MistakeOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000037 /* MistakeOCR.swift */; };
+		AC0000000000000000000038 /* DebugSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000038 /* DebugSelfTest.swift */; };
 		AC0000000000000000000033 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000033 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
@@ -118,6 +119,7 @@
 		AB0000000000000000000035 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		AB0000000000000000000036 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		AB0000000000000000000037 /* MistakeOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeOCR.swift; sourceTree = "<group>"; };
+		AB0000000000000000000038 /* DebugSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSelfTest.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -187,6 +189,7 @@
 				AB0000000000000000000012 /* MistakeEditorView.swift */,
 				AB0000000000000000000013 /* MistakeModels.swift */,
 				AB0000000000000000000037 /* MistakeOCR.swift */,
+				AB0000000000000000000038 /* DebugSelfTest.swift */,
 				AB0000000000000000000005 /* MockData.swift */,
 				AB0000000000000000000006 /* PetView.swift */,
 				AB0000000000000000000014 /* PlaceDetailPanel.swift */,
@@ -342,6 +345,7 @@
 				AC0000000000000000000031 /* PageSnapshot.swift in Sources */,
 				AC0000000000000000000032 /* BackupService.swift in Sources */,
 				AC0000000000000000000037 /* MistakeOCR.swift in Sources */,
+				AC0000000000000000000038 /* DebugSelfTest.swift in Sources */,
 				AC000000000000000000001A /* SkinCatalog.swift in Sources */,
 				AC000000000000000000001B /* SkinCharacter.swift in Sources */,
 				AC000000000000000000001C /* SkinPickerView.swift in Sources */,
