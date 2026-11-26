@@ -10,6 +10,8 @@ import SwiftUI
 import PhotosUI
 import UIKit
 import AVFoundation
+import CoreTransferable
+import UniformTypeIdentifiers
 
 struct MistakeEditorView: View {
     @Environment(\.dismiss) private var dismiss
@@ -648,10 +650,41 @@ struct MistakeEditorView: View {
         isLoadingPhoto = true
 
         Task {
-            let data = try? await item.loadTransferable(type: Data.self)
+            // iOS 16 上 `loadTransferable(type: Data.self)` 对 HEIC / iCloud 图经常直接返回 nil
+            // （模拟器自带的 IMG_0006.HEIC 就能复现），所以先用 FileRepresentation 拷文件出来读，
+            // 不行再退回 Data。
+            var image: UIImage?
+            var firstError: Error?
+
+            do {
+                if let file = try await item.loadTransferable(type: PhotoFileTransfer.self) {
+                    let data = try Data(contentsOf: file.url)
+                    image = UIImage(data: data)
+                    try? FileManager.default.removeItem(at: file.url)
+                }
+            } catch {
+                firstError = error
+            }
+
+            if image == nil {
+                do {
+                    if let data = try await item.loadTransferable(type: Data.self) {
+                        image = UIImage(data: data)
+                    }
+                } catch {
+                    firstError = firstError ?? error
+                }
+            }
+
+            #if DEBUG
+            if image == nil {
+                print("PHOTO-LOAD failed types=\(item.supportedContentTypes.map { $0.identifier }) error=\(firstError.map { "\($0)" } ?? "nil")")
+            }
+            #endif
+
             await MainActor.run {
                 isLoadingPhoto = false
-                if let data = data, let image = UIImage(data: data) {
+                if let image = image {
                     newImage = image
                     removeExistingImage = false
                 } else {
@@ -703,6 +736,26 @@ struct MistakeEditorView: View {
             RoundedRectangle(cornerRadius: 9)
                 .stroke(Color.themeBorder.opacity(0.45), lineWidth: 1)
         )
+    }
+}
+
+// MARK: - 从相册取图
+
+/// PhotosPicker 的取图通道：先把原图文件拷到临时目录再读，避开 `loadTransferable(Data.self)` 返 nil 的老问题。
+struct PhotoFileTransfer: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .image) { item in
+            SentTransferredFile(item.url)
+        } importing: { received in
+            let copy = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathExtension(received.file.pathExtension)
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PhotoFileTransfer(url: copy)
+        }
     }
 }
 
