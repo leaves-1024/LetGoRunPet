@@ -53,12 +53,22 @@ enum DebugSelfTest {
 
     private static func runNoise() {
         let player = WhiteNoisePlayer()
-        player.start()
+
+        // 先叠两层（雨 + 海浪），验证多路混音
+        player.toggle(.rain)
+        player.toggle(.waves)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            print("SELFTEST-NOISE \(player.debugReport)")
-            player.stop()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                print("SELFTEST-NOISE after-stop isPlaying=\(player.isPlaying) engine=\(player.debugEngineRunning)")
+            print("SELFTEST-NOISE multi \(player.debugReport)")
+
+            // 再关掉一层，剩一层继续播
+            player.toggle(.waves)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                print("SELFTEST-NOISE single \(player.debugReport)")
+
+                player.stop()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    print("SELFTEST-NOISE after-stop isPlaying=\(player.isPlaying) engine=\(player.debugEngineRunning)")
+                }
             }
         }
     }

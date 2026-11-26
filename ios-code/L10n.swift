@@ -109,7 +109,7 @@ enum L10n {
         "%@ 優先": "%@ priority",
         "%@ 公里": "%@ km",
         "%@ 分鐘": "%@ min",
-        "%@ 分钟": "minuts",
+        "%@ 分钟": "%@ min",
         "%@ 分钟 · 待完成": "%@ min · to do",
         "%@ 条 · 待复习 %@ 条": "%@ items · %@ due",
         "%@ 点最常专注 · 占 %@%": "%@ is when you focus most · %@% of total",
@@ -655,6 +655,7 @@ enum L10n {
         "填入题目": "Use as title",
         "填入备注": "Add to note",
         "全部复制": "Copy all",
+        "選擇專注時長": "Choose focus length",
     ]
 
     private static let autoZhHans: [String: String] = [
@@ -1230,6 +1231,7 @@ enum L10n {
         "填入题目": "填入题目",
         "填入备注": "填入备注",
         "全部复制": "全部复制",
+        "選擇專注時長": "选择专注时长",
     ]
 
     // MARK: - 科目名（資料用中文存，顯示時先翻譯）

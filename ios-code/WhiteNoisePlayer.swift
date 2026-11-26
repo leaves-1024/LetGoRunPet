@@ -48,17 +48,16 @@ enum WhiteNoiseKind: String, CaseIterable, Identifiable {
 
 final class WhiteNoisePlayer: ObservableObject {
     @Published private(set) var isPlaying = false
-    /// 目前選的音色（會被記住，下次進頁面沿用）。
-    @Published private(set) var kind: WhiteNoiseKind = .white
+    /// 正在同时播的音色。白噪音、雨声、海浪……可以叠着一起播。
+    @Published private(set) var activeKinds: Set<WhiteNoiseKind> = []
     /// 播放失敗時給 UI 看的訊息（不要靜默吞掉，否則使用者只看到按鈕沒反應）。
     @Published private(set) var lastError: String?
 
-    /// 音量（0…1），會被記住。
+    /// 音量（0…1），會被記住。多層一起播時是總音量。
     @Published private(set) var volume: Float = 0.8
     /// 睡眠定時：nil = 不自動停止。
     @Published private(set) var sleepTimerMinutes: Int?
 
-    private static let kindDefaultsKey = "whiteNoiseKind"
     private static let volumeDefaultsKey = "whiteNoiseVolume"
     private static let fadeInterval: TimeInterval = 0.05
     private static let fadeDuration: TimeInterval = 1.2
@@ -68,23 +67,30 @@ final class WhiteNoisePlayer: ObservableObject {
     private var isFadingOut = false
 
     private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
-    private var buffer: AVAudioPCMBuffer?
-    private var didConnect = false
+    private let format: AVAudioFormat?
+    /// 一种音色一个播放节点，各自循环，混音器把它们叠起来。
+    private var nodes: [WhiteNoiseKind: AVAudioPlayerNode] = [:]
     private var interruptionObserver: NSObjectProtocol?
 
     /// 每種音色只合成一次，切回來不用重算（合成一次約 8 秒樣本）。
     private var bufferCache: [WhiteNoiseKind: AVAudioPCMBuffer] = [:]
 
     init() {
-        if let raw = UserDefaults.standard.string(forKey: Self.kindDefaultsKey),
-           let saved = WhiteNoiseKind(rawValue: raw) {
-            kind = saved
-        }
-        let savedVolume = UserDefaults.standard.object(forKey: Self.volumeDefaultsKey) as? Double
-        if let savedVolume {
+        format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
+        if let savedVolume = UserDefaults.standard.object(forKey: Self.volumeDefaultsKey) as? Double {
             volume = Float(min(1, max(0, savedVolume)))
         }
+        engine.mainMixerNode.outputVolume = volume
+    }
+
+    // MARK: - 查詢
+
+    func isActive(_ kind: WhiteNoiseKind) -> Bool {
+        activeKinds.contains(kind)
+    }
+
+    var activeTitles: [String] {
+        WhiteNoiseKind.allCases.filter { activeKinds.contains($0) }.map { $0.title }
     }
 
     // MARK: - 音量 / 定時
@@ -94,7 +100,7 @@ final class WhiteNoisePlayer: ObservableObject {
         volume = clamped
         UserDefaults.standard.set(Double(clamped), forKey: Self.volumeDefaultsKey)
         if fadeTimer == nil && !isFadingOut {
-            player.volume = clamped
+            engine.mainMixerNode.outputVolume = clamped
         }
     }
 
@@ -123,91 +129,58 @@ final class WhiteNoisePlayer: ObservableObject {
         return L10n.format("%lld 分鐘後停止", minutes)
     }
 
-    private func fadeIn() {
-        fadeTimer?.invalidate()
-        player.volume = 0
-        let steps = max(1, Int(Self.fadeDuration / Self.fadeInterval))
-        var step = 0
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
-            step += 1
-            let progress = Float(min(1, Double(step) / Double(steps)))
-            self.player.volume = self.volume * progress
-            if step >= steps {
-                timer.invalidate()
-                self.fadeTimer = nil
-                self.player.volume = self.volume
-            }
-        }
+    // MARK: - 播放
+
+    /// 点一下「播 / 不播」这一层。
+    func toggle(_ kind: WhiteNoiseKind) {
+        isActive(kind) ? remove(kind) : add(kind)
     }
 
-    private func fadeOut(then finish: @escaping () -> Void) {
-        guard isPlaying, !isFadingOut else { finish(); return }
-        isFadingOut = true
-        fadeTimer?.invalidate()
-        let start = player.volume
-        let steps = max(1, Int((Self.fadeDuration * 0.8) / Self.fadeInterval))
-        var step = 0
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
-            step += 1
-            let progress = Float(min(1, Double(step) / Double(steps)))
-            self.player.volume = start * (1 - progress)
-            if step >= steps {
-                timer.invalidate()
-                self.fadeTimer = nil
-                self.isFadingOut = false
-                finish()
-            }
-        }
+    /// 没在播就开一层白噪音（自检和旧调用方用）。
+    func start() {
+        if activeKinds.isEmpty { add(.white) }
     }
 
-    func toggle() {
-        isPlaying ? stop() : start()
+    func stop() {
+        guard isPlaying else { return }
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        sleepTimerMinutes = nil
+        fadeOutAll()
     }
 
-    /// 選一個音色：正在播同一種就停，否則切換後直接播。
-    func select(_ option: WhiteNoiseKind) {
-        if isPlaying && kind == option {
-            stop()
+    func stopAll() {
+        stop()
+    }
+
+    private func add(_ kind: WhiteNoiseKind) {
+        guard let format else {
+            lastError = L10n.string("無法建立音訊格式")
             return
         }
-
-        if isPlaying {
-            stop()
-        }
-
-        kind = option
-        UserDefaults.standard.set(option.rawValue, forKey: Self.kindDefaultsKey)
-        start()
-    }
-
-    func start() {
-        guard !isPlaying else { return }
 
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
 
-            guard let format = AVAudioFormat(standardFormatWithSampleRate: 44_100,
-                                             channels: 1) else {
-                lastError = L10n.string("無法建立音訊格式")
-                return
+            let node: AVAudioPlayerNode
+            if let existing = nodes[kind] {
+                node = existing
+            } else {
+                let created = AVAudioPlayerNode()
+                engine.attach(created)
+                engine.connect(created, to: engine.mainMixerNode, format: format)
+                nodes[kind] = created
+                node = created
             }
 
-            if !didConnect {
-                engine.attach(player)
-                engine.connect(player, to: engine.mainMixerNode, format: format)
-                didConnect = true
-            }
-
-            let current = kind
-            if let cached = bufferCache[current] {
+            let buffer: AVAudioPCMBuffer?
+            if let cached = bufferCache[kind] {
                 buffer = cached
             } else {
-                buffer = makeBuffer(kind: current, format: format)
-                bufferCache[current] = buffer
+                buffer = makeBuffer(kind: kind, format: format)
+                bufferCache[kind] = buffer
             }
             guard let buffer else {
                 lastError = L10n.string("無法產生音訊緩衝")
@@ -220,27 +193,91 @@ final class WhiteNoisePlayer: ObservableObject {
             }
 
             observeInterruption()
-            player.scheduleBuffer(buffer, at: nil, options: .loops)
-            player.volume = 0
-            player.play()
+            node.scheduleBuffer(buffer, at: nil, options: .loops)
+            node.volume = 1
+            node.play()
+
+            activeKinds.insert(kind)
+            applyLayerGain()
             isPlaying = true
             lastError = nil
-            fadeIn()
+            fade(to: volume)
         } catch {
-            isPlaying = false
             lastError = L10n.format("白噪音播放失敗：%@", "\(error.localizedDescription)")
             // 已經把 session 設成 active 才失敗時，要還原，否則會擋住其他 App 的播放。
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
-    func stop() {
-        guard isPlaying else { return }
-        sleepTimer?.invalidate()
-        sleepTimer = nil
-        sleepTimerMinutes = nil
-        fadeOut { [weak self] in
-            self?.stopImmediately()
+    /// 关掉其中一层：先 0.2 秒淡出再停，避免「啪」一声。
+    private func remove(_ kind: WhiteNoiseKind) {
+        guard let node = nodes[kind] else {
+            activeKinds.remove(kind)
+            return
+        }
+        activeKinds.remove(kind)
+        applyLayerGain()
+        let base = node.volume
+        for step in 1...4 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(step)) {
+                node.volume = base * Float(4 - step) / 4
+                if step == 4 { node.stop() }
+            }
+        }
+        if activeKinds.isEmpty {
+            // 最后一层关掉了：把引擎和 session 一起收掉。
+            fadeOutAll()
+        }
+    }
+
+    /// 每多叠一层，单层就压一点，避免几层加起来爆掉（削波会变刺耳）。
+    /// 用 1/√n：两层各 0.71，六层各 0.41，听起来总响度差不多。
+    private func applyLayerGain() {
+        let gain = 1 / sqrtf(Float(max(1, activeKinds.count)))
+        for (kind, node) in nodes where activeKinds.contains(kind) {
+            node.volume = gain
+        }
+    }
+
+    private func fade(to target: Float) {
+        fadeTimer?.invalidate()
+        engine.mainMixerNode.outputVolume = 0
+        let steps = max(1, Int(Self.fadeDuration / Self.fadeInterval))
+        var step = 0
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            step += 1
+            let progress = Float(min(1, Double(step) / Double(steps)))
+            self.engine.mainMixerNode.outputVolume = target * progress
+            if step >= steps {
+                timer.invalidate()
+                self.fadeTimer = nil
+                self.engine.mainMixerNode.outputVolume = target
+            }
+        }
+    }
+
+    private func fadeOutAll() {
+        guard isPlaying, !isFadingOut else {
+            stopImmediately()
+            return
+        }
+        isFadingOut = true
+        fadeTimer?.invalidate()
+        let start = engine.mainMixerNode.outputVolume
+        let steps = max(1, Int((Self.fadeDuration * 0.8) / Self.fadeInterval))
+        var step = 0
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: Self.fadeInterval, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            step += 1
+            let progress = Float(min(1, Double(step) / Double(steps)))
+            self.engine.mainMixerNode.outputVolume = start * (1 - progress)
+            if step >= steps {
+                timer.invalidate()
+                self.fadeTimer = nil
+                self.isFadingOut = false
+                self.stopImmediately()
+            }
         }
     }
 
@@ -248,11 +285,13 @@ final class WhiteNoisePlayer: ObservableObject {
         fadeTimer?.invalidate()
         fadeTimer = nil
         isFadingOut = false
-        player.stop()
+        for node in nodes.values { node.stop() }
         if engine.isRunning {
             engine.stop()
         }
+        engine.mainMixerNode.outputVolume = volume
         isPlaying = false
+        activeKinds.removeAll()
         try? AVAudioSession.sharedInstance().setActive(false,
                                                       options: .notifyOthersOnDeactivation)
     }
@@ -269,7 +308,7 @@ final class WhiteNoisePlayer: ObservableObject {
             guard let self else { return }
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
-            self.stop()
+            self.stopImmediately()
         }
     }
 
@@ -437,10 +476,8 @@ final class WhiteNoisePlayer: ObservableObject {
         if let interruptionObserver = interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
         }
-        if didConnect {
-            player.stop()
-            engine.stop()
-        }
+        for node in nodes.values { node.stop() }
+        if engine.isRunning { engine.stop() }
     }
 
     #if DEBUG
@@ -449,26 +486,32 @@ final class WhiteNoisePlayer: ObservableObject {
     var debugEngineRunning: Bool { engine.isRunning }
 
     var debugReport: String {
+        var frames = 0
         var rms: Float = 0
         var peak: Float = 0
-        var frames = -1
-        if let buffer {
+        if let buffer = activeKinds.compactMap({ bufferCache[$0] }).first,
+           let channel = buffer.floatChannelData?[0] {
             frames = Int(buffer.frameLength)
-            if let channel = buffer.floatChannelData?[0] {
-                var sum: Float = 0
-                for index in 0..<frames {
-                    let value = channel[index]
-                    sum += value * value
-                    peak = max(peak, abs(value))
-                }
-                rms = frames > 0 ? sqrtf(sum / Float(frames)) : 0
+            var sum: Float = 0
+            for index in 0..<frames {
+                let value = channel[index]
+                sum += value * value
+                peak = max(peak, abs(value))
             }
+            rms = frames > 0 ? sqrtf(sum / Float(frames)) : 0
         }
-        return "isPlaying=\(isPlaying) engine=\(engine.isRunning) node=\(player.isPlaying) "
-            + "frames=\(frames) rms=\(String(format: "%.4f", rms)) "
-            + "peak=\(String(format: "%.3f", peak)) "
+        let layers = activeKinds.map { $0.rawValue }.sorted().joined(separator: "+")
+        let gains = nodes
+            .filter { activeKinds.contains($0.key) }
+            .map { "\($0.key.rawValue)=\(String(format: "%.2f", $0.value.volume))" }
+            .sorted()
+            .joined(separator: ",")
+        let mixer = String(format: "%.2f", engine.mainMixerNode.outputVolume)
+        return "isPlaying=\(isPlaying) engine=\(engine.isRunning) nodes=\(nodes.count) "
+            + "layers=[\(layers)] gains=[\(gains)] mixer=\(mixer) frames=\(frames) "
+            + "rms=\(String(format: "%.4f", rms)) peak=\(String(format: "%.3f", peak)) "
             + "peak-dBFS=\(String(format: "%.1f", 20 * log10(max(peak, 0.000001)))) "
-            + "volume=\(String(format: "%.2f", player.volume)) "
+            + "volume=\(String(format: "%.2f", volume)) "
             + "session=\(AVAudioSession.sharedInstance().category.rawValue) "
             + "error=\(lastError ?? "none")"
     }

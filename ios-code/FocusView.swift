@@ -188,10 +188,13 @@ struct FocusView: View {
                 Menu {
                     ForEach(WhiteNoiseKind.allCases) { option in
                         Button {
-                            noise.select(option)
+                            noise.toggle(option)
                         } label: {
-                            Label(option.title,
-                                  systemImage: noise.kind == option ? "checkmark" : option.symbolName)
+                            if noise.isActive(option) {
+                                Label(option.title, systemImage: "checkmark")
+                            } else {
+                                Label(option.title, systemImage: option.symbolName)
+                            }
                         }
                     }
 
@@ -243,62 +246,63 @@ struct FocusView: View {
         }.frame(width: size, height: size)
     }
 
-    private var controlsView: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                ForEach([25, 45, 60], id: \.self) { min in
-                    Button(action: {
-                        selectedMinutes = min
-                        lastFocusMinutes = min
-                        updateTime()
-                    }) {
-                        Text("\(min)")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(selectedMinutes == min && !isBreak ? .white : Color.themeText)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 6)
-                            .background(selectedMinutes == min && !isBreak ? Color.themeGreen : Color.white.opacity(0.5))
-                            .cornerRadius(15)
-                    }
-                }
-            }
-            .padding(.bottom, 4)
-            
-            HStack(spacing: 20) {
-                Button(action: {
-                    if isBreak {
-                        if breakMinutes > 5 { breakMinutes -= 5; updateTime() }
-                    } else {
-                        if selectedMinutes > 5 { selectedMinutes -= 5; lastFocusMinutes = selectedMinutes; updateTime() }
-                    }
-                }) {
-                    Image(systemName: "minus").font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Color.themeText)
-                        .frame(width: 36, height: 36)
-                        .background(Color.themeBorder.opacity(0.5)).clipShape(Circle())
-                }
-                
-                Text("\(isBreak ? breakMinutes : selectedMinutes) Mins")
-                    .font(.system(.title3, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeText).frame(width: 80)
-                
-                Button(action: {
-                    if isBreak {
-                        if breakMinutes < 60 { breakMinutes += 5; updateTime() }
-                    } else {
-                        if selectedMinutes < 120 { selectedMinutes += 5; lastFocusMinutes = selectedMinutes; updateTime() }
-                    }
-                }) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .bold))
-                        .foregroundColor(isBreak ? .white : Color.themeCard)
-                        .frame(width: 36, height: 36)
-                        .background(isBreak ? Color.blue.opacity(0.8) : Color.themeGreen).clipShape(Circle())
-                }
-            }
+    /// 专注时长可选值（休息段是另一套）。
+    private var durationOptions: [Int] {
+        isBreak ? [5, 10, 15, 20, 30] : [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 90, 120]
+    }
+
+    private var currentDuration: Int {
+        isBreak ? breakMinutes : selectedMinutes
+    }
+
+    private func applyDuration(_ minutes: Int) {
+        if isBreak {
+            breakMinutes = minutes
+        } else {
+            selectedMinutes = minutes
+            lastFocusMinutes = minutes
         }
-        .padding(.vertical, 12).padding(.horizontal, 20)
-        .background(Color(red: 0.96, green: 0.93, blue: 0.86)).cornerRadius(30)
-        .opacity(isRunning || isPaused ? 0.5 : 1.0).disabled(isRunning || isPaused)
+        updateTime()
+    }
+
+    private var controlsView: some View {
+        Menu {
+            ForEach(durationOptions, id: \.self) { minutes in
+                Button {
+                    applyDuration(minutes)
+                } label: {
+                    if minutes == currentDuration {
+                        Label(L10n.format("%@ 分鐘", "\(minutes)"), systemImage: "checkmark")
+                    } else {
+                        Text(L10n.format("%@ 分鐘", "\(minutes)"))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "timer")
+                    .font(.system(size: 13, weight: .bold))
+
+                Text(L10n.format("%@ 分鐘", "\(currentDuration)"))
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+            }
+            .foregroundColor(Color.themeText)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .background(Color.white.opacity(0.55))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.themeBorder.opacity(0.5), lineWidth: 1))
+        }
+        .accessibilityLabel(L10n.string("選擇專注時長"))
+        .padding(.vertical, 12)
+        .padding(.horizontal, 20)
+        .background(Color(red: 0.96, green: 0.93, blue: 0.86))
+        .cornerRadius(30)
+        .opacity(isRunning || isPaused ? 0.5 : 1.0)
+        .disabled(isRunning || isPaused)
     }
 
     private var actionButtonsView: some View {
