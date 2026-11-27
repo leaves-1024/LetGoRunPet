@@ -39,6 +39,11 @@ on:
         type: choice
         options: ['true', 'false']
         default: 'true'
+      lang:
+        description: '截图用哪种界面语言'
+        type: choice
+        options: [zh-Hans, en, zh-Hant]
+        default: zh-Hans
 
 jobs:
   preflight:
@@ -154,13 +159,18 @@ jobs:
           # 先授定位权限，否则「地点」页会弹系统弹窗，把后面的图全糊住
           xcrun simctl privacy "$UDID" grant location $BUNDLE || true
 
+          # 界面语言：默认简体，选英文/繁中时文件名带后缀，避免和默认证件混在一起
+          UI_LANG="${{ github.event.inputs.lang }}"
+          UI_LANG="${UI_LANG:-zh-Hans}"
+          if [ "$UI_LANG" = "zh-Hans" ]; then SUFFIX=""; else SUFFIX="-$UI_LANG"; fi
+
           shoot() {
             NAME=$1; shift
             xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
             sleep 0.5
-            xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "(zh-Hans)" "$@" >/dev/null
+            xcrun simctl launch "$UDID" $BUNDLE -AppleLanguages "($UI_LANG)" "$@" >/dev/null
             sleep 4
-            xcrun simctl io "$UDID" screenshot "shot-$NAME.png"
+            xcrun simctl io "$UDID" screenshot "shot-$NAME$SUFFIX.png"
           }
 
           # 手动触发时用下拉选的那一页；推送不会走到这里（这个 job 只在手动触发时跑）
