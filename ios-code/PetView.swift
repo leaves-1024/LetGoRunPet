@@ -19,6 +19,14 @@ enum PetPart {
     case headPressed
 }
 
+/// 量底部常驻经验卡的高度：滚动内容按「一屏减去卡片」对齐，多出来的空间留在顶部
+private struct PetBottomCardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 // MARK: - 官方灰模素材（Resources/DefaultPet）
 
 /// 从 App Bundle 的 DefaultPet 目录读取 BUG-Clicker 官方灰模
@@ -174,6 +182,8 @@ struct PetView: View {
     @State private var lastSpokenLine: String?
     /// 上一次出过问候的时段（0-4 深夜 / 5-10 早 / 11-13 午 / 14-17 下午 / 18-22 晚）
     @State private var lastGreetingBucket: Int?
+    /// 底部常驻经验卡的高度（含下边距），用来把滚动内容贴到它上面
+    @State private var bottomCardHeight: CGFloat = 0
 
     // MARK: 摸头手势（摩擦为主、长按兜底）
     /// 本次按压累计的横向路程
@@ -204,16 +214,29 @@ struct PetView: View {
             CozyBackground()
             energyAmbient
 
-            ScrollView(showsIndicators: false) {
-                pageBody
-                    .padding(.bottom, 10)
+            GeometryReader { geo in
+                ScrollView(showsIndicators: false) {
+                    pageBody
+                        .padding(.bottom, 10)
+                        // 内容不满一屏时贴着经验卡：多出来的空留在顶部，
+                        // 不再在「邀请卡」和「经验卡」之间空一大块
+                        .frame(minHeight: max(0, geo.size.height - bottomCardHeight),
+                               alignment: .bottom)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    // 经验卡常驻在 TabBar 之上：小屏、英文长文案都不会再被切
+                    expCard
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 8)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: PetBottomCardHeightKey.self,
+                                                       value: proxy.size.height)
+                            }
+                        )
+                }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                // 经验卡常驻在 TabBar 之上：小屏、英文长文案都不会再被切
-                expCard
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
-            }
+            .onPreferenceChange(PetBottomCardHeightKey.self) { bottomCardHeight = $0 }
 
             topButtons
         }
