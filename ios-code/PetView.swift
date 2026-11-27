@@ -205,7 +205,14 @@ struct PetView: View {
             energyAmbient
 
             ScrollView(showsIndicators: false) {
-                pageContent
+                pageBody
+                    .padding(.bottom, 10)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // 经验卡常驻在 TabBar 之上：小屏、英文长文案都不会再被切
+                expCard
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
             }
 
             topButtons
@@ -303,64 +310,82 @@ struct PetView: View {
 
     // MARK: - 页面内容（ScrollView 与整页导出共用）
 
+    /// 整页导出用：内容按文档顺序排完，经验卡跟在后面（导出不经过 ScrollView）。
     private var pageContent: some View {
-        // 间距收到 12：多了「今天还没一起专注过」那一行之后，16 会把经验卡顶到
-        // TabBar 下面。五个间距各省 4pt 刚好够，宠物本身一点不缩。
-        VStack(spacing: 12) {
-            // 给右上角工具按钮留位置，44 = 按钮高度
-            Spacer(minLength: 44)
+        VStack(spacing: 10) {
+            pageBody
+            expCard
+        }
+        .padding(.horizontal, 20)
+    }
 
-            // 气泡（在宠物上方）
-            bubbleLayer
+    /// 滚动区：只有宠物和入口。经验卡固定在底部，不再随内容一起被顶出屏幕。
+    /// 以前整页塞进 ScrollView，小屏（或英文长文案）上经验卡会被 TabBar 切掉一截，
+    /// 见 `docs/待验证.md` 批次 4 #8。
+    private var pageBody: some View {
+        VStack(spacing: 10) {
+            // 顶部空带：给右上角两个圆按钮让位，气泡浮在这条带上、不占高度
+            topBand
 
             // 宠物展示：身体 + 头部
             petStage
 
             // 名字 + 等级（名字旁边的铅笔可以改名）
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(store.pet.name)
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundColor(Color.themeText)
-
-                    Button {
-                        nameDraft = store.pet.name
-                        showRename = true
-                    } label: {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(Color.themeGreen)
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(Color.themeSurface))
-                            .shadow(color: Color.themeShadow, radius: 6, x: 0, y: 2)
-                            // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
-                            .padding(8)
-                            .contentShape(Rectangle())
-                            .padding(-8)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.string("给伙伴改名"))
-                }
-
-                Text("Lv.\(store.pet.level)")
-                    .font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundColor(Color.themeCard)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.themeGreen)
-                    .cornerRadius(14)
-            }
+            nameBlock
 
             // 今天还没一起专注过：把「宠物」和「专注」连起来。有专注就不再出现，也不留空位
             if store.exp.todayRealMinutes == 0 {
                 focusInvite
             }
-
-            expCard
-
-            Spacer(minLength: 24)
         }
         .padding(.horizontal, 20)
+    }
+
+    /// 44pt 空带（= 右上圆按钮高度）+ 气泡。
+    /// 气泡走 overlay，说话时内容不往下跳，也不再多占 62pt 把经验卡挤出屏幕。
+    private var topBand: some View {
+        Color.clear
+            .frame(height: 44)
+            .overlay(alignment: .bottom) {
+                bubbleLayer
+            }
+    }
+
+    /// 名字 + 等级（名字旁边的铅笔可以改名）
+    private var nameBlock: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(store.pet.name)
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundColor(Color.themeText)
+
+                Button {
+                    nameDraft = store.pet.name
+                    showRename = true
+                } label: {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(Color.themeGreen)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.themeSurface))
+                        .shadow(color: Color.themeShadow, radius: 6, x: 0, y: 2)
+                        // 视觉仍是 28，热区补到 44：外扩 8 再收回 8，布局不变
+                        .padding(8)
+                        .contentShape(Rectangle())
+                        .padding(-8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.string("给伙伴改名"))
+            }
+
+            Text("Lv.\(store.pet.level)")
+                .font(.system(.headline, design: .rounded).weight(.bold))
+                .foregroundColor(Color.themeCard)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.themeGreen)
+                .cornerRadius(14)
+        }
     }
 
     // MARK: - 气泡层
