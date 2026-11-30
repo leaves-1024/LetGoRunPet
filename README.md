@@ -9,8 +9,6 @@
 
 考试周的学习闭环，加一只不评判你的宠物。
 
-没有任务也能一键专注 · 存下错题自动排复习 · 每次完成都有反馈
-
 ![iOS](https://img.shields.io/badge/iOS-16.0%2B-000000?style=flat-square&logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-5.0-F05138?style=flat-square&logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-declarative-1E90FF?style=flat-square)
@@ -19,38 +17,13 @@
 
 [English](./README.en.md) · **简体中文**
 
-[它解决什么](#它解决什么) · [界面](#界面) · [快速开始](#下载与运行) · [怎么算的](#怎么算的) · [路线](#路线) · [文档](#文档)
-
-<details>
-<summary>展开目录</summary>
-
-1. [它解决什么](#它解决什么)
-2. [界面](#界面)
-3. [下载与运行](#下载与运行)
-4. [怎么算的](#怎么算的)
-5. [目录结构](#目录结构)
-6. [路线](#路线)
-7. [已知限制](#已知限制)
-8. [素材与授权](#素材与授权)
-9. [文档](#文档)
-10. [参与开发](#参与开发)
-11. [分支与团队](#分支与团队)
-
-</details>
+[它解决什么](#它解决什么) · [界面](#界面) · [下载与运行](#下载与运行) · [怎么算的](#怎么算的) · [目录结构](#目录结构) · [路线](#路线) · [已知限制](#已知限制) · [素材与授权](#素材与授权) · [文档](#文档) · [分支与团队](#分支与团队)
 
 </div>
 
 ## 它解决什么
 
-学生卡住的不是「不会学」，是三件事：
-
-| 卡在哪 | 具体是什么 |
-|---|---|
-| **开始不了** | 「先得规划」本身就是一道坎 |
-| **坚持不住** | 没有人在旁边，很难坐下来 |
-| **看不到成果** | 学了三个小时，像没学过 |
-
-用三条路把这些绕过去：
+学生卡住的通常是三件事：开始不了、坚持不住、看不到成果。
 
 | 路线 | 做法 |
 |---|---|
@@ -84,8 +57,7 @@
   </tr>
 </table>
 
-伙伴页有四套内置皮肤（橘猫、灰模、芙莉莲、金发），自定义皮肤可以存好几套：网格末尾是「＋新建」，
-每套自己命名、自己传三张图（身体 / 常态头 / 点击头，同尺寸画布），传完能单独调大小和上下位置：
+仓库只带橘猫一套皮肤。自定义皮肤可以存好几套：网格末尾「＋新建」，每套自己命名、传三张同画布图（身体 / 常态头 / 点击头），传完能调大小和上下位置：
 
 <table>
   <tr>
@@ -94,16 +66,15 @@
     <td><img src="docs/shot-custom.webp" width="220" alt="自定义皮肤效果"></td>
   </tr>
   <tr align="center">
-    <td>四套内置 + 自己加的</td><td>传图、调大小和位置</td><td>切成自定义</td>
+    <td>橘猫 + 自己加的</td><td>传图、调大小和位置</td><td>切成自定义</td>
   </tr>
 </table>
 
-> 截图由 GitHub Actions 在 iPhone 模拟器里启动 App 后自动生成（`.github/workflows/build.yml` 的 `simulator-preview`）。
-> 重新生成：Actions 手动跑一次 workflow，选截哪一页（默认「今天」，`tour` 会拍五个页面和每套皮肤），是否录演示视频也在那里选。
+> 截图由 CI 生成（Actions 手动触发，`tour` 拍全部页面）；图里灰模、芙莉莲、金发三套皮肤的素材已从仓库撤下，只留截图。
 
 ## 下载与运行
 
-不需要账号、不需要后端、不需要任何第三方 SDK。
+不需要账号、后端或第三方 SDK。
 
 | 项 | 要求 |
 |---|---|
@@ -114,15 +85,12 @@
 
 ### 1. 拿到代码
 
-> [!IMPORTANT]
-> 仓库是**公开**的，直接 clone 即可，不需要加 collaborator。
+仓库是公开的，直接 clone 即可；也可以在首页点 `Code → Download ZIP`。
 
 ```bash
 git clone https://github.com/leaves-1024/LetGoRunPet.git
 cd LetGoRunPet
 ```
-
-也可以在仓库首页点 `Code → Download ZIP`，解压后进目录。
 
 ### 2. 打开工程并运行
 
@@ -130,11 +98,7 @@ cd LetGoRunPet
 open LetGoRunPet.xcodeproj
 ```
 
-选 scheme `LetGoRunPet`，任意 iPhone 模拟器，`⌘R`。
-
-> [!NOTE]
-> 模拟器不需要签名。装到真机需要在 `Signing & Capabilities` 里选自己的 Team，
-> 并改一个自己的 Bundle Identifier（`LetGoRunPet.LetGoRunPet` 可能已被占用）。
+选 scheme `LetGoRunPet`，任意 iPhone 模拟器，`⌘R`。模拟器不需要签名；装真机要在 `Signing & Capabilities` 选自己的 Team，并换一个自己的 Bundle Identifier。
 
 ### 3. 跑一遍完整闭环
 
@@ -143,31 +107,22 @@ open LetGoRunPet.xcodeproj
 3. 切到「伙伴」看等级和活力，切到「我的」看本周统计
 4. 想试错题本：今天页右上角进入，拍照或从相册选一张
 
-> [!NOTE]
-> 「地点」页在模拟器里不显示香港是正常的：模拟器默认位置在 Cupertino。
-> 在 Simulator 菜单 `Features → Location → Custom Location` 填 `22.3193, 114.1694` 即可。
+「地点」页在模拟器里不显示香港是正常的：模拟器默认在 Cupertino，在 `Features → Location → Custom Location` 填 `22.3193, 114.1694` 即可。
 
-<details>
-<summary>编译不过怎么办</summary>
-
-| 症状 | 原因 |
+| 编译不过 | 原因 |
 |---|---|
 | 工程打不开 / 格式报错 | Xcode 低于 14.3.1 |
 | 真机签名失败 | 没选 Team，或 Bundle ID 冲突 |
-| 「地点」页定位在国外 | 模拟器默认在 Cupertino，见上方说明 |
-| 登录按钮显示「未配置」 | Google 登录是可选的，不影响其他功能 |
-
-</details>
+| 「地点」页定位在国外 | 模拟器默认在 Cupertino |
+| 登录按钮显示「未配置」 | Google 登录可选，不影响其他功能 |
 
 ## 怎么算的
 
-经验不存数字，全部由账本现场派生，所以不会出现等级与经验对不上：
+经验由账本现场派生，等级与经验不会对不上：
 
 - 每条专注、每次完成目标、每次复习都是账本里的一条记录，只增不改
 - 等级与当前经验由总经验现算，规则集中在 `ExpRules.swift`
-- 规则都是纯函数，附带自检用例，改动后可以直接跑
-
-具体数值：
+- 规则都是纯函数，附带自检用例
 
 | 项 | 规则 |
 |---|---|
@@ -183,7 +138,7 @@ open LetGoRunPet.xcodeproj
 ```
 LetGoRunPet.xcodeproj   工程文件
 LetGoRunPet/            Assets、Info.plist、默认灰模 PNG
-Resources/Skins/        四套内置皮肤素材与 character.json（占体积最大）；自定义皮肤在沙盒里
+Resources/Skins/        橘猫皮肤的 character.json 与缩略图（角色包素材不进仓库）；自定义皮肤在沙盒里
 ios-code/               全部 Swift 源码
   ├─ ExpStore / ExpRules       事件表 + 经验账本 + 规则
   ├─ EnergyRules / EnergyStore 活力值
@@ -202,12 +157,12 @@ docs/                   产品与需求文档、数据模型、界面截图
 - [x] 经验账本、等级派生、防刷上限
 - [x] 错题本与 1/3/7/14 日复习排程
 - [x] 地图、天气、地点收藏与路线
-- [x] 宠物皮肤（内置四套 + 自定义）、待机动画、台词、活力状态
+- [x] 宠物皮肤（橘猫 + 自定义；其余三套素材只在本地）、待机动画、台词、活力状态
 - [x] 我的页统计、热力图、成长日志
 - [x] 本机档案与 Google 登录
 - [x] 中英双语（界面文案走 `L10n` 词表，设置里可切换）
 - [x] 收藏地点并入「删除我的数据」
-- [ ] 真机截图与演示 GIF（模拟器截图已补，真机等有设备再拍）
+- [ ] 真机截图与演示 GIF
 
 ## 已知限制
 
@@ -216,7 +171,7 @@ docs/                   产品与需求文档、数据模型、界面截图
 | Google 登录 | 需要自己在 Google Cloud 建一个 iOS 类型的 OAuth 客户端，把 clientID 填进 `ios-code/GoogleAuthService.swift`。不配置也能用全部功能，账号页只是显示「未配置」 |
 | 双语 | 界面文案走 `L10n` 词表，设置里可切换中/英/繁；个别弹窗文案仍是中文 |
 | 深色模式 | 只有浅色配色。`Theme.swift` 里的四套主题都是浅色，系统切深色时界面不跟着变 |
-| 自定义皮肤 | 只吃三张图（身体 / 常态头 / 点击头），所以自定义皮肤没有眨眼和被摸表情，内置四套才有 |
+| 自定义皮肤 | 只吃三张图（身体 / 常态头 / 点击头），没有眨眼和被摸表情 |
 | 数据只存本机 | 卸载 App 数据就没了。换机请先用「我的 → 导出数据」，在新设备「导入数据」恢复 |
 | 本机备份也是本机 | 「我的 → 本机备份」只留 7 份快照在 `Documents/Backups`，救手滑删数据，救不了卸载或换机；卸载时和 `Documents` 一起删 |
 | 地图定位 | 模拟器默认位置在 Cupertino，要在 `Features → Location` 里设成香港坐标才会看到附近地点 |
@@ -229,28 +184,17 @@ docs/                   产品与需求文档、数据模型、界面截图
 | 素材 | 来源 | 说明 |
 |---|---|---|
 | `Resources/Skins/cat` | 本项目自制 | 可随仓库使用 |
-| `Resources/DefaultPet` | [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) 官方灰模 | 默认占位形象，版权归原作者 |
-| `Resources/Skins/blonde`、`frieren` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；版权归 linkiwwi，本项目仅用于课程学习与演示 |
+| `Resources/DefaultPet` | [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) 官方灰模 | 只在「自定义皮肤」里当拼接底稿和回落形象，版权归原作者 |
+| `Resources/Skins/blonde`、`frieren`、`official` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；**已从仓库撤下**，只留本地 |
 
-> 角色包作者为 linkiwwi，许可证为「个人的：仅限个人、非商业、非盈利用途」，公共用途需注明作者，且不允许按原样再分发资产文件。
->
-> 本仓库公开仅用于课程学习与演示，不构成对素材的再分发授权；公开只是为了使用 GitHub 免费 CI 额度。
-> 若作者提出异议，会把 `Resources/Skins/blonde`、`frieren` 移出仓库并加进 `.gitignore`；App 有回落机制，素材缺失时用默认灰模。
+> 角色包作者 linkiwwi，许可证为个人非商业用途，公共使用需注明作者，不允许按原样再分发资产文件。因此这三套图不进仓库，截图仅作课程留档。
+> 本地要用：把 `Resources/Skins/blonde|frieren|official` 放回原位，`SkinCatalog` 会自动扫 `character.json`，不用改代码。
 
 ## 文档
 
 - [产品定义与愿景](./docs/LetGoRunPet-产品定义与愿景.md)
 - [需求挖掘与痛点分析](./docs/LetGoRunPet-需求挖掘与痛点分析.md)
-- [数据模型](./docs/数据模型.md) — 对着 `ios-code/` 的实际结构写：存储位置、关系图、字段与关键规则
-
-## 参与开发
-
-改代码前先看 [AGENTS.md](./AGENTS.md)（分支约定、提交信息格式、验证等级）。
-推之前跑一次静态检查：
-
-```bash
-python3 scripts/preflight.py
-```
+- [数据模型](./docs/数据模型.md)
 
 ## 分支与团队
 
@@ -259,11 +203,9 @@ python3 scripts/preflight.py
 | `main` | 稳定线，只合入编译验证过的代码 |
 | `测试` | 集成分支，日常开发在这里 |
 
-> 两条实验分支已处理：`实验/自定义宠物` 的上传功能合进 `测试` 并改成皮肤列表里的第五套；`实验/动森视觉` 已删除，UI 已按新风格重做。
-
 | | 负责 |
 |---|---|
-| Yin | 数据层、Today、Focus |
-| Hang | Map & Places、Mistake Book |
-| Leaves | 工程骨架、Pet、我的页、集成与发布 |
+| Yin | Today、Focus |
+| Hang | 地图与地点、错题本 |
+| Leaves | 数据层（事件表 / 经验账本 / 活力值）、工程骨架、Pet、我的页、集成与发布 |
 

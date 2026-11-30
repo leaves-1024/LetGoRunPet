@@ -179,17 +179,15 @@ jobs:
           echo "screenshot target: $TAB"
           if [ "$TAB" = "tour" ]; then
             # 每次重新启动一次，皮肤用 -forceSkin 在启动前就定好，避免截图截在换肤中途
+            # 内置皮肤只剩橘猫一套：另外三套素材版权归原作者，已移出仓库
             shoot 1-today        -startTab today
             shoot 2-focus        -startTab focus
             shoot 3-places       -startTab places
             shoot 4-pet-cat      -startTab pet -forceSkin cat
-            shoot 5-pet-official -startTab pet -forceSkin official
-            shoot 6-pet-blonde   -startTab pet -forceSkin blonde
-            shoot 7-pet-frieren  -startTab pet -forceSkin frieren
-            shoot 8-me           -startTab me -exportFullPage
-            shoot 9-pet-customize -startTab pet -forceSkin cat -openCustomize
-            shoot 10-pet-custom  -startTab pet -forceSkin custom -seedCustomSkin
-            shoot 11-skins       -startTab pet -forceSkin cat -openSkinPicker
+            shoot 5-me           -startTab me -exportFullPage
+            shoot 6-pet-customize -startTab pet -forceSkin cat -openCustomize
+            shoot 7-pet-custom   -startTab pet -forceSkin custom -seedCustomSkin
+            shoot 8-skins        -startTab pet -forceSkin cat -openSkinPicker
           else
             shoot "$TAB" -startTab "$TAB" -exportFullPage
           fi

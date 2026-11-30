@@ -333,7 +333,7 @@ struct PetView: View {
 
     // MARK: - 页面内容（ScrollView 与整页导出共用）
 
-    /// 整页导出用：内容按文档顺序排完，经验卡跟在后面（导出不经过 ScrollView）。
+    /// 整页导出：内容按文档顺序排完，经验卡在最后。
     private var pageContent: some View {
         VStack(spacing: 10) {
             pageBody
@@ -342,9 +342,7 @@ struct PetView: View {
         .padding(.horizontal, 20)
     }
 
-    /// 滚动区：只有宠物和入口。经验卡固定在底部，不再随内容一起被顶出屏幕。
-    /// 以前整页塞进 ScrollView，小屏（或英文长文案）上经验卡会被 TabBar 切掉一截，
-    /// 见 `docs/待验证.md` 批次 4 #8。
+    /// 滚动区只放宠物和入口，经验卡固定在底部。
     private var pageBody: some View {
         VStack(spacing: 10) {
             // 顶部空带：给右上角两个圆按钮让位，气泡浮在这条带上、不占高度
@@ -719,8 +717,7 @@ struct PetView: View {
         return CGFloat(min(1, max(0, Double(store.pet.exp) / Double(store.pet.maxExp))))
     }
 
-    /// 活力值。以前它只影响经验倍率和氛围，界面上完全看不见；
-    /// 现在贴在经验这一行的右侧，不额外占高度，也不再加第二条进度条（经验已经是条）。
+    /// 活力值贴在经验行右侧，不占额外高度。
     private var energyInline: some View {
         HStack(spacing: 4) {
             Circle()
@@ -857,8 +854,8 @@ struct PetView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: task)
     }
 
-    /// 头部松开：气泡立刻出，点击头在 0.1s 后恢复常态头。
-    /// 注意：这里不做任何位移/下沉，头部位置保持不动，只有表情在变。
+    /// 头部松开：气泡立刻出，0.1s 后恢复常态头。
+    /// 头部位置不动，只有表情变化。
     private func handleHeadUp() {
         guard isHeadDown else { return }
         isHeadDown = false
@@ -914,7 +911,7 @@ struct PetView: View {
         presentBubble(PetLines.daily(excluding: lastSpokenLine))
     }
 
-    /// 点身体时优先给「时段问候」，同一时段内再次点则转成日常随机，避免复读
+    /// 点身体优先时段问候，同一时段再点转日常随机。
     private func speakGreetingOrDaily() {
         let hour = Calendar.current.component(.hour, from: Date())
         let bucket = weekdayBucket(for: hour)
@@ -931,7 +928,7 @@ struct PetView: View {
         }
     }
 
-    /// 宠物记得你最近做了什么：有具体记忆就说记忆，没有就用时段问候
+    /// 有具体记忆就说记忆，否则用时段问候。
     private func memoryLine() -> String? {
         // 刚升级先说，而且只说一次
         if pendingLevelUp {
@@ -1070,7 +1067,7 @@ struct PetCustomizeSheet: View {
     @State private var showClearConfirm = false
     @State private var showDeleteConfirm = false
 
-    /// 名字先写进草稿，回车或关面板时才提交，避免每敲一个字就重载一次皮肤图
+    /// 名字写入草稿，回车或关面板才提交。
     @State private var nameDraft = ""
     /// 预览用的两张图（只在图片路径变化时重读）
     @State private var previewBody: UIImage?
@@ -1138,7 +1135,7 @@ struct PetCustomizeSheet: View {
 
     // MARK: - 预览
 
-    /// 实时预览：和 PetView 里用的是同一套 scale / offset 语义，所以这里看到的就是宠物页上的样子
+    /// 实时预览：scale / offset 语义与 PetView 一致。
     private var previewCard: some View {
         VStack(spacing: 10) {
             ZStack {

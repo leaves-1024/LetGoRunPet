@@ -2,9 +2,7 @@
 //  ProfileView.swift
 //  LetGoRunPet
 //
-//  第 5 个 Tab：「我的」。
-//  以前这个位置只有一个统计图，现在合并成一张个人主页：
-//  档案 → 本周概览 → 统计（含周导航）→ 成长日志 → 设置。
+//  第 5 个 Tab：「我的」：档案 → 本周概览 → 统计 → 成长日志 → 设置。
 //
 //  所有数字都从 ExpStore 派生，页面本身不存任何统计值。
 //
@@ -114,8 +112,7 @@ struct ProfileView: View {
             topCard
             weeklyOverview
             HeatmapView()
-            // 多留一点空：下面的时间切换器只管统计图表，不该看着像管上面这张热力图；
-            // 这段间距也刚好让首屏底边完整露出周切换器，不被 TabBar 咬掉
+            // 留白：分隔热力图与下方统计的时间切换器。
             StatsView(embedded: true)
                 .padding(.top, 22)
             settingsCard
@@ -297,15 +294,14 @@ struct ProfileView: View {
         let expBefore = lastWeek.reduce(0) { $0 + store.exp.expEarned(on: $1) }
 
         return VStack(alignment: .leading, spacing: 14) {
-            // 「本周看板」固定看当前这一周，不受下面图表的时间切换器影响：
-            // 名字里带「看板」就是为了和「第 N 周」那个切换器区分开
+            // 「本周看板」固定当前周，不受下方时间切换器影响。
             Text(L10n.string("本周看板"))
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                 .foregroundColor(Color.themeText.opacity(0.75))
                 .accessibilityHidden(true)
 
             if isWeekEmpty {
-                // 全 0 时四个 0 并排只显得像坏数据，直接换成一个入口
+                // 全 0 时只显示一个入口，不排四个 0。
                 emptyWeekBoard
             } else {
                 HStack(alignment: .top, spacing: 8) {

@@ -99,8 +99,7 @@ struct MapPanelView: View {
             .padding(.horizontal, 14)
             .padding(.top, isSideBySide ? 12 : 2)
 
-            // 收起时整块列表都不渲染：面板只剩「分类 + 搜索 + 状态」这一条，
-            // 地图拿到最大空间；避免把空状态压成一条缝。
+            // 收起时只留分类、搜索、状态条，地图占满其余空间。
             if !isPanelCollapsed {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -244,8 +243,7 @@ struct MapPanelView: View {
 
         return Button {
             guard viewModel.filter != filter else { return }
-            // 先清掉旧结果：否则新搜索被「搜索中」挡掉时，列表还是上一个类别的店，
-            // 看起来就像「自修室筛出了食肆」。
+            // 先清旧结果，避免新搜索被挡时列表还显示上一类别。
             viewModel.filter = filter
             viewModel.clearResults()
             searchFieldFocused = false

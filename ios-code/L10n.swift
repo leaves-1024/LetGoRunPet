@@ -2,13 +2,13 @@
 //  L10n.swift
 //  LetGoRunPet
 //
-//  本地化工具。从 Team 的 Theme.swift 里搬出来（规则：Theme 只放配色与字体）。
+//  本地化工具；Theme 只放配色与字体。
 //
 //  约定：
 //  - **key 用英文**（"Settings"、"Today"），中文放表里，英文就是 key 本身；
 //  - 语言编码统一 BCP-47：en / zh-Hans / zh-Hant；
 //  - 首次启动跟随系统语言，用户手动选过之后记住；
-//  - 不依赖 .lproj / NSLocalizedString，避免之前在 xcodeproj 里反复踩的路径问题；
+//  - 不用 .lproj / NSLocalizedString，避免 xcodeproj 路径问题；
 //  - 新增文案：先用英文 key，再往下面两张表里补中文。
 //
 
@@ -78,7 +78,7 @@ enum L10n {
 
     // MARK: - 自動翻譯詞表（key = 繁體中文原文）
 
-    /// 原本寫死在 View 裡的中文文案，一律用「繁體原文」做 key：
+    /// 中文文案一律用繁體原文當 key：
     /// - 繁中模式查唔到就直接回原文，所以唔使維護 identity 表；
     /// - 英文／簡體喺下面兩張表補翻譯，查唔到就回原文（唔會白屏）。
     /// 由機器翻譯起草、人手校對；新增條目就喺呢度加。

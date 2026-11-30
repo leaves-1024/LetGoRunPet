@@ -163,7 +163,7 @@ struct AppSettingsView: View {
                 .foregroundColor(.themeText)
 
             // 空字串＝跟隨系統（L10n.languageCode 會回退到系統語言）。
-            // 四個選項用 segmented 會擠爆，所以改成 menu。
+            // 四個選項用 menu（segmented 會擠爆）。
             Picker(selection: $appLanguage) {
                 Text(L10n.string("跟隨系統")).tag("")
                 Text(L10n.string("繁體中文")).tag("zh-Hant")

@@ -28,7 +28,7 @@ enum Priority: String, CaseIterable, Identifiable, Comparable, Codable {
 }
 
 // MARK: - 目標資料模型
-// 說明：合併 Pun 的持久化欄位（subject / sourceMistakeID）與 Yin 的 sortIndex。
+// 說明：合併 Pun 的持久化欄位與 Yin 的 sortIndex。
 // 需 Hashable 才能用於 navigationDestination；需 Codable 才能存 UserDefaults。
 
 struct Goal: Identifiable, Codable, Equatable, Hashable {
@@ -185,8 +185,7 @@ enum GoalStorage {
             }
             guard !alreadyThere else { continue }
 
-            // 以前每筆都排在 09:00；同一天錯題一多就疊在一起，行事曆整片標紅。
-            // 現在從 09:00 往後找當天第一個放得下的空檔，真的找不到才退回 09:00。
+            // 从 09:00 起找当天第一个空档，找不到才退回 09:00。
             let busy = (existing + additions)
                 .filter { calendar.isDate($0.startTime, inSameDayAs: day) }
                 .map { (start: $0.startTime,
@@ -537,8 +536,7 @@ struct GoalsPageView: View {
         goals[index].isCompleted.toggle()
 
         if goals[index].isCompleted {
-            // 勾选完成 → 用今日额度 1:1 核销换经验（额度不够则完成但不发经验）。
-            // 以前把返回值丢掉，额度不足时用户只看到「勾了却没加经验」，没有任何说明。
+            // 勾选完成：按今日额度 1:1 核销；额度不足则完成但不发经验。
             switch store.exp.redeemGoal(goalID: goals[index].id,
                                         estimatedMinutes: goals[index].estimatedMinutes) {
             case .notEnoughQuota:
@@ -573,9 +571,7 @@ struct GoalsPageView: View {
     func moveGoal(from source: IndexSet, to destination: Int) {
         guard sortOption == .manual else { return }
 
-        // 拖的是「畫面上」的清單，可能被搜尋／篩選過；source / destination 是子集索引。
-        // 直接拿去搬完整的 goals（以前的做法）會搬到隱藏的另一筆，看起來像「拖了沒反應」。
-        // 這裡先換成 id，再按 id 插入，最後才重編既有順序。
+        // 拖拽索引来自过滤后的子集：先换成 id，再按 id 插入并重排。
         let visible = displayedGoals
         let movingIDs = source.compactMap { visible.indices.contains($0) ? visible[$0].id : nil }
         guard !movingIDs.isEmpty else { return }

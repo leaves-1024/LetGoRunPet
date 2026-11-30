@@ -5,9 +5,8 @@
 //  本机备份：把经验数据库（专注会话 / 经验账本 / 目标完成 / 复习记录）落成 JSON，
 //  放在 Documents/Backups 下，最多留 7 份，可以一键恢复。
 //
-//  为什么是「同机备份」而不是云端：没有服务器，也不想为这件事申请账号权限。
-//  代价要说清楚：Documents 跟着 App 一起删，所以这份备份救不了「卸载重装」，
-//  只救「手滑删了数据」「想退回昨天」这类事。UI 上必须写明这一点，不能让人误以为是网盘。
+//  同机备份：Documents 随 App 删除，只救误删和回退，不救卸载重装。
+//  UI 必须写明这一点，不能让人误以为是网盘。
 //
 
 import Foundation
@@ -51,8 +50,7 @@ final class BackupService: ObservableObject {
 
     // MARK: - 路径
 
-    /// 和 ExpStore 的 applicationSupport 分开放：备份是「过去的快照」，
-    /// 不能和正在用的数据库混在一个目录里，免得哪天清理逻辑互相踩。
+    /// 与 ExpStore 的 applicationSupport 分开放：备份不能和数据库混在一起。
     private var directory: URL {
         fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Backups", isDirectory: true)

@@ -5,7 +5,7 @@
 //  专注时的环境音。
 //
 //  音源是打包在 App 里的真实录音（Resources/Sounds/*.m4a，每个 20 秒、AAC 96k 单声道），
-//  不再在代码里合成。每种音色一个 AVAudioPlayer 循环播放，可以几层一起叠。
+//  每种音色一个 AVAudioPlayer 循环播放，可多层叠加。
 //
 
 import AVFoundation
@@ -55,7 +55,7 @@ final class WhiteNoisePlayer: ObservableObject {
     @Published private(set) var isPlaying = false
     /// 正在同时播的音色。白噪音、雨声、海浪……可以叠着一起播。
     @Published private(set) var activeKinds: Set<WhiteNoiseKind> = []
-    /// 播放失敗時給 UI 看的訊息（不要靜默吞掉，否則使用者只看到按鈕沒反應）。
+    /// 播放失敗時給 UI 的訊息，不要靜默吞掉。
     @Published private(set) var lastError: String?
 
     /// 音量（0…1），會被記住。多層一起播時是總音量。
@@ -277,8 +277,7 @@ final class WhiteNoisePlayer: ObservableObject {
                                                       options: .notifyOthersOnDeactivation)
     }
 
-    /// 來電 / 其他 App 搶佔音訊時，把狀態同步成「已停止」，
-    /// 否則 UI 會顯示播放中但其實沒聲音。
+    /// 來電 / 其他 App 搶佔音訊時，狀態同步成「已停止」。
     private func observeInterruption() {
         guard interruptionObserver == nil else { return }
         interruptionObserver = NotificationCenter.default.addObserver(

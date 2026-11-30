@@ -56,7 +56,7 @@ final class AccountStore: ObservableObject {
     private var avatarFileName: String { "avatar.jpg" }
     private var avatarURL: URL { directoryURL.appendingPathComponent(avatarFileName) }
 
-    /// 用户自定义头像（没有则为 nil，界面回落到 Google 头像或占位图标）
+    /// 自定义头像；nil 时回落到 Google 头像或占位图标
     @Published private(set) var avatarImage: UIImage?
 
     private init() {
@@ -79,7 +79,7 @@ final class AccountStore: ObservableObject {
         profile = nil
     }
 
-    /// 写档案。返回是否真的落盘：以前这里吞掉错误，界面照样显示保存成功，重启就丢。
+    /// 写档案，返回是否落盘。
     @discardableResult
     private func persist() -> Bool {
         let fm = FileManager.default

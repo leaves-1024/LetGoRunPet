@@ -2,7 +2,7 @@
 //  MockData.swift
 //  LetGoRunPet
 //
-//  第一周全部用假数据，不接数据库。队友直接调用下面的 mock 常量。
+//  假数据，不接数据库；队友直接调用下面的 mock 常量。
 //
 
 import Foundation

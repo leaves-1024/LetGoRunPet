@@ -211,7 +211,7 @@ struct MapPlace: Identifiable, Codable, Equatable {
     }
 
     /// 稳定的收藏 ID：同名 + 同一位置（约 10 米精度）视为同一个地点。
-    /// 旧版用 `UUID()`，每次搜索都会变，收藏自然对不上。
+    /// 不用随机 UUID，避免每次搜索结果对不上收藏。
     static func makeID(name: String, latitude: Double, longitude: Double) -> String {
         let normalized = name
             .trimmingCharacters(in: .whitespacesAndNewlines)

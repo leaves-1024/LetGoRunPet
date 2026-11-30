@@ -77,8 +77,7 @@ final class MapViewModel: ObservableObject {
     // MARK: - 搜索
 
     func search(center: CLLocationCoordinate2D) {
-        // 一次搜索本来就有一批分块请求在跑；这时再点只会 cancel + 重发，请求数翻倍，
-        // 很快就会撞上 Apple 的 50 次/分钟限流。所以搜索中直接忽略新的点击。
+        // 搜索中再点会 cancel + 重发，撞 50 次/分钟限流；直接忽略。
         if isSearching {
             // 不直接丢掉用户的意图：记下最后一次，等当前搜索结束再补跑。
             pendingCenter = center
@@ -157,7 +156,7 @@ final class MapViewModel: ObservableObject {
         usedWholeHongKongFallback = false
         places = []
 
-        // 上一次搜索还在路上的请求直接取消，别让它继续占配额、也避免旧结果晚到。
+        // 取消上次仍在路上的请求，避免占配额和旧结果晚到。
         service.cancelAll()
 
         service.search(query, partial: { [weak self] partialPlaces in
@@ -206,7 +205,7 @@ final class MapViewModel: ObservableObject {
         })
     }
 
-    /// 补跑被挡下的那次搜索（不受限流间隔影响，因为它是用户最新的意图）。
+    /// 补跑被挡下的搜索，不受限流间隔影响
     private func runPendingSearch() {
         guard let center = pendingCenter else { return }
         pendingCenter = nil
@@ -308,8 +307,7 @@ final class MapViewModel: ObservableObject {
             return places
         }
 
-        // 用「上一次真正送出搜索」的关键字，而不是输入框里正在编辑的文字，
-        // 避免用户打字时列表顺序跳来跳去。
+        // 用上次真正送出的关键字，避免输入时列表乱序。
         let keywordText = lastQuery?.keyword ?? ""
 
         return places.sorted { lhs, rhs in
@@ -370,7 +368,7 @@ final class MapViewModel: ObservableObject {
 
     // MARK: - 推荐理由
 
-    /// 详情页和列表上的短理由，让用户知道为什么排在这里。
+    /// 详情页和列表上的短理由。
     func recommendationReasons(for place: MapPlace,
                                origin: CLLocationCoordinate2D?,
                                favouriteIDs: Set<String>) -> [String] {

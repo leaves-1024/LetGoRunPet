@@ -87,7 +87,7 @@ struct MistakeDetailView: View {
                             isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
             Button(L10n.string("删除"), role: .destructive) {
-                // 刪檔失敗就不要離開這一頁，否則使用者以為刪掉了、其實還在。
+                // 刪檔失敗就不離開這一頁。
                 if store.delete(record) {
                     onBack()
                 } else {
@@ -499,7 +499,7 @@ struct MistakeDetailView: View {
 
 // MARK: - 大图查看（双指放大 / 双击缩放 / 下滑关闭）
 
-/// 错题照片常常是整张卷子，缩在详情页里看不清字，所以给一个全屏查看器。
+/// 全屏查看错题照片。
 struct MistakeImageViewer: View {
     let image: UIImage
 

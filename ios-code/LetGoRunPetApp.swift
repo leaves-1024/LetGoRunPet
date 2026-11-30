@@ -29,8 +29,7 @@ struct LetGoRunPetApp: App {
         }
         if let index = args.firstIndex(of: "-forceSkin"), index + 1 < args.count {
             var id = args[index + 1]
-            // 截图脚本里还写着 `-forceSkin custom`：自定义皮肤现在每套一个 id，
-            // 认成「当前那套自定义皮肤」，否则会静默回落到橘猫。
+            // -forceSkin custom 要认成当前那套自定义皮肤，否则会回落到橘猫。
             if id == "custom" {
                 id = CustomSkinLibrary.shared.activeRecord
                     .map { SkinCatalog.customSkinID(recordID: $0.id) } ?? id
@@ -135,13 +134,6 @@ struct RootView: View {
         NotificationCenter.default.post(name: .debugPetTap, object: nil)
         await wait(3.0)
 
-        skin("official")
-        await wait(3.5)
-        skin("blonde")
-        await wait(3.5)
-        skin("frieren")
-        await wait(3.5)
-
         router.tab = .me
         await wait(5.0)
 
@@ -160,8 +152,7 @@ extension Notification.Name {
 
 // MARK: - 本地通知
 
-/// 提醒（每日一次）與專注完成通知。
-/// 放在這支檔案裡是為了避免新增檔案還要改 project.pbxproj。
+/// 提醒（每日一次）與專注完成通知；放在本檔避免新增文件改 project.pbxproj。
 final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LocalNotifier()
 
@@ -198,7 +189,7 @@ final class LocalNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: Self.reminderID,
                                          content: content,
                                          trigger: trigger)) { error in
-            // 没授权时 add 会报错，但以前是静默丢掉；留个回调给自检和排查用。
+            // 没授权时 add 会报错；留个回调给自检和排查用。
             DispatchQueue.main.async { completion?(error) }
         }
     }

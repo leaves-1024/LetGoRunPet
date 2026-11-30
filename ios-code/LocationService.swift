@@ -2,9 +2,7 @@
 //  LocationService.swift
 //  LetGoRunPet
 //
-//  定位封装：权限、当前坐标、错误文案。
-//  旧版 MapView 里的 LocationManager 只负责 startUpdatingLocation，
-//  没有处理「拒绝授权 / 定位失败 / 再次授权」，这里一并补齐。
+//  定位封装：权限、当前坐标、错误文案；处理拒绝授权、定位失败、再次授权。
 //
 
 import Foundation

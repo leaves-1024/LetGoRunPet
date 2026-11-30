@@ -218,7 +218,7 @@ final class CustomSkinLibrary: ObservableObject {
             let url = Self.directory.appendingPathComponent("\(recordID)-\(part.rawValue).png")
             try data.write(to: url, options: .atomic)
 
-            // 换图会把文件名撞成同一个，旧的其实已经被覆盖；这里只处理和旧路径不同名的情况
+            // 换图可能撞同名，只处理与旧路径不同名的情况。
             let oldPath = items[index].path(for: part)
             if !oldPath.isEmpty, oldPath != url.path {
                 try? fileManager.removeItem(atPath: oldPath)
@@ -299,8 +299,8 @@ final class CustomSkinLibrary: ObservableObject {
         return migrated
     }
 
-    /// 相册里动辄几千万像素，原图存成 PNG 能到几十 MB，读一次卡一下。
-    /// 存之前把长边压到 1024（画布只有 320，留三倍余量够用）。
+    /// 原图可达几十 MB，读入会卡；
+    /// 存前把长边压到 1024（画布 320）。
     private static func normalized(_ image: UIImage, maxSide: CGFloat = 1024) -> UIImage {
         let side = max(image.size.width, image.size.height)
         guard side > maxSide, side > 0 else { return image }
@@ -432,7 +432,7 @@ struct SkinDefinition: Identifiable {
     let canvas: CGFloat
     /// "asset" = Assets.xcassets，按名字取；"bundle" = Bundle 目录里的文件
     let source: String
-    /// bundle 模式下的子目录，例如 "Skins/frieren" 或 "DefaultPet"；asset 模式为空
+    /// bundle 模式下的子目录，例如 "Skins/<id>" 或 "DefaultPet"；asset 模式为空
     let dir: String?
     /// 真实使用的子目录（nil 当空串处理）
     var bundleDir: String { dir ?? "" }
@@ -497,7 +497,8 @@ final class SkinCatalog: ObservableObject {
 
     static let shared = SkinCatalog()
 
-    /// 展示顺序（也是兜底顺序：第一项是出厂默认）
+    /// 展示顺序，第一项为出厂默认；缺素材的皮肤自动跳过。
+    /// 仓库只带橘猫一套，其余素材已移出。
     static let orderedIDs = ["cat", "official", "frieren", "blonde"]
     static let defaultID = "cat"
     /// 自定义皮肤的 id 前缀。老版本只有一个槽位时用的是字面量 "custom"，
@@ -694,7 +695,7 @@ final class SkinCatalog: ObservableObject {
             hasHeadLayer = true
         }
 
-        // 配置里忘了写头部时补一层，避免整只宠物没头
+        // 配置缺头部时补一层。
         if !hasHeadLayer {
             let z = (loaded.map { $0.layer?.z ?? 0 }.max() ?? 0) + 1
             loaded.append(LoadedLayer(image: headNormal,
@@ -798,8 +799,7 @@ final class SkinCatalog: ObservableObject {
         return image
     }
 
-    /// 自定义皮肤没有预生成的缩略图：把身体和头按同一张画布叠一张出来。
-    /// 缩放 / 偏移要一起算进去，否则面板里调完位置，列表里看不出来。
+    /// 自定义皮肤缩略图：身体和头按同一画布叠加，缩放/偏移要一起算。
     private func customThumbnail(for skin: SkinDefinition) -> UIImage? {
         guard let localID = skin.localID,
               let record = CustomSkinLibrary.shared.record(id: localID),
@@ -836,8 +836,7 @@ extension SkinTuning {
         self.hitOffset = [0, -81]
     }
 
-    /// 自定义皮肤：画布 320，基准位置和灰模一致，再叠上这套记录自己的缩放与上下偏移。
-    /// 头和身体用同一个缩放和偏移，所以调整不会让两层错位；命中区跟着一起挪。
+    /// 自定义皮肤：画布 320，叠加记录自己的缩放与上下偏移。
     init(custom record: CustomSkinRecord) {
         self.bodyScale = record.scale
         self.bodyOffset = [0, record.offsetY]

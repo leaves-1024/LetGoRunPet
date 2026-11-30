@@ -2,9 +2,7 @@
 //  CardSurface.swift
 //  LetGoRunPet
 //
-//  统一的卡片底：内边距 + 圆角 + 描边，只写一次。
-//  以前 AccountView / ProfileView 各自手抄四五份同样的 padding / cornerRadius / overlay，
-//  改一个角半径要改八九处，还容易漏。
+//  统一的卡片底：内边距 + 圆角 + 描边。
 //
 
 import SwiftUI

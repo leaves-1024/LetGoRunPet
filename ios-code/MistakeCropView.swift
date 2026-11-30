@@ -22,7 +22,7 @@ struct MistakeCropView: View {
     init(image: UIImage,
          onCancel: @escaping () -> Void,
          onCrop: @escaping (UIImage) -> Void) {
-        // 先把 orientation 烘进像素，避免相机直拍的照片在裁剪时比例错。
+        // 先把 orientation 应用进像素，避免裁剪比例错。
         self.image = Self.prepared(image, maxDimension: 2400)
         self.onCancel = onCancel
         self.onCrop = onCrop

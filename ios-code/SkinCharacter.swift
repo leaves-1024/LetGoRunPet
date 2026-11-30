@@ -2,13 +2,10 @@
 //  SkinCharacter.swift
 //  LetGoRunPet
 //
-//  唯一的内置皮肤渲染器。
-//  S1：身体 + 常态头 + 按压头 三层写死。
-//  S2a：改成按 character.json 的 layers[] 数据驱动（后发 / 尾巴 / 耳朵 / 侧发 / 头顶挂件）。
-//  S2b：待机动画 —— 呼吸、眨眼、尾巴摆、耳朵抖、挂件浮动。
+//  内置皮肤渲染器：身体 + 常态头 + 按压头三层；S2 按 character.json layers[] 渲染。
 //
-//  头部永远特殊处理：它要跟着表情换图，且是「常态 + 按压」双层淡入。
-//  图层顺序：z 小的先画。命中区：身体铺满，头一个圆，互不抢事件。
+//  头部特殊处理：跟随表情换图，常态 + 按压双层淡入。
+//  图层 z 小的先画；命中区身体铺满，头一个圆。
 //
 
 import SwiftUI
@@ -75,9 +72,8 @@ struct SkinCharacter: View {
                 .offset(skin.tuning.hitOffsetCG)
                 .gesture(headGesture)
         }
-        // 注意：这里不要再加 .drawingGroup()。
-        // 它按「布局尺寸」开离屏缓冲区，而头部/身体是靠 offset 画到边界外的，
-        // 一加就会被裁掉（橘猫耳朵、爪子被切就是这么来的）。
+        // 不要再加 .drawingGroup()：它按布局尺寸开离屏缓冲，
+        // offset 画到边界外的部分会被裁掉（橘猫耳朵、爪子）。
         .frame(width: 320, height: 340)
         .onAppear(perform: startIdleAnimations)
         .task { await runBlinkLoop() }
@@ -160,9 +156,7 @@ struct SkinCharacter: View {
         expression == .pressed ? skin.canvas * 0.03 : 0
     }
 
-    /// 拼装皮肤（layers 非空）的身体素材已经和头画在同一张画布上，
-    /// 身体再套调参的缩放/偏移会错位，所以只对非拼装皮肤生效。
-    /// 头不受这条限制：头要按各套皮肤微调才能和后发贴齐。
+    /// 拼装皮肤的身体素材已和头同画布，不再套缩放/偏移；头仍按皮肤微调。
     private var usesLayers: Bool { !(skin.layers ?? []).isEmpty }
 
     private enum HeadSlot { case normal, pressed, pet, blink }

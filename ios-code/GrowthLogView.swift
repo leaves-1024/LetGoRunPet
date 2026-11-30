@@ -2,8 +2,8 @@
 //  GrowthLogView.swift
 //  LetGoRunPet
 //
-//  宠物成长日志：把经验账本按天摊开，让"经验"从数字变成一条看得见的时间线。
-//  数据源只有一个 —— ExpStore 的账本（不另建表），所以日志永远不会和等级/统计对不上。
+//  成长日志：把 ExpStore 账本按天摊开。
+//  数据源只有 ExpStore 账本，不另建表。
 //
 
 import SwiftUI
@@ -91,7 +91,7 @@ struct GrowthLogView: View {
 
     // MARK: - 来源筛选
 
-    /// 用下标遍历：`ExpSource?` 当 id 不好使，顺序又是固定的
+    /// 用下标遍历：ExpSource 不适合当 id，顺序固定
     private var filterOptions: [ExpSource?] { [nil, .focus, .goal, .review, .task] }
 
     private func filterTitle(_ source: ExpSource?) -> String {
@@ -177,7 +177,7 @@ struct GrowthLogView: View {
         .accessibilityValue(L10n.format("%@，当前等级 %@ 级", "\(summaryText)", "\(exp.levelInfo.level)"))
     }
 
-    /// 筛了来源就把「什么来源」写进汇总，否则数字会莫名变小
+    /// 按来源筛选时，汇总要写明来源
     private var summaryText: String {
         guard sourceFilter != nil else { return L10n.format("近 %@ 天 · %@ exp", "\(windowDays)", "\(totalExp)") }
         return L10n.format("近 %@ 天 · %@ · %@ exp", "\(windowDays)", "\(filterTitle(sourceFilter))", "\(totalExp)")

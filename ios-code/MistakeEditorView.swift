@@ -39,7 +39,7 @@ struct MistakeEditorView: View {
     /// 存檔中：避免連點「保存」建立兩筆（dismiss 是動畫後才生效）
     @State private var isSaving = false
 
-    /// 一个 alert 只能有一个来源，所以把「普通提示」和「要去设置开相机」合并成同一个 item。
+    /// 普通提示和「去设置开相机」合并成一个 alert item。
     private struct EditorAlert: Identifiable {
         let id = UUID()
         let title: String

@@ -5,7 +5,7 @@
 //
 //  Apple 的 MKLocalSearch 单次最多返回约 25 个结果。
 //  这里把搜索范围切成 3×3 个小块分别请求，再按「名称 + 坐标」去重合并，
-//  所以列表可以一次显示远多于 25 个地点。
+//  列表一次可显示远多于 25 个地点。
 //
 
 import Foundation
@@ -223,8 +223,7 @@ final class PlaceSearchService {
     }
 
     /// 关键字全港兜底：附近（默认 3km）没有结果时，再用香港全域搜一次。
-    /// 只发少量请求（每个类别 1 个）、不分块，成本很低；
-    /// 目的是满足「知道名字就该搜得到」，而不是把全港地点都拉一遍。
+    /// 只发少量请求（每个类别 1 个）、不分块，成本很低。
     /// completion 的第二個參數是「全部請求都失敗」：
     /// 讓呼叫端能分辨「真的查無此地」與「網絡／服務不可用」，不要一律報找不到。
     func searchWholeHongKong(keyword: String,
@@ -481,7 +480,7 @@ private extension PlaceSearchService {
                 let allPlaces = collector.places
 
                 if allPlaces.isEmpty && collector.failureCount == items.count {
-                    // 是被 Apple 限流还是真的连不上？前者要说清楚，不然用户只会一直重试。
+                    // 区分限流与网络失败，限流要明确提示。
                     let throttled = self?.didThrottle ?? false
                     self?.resetThrottleFlag()
                     let error: MapSearchError = throttled ? .rateLimited : .allRequestsFailed

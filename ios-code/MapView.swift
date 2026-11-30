@@ -4,12 +4,9 @@
 //
 //  Map & Places（负责人：Pun Chung Hang）
 //
-//  设计目标：
-//  1. 竖屏 / 横屏都不让列表盖住地图：横屏改成「地图 + 右侧列表」，竖屏改成上下分栏，
-//     列表不再浮在地图上。
-//  2. 选中地点后进入详情，可直接规划路线（App 内预览 + 转交 Apple 地图）。
-//  3. 搜索用 3×3 分块突破 MKLocalSearch 单次约 25 个的限制，
-//     列表一次可以显示远多于 25 个，并且可以「加载更多」继续切分。
+//  布局：横屏「地图 + 右侧列表」，竖屏上下分栏，列表不浮在地图上。
+//  选中地点进详情，可直接规划路线。
+//  搜索用 3×3 分块突破单次约 25 个的限制。
 //
 //  兼容性：只用 iOS 16 已有的 Map(coordinateRegion:) / MapAnnotation 写法，
 //  不使用 iOS 17 的 Map(position:)、Marker、MapCameraPosition。
@@ -473,8 +470,7 @@ struct MapView: View {
 
     private func centerOnUser() {
         if let coordinate = locationService.coordinate {
-            // 模拟器默认在 Cupertino；把人带到三藩市只会搜出一堆美国餐厅。
-            // App 的地点库在香港，所以定位不在香港时直接回香港，并告诉用户原因。
+            // 模拟器默认在 Cupertino；定位不在香港时回落到香港。
             guard isInsideHongKong(coordinate) else {
                 focusedOnHongKong()
                 return

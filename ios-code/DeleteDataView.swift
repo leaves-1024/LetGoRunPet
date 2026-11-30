@@ -4,9 +4,7 @@
 //
 //  「删除我的数据」二次确认页。
 //
-//  以前有两个入口：「我的 → 清除数据」只清经验账本，「账号 → 删除本机档案」只清昵称头像。
-//  两边都只删一半，用户很容易以为删干净了、其实还留着。现在合并成一个入口、一个动作：
-//  专注与经验、本机档案、错题本、目标、宠物状态，一次全删，不可恢复。
+//  一次删除专注与经验、本机档案、错题本、目标、宠物状态，不可恢复。
 //
 
 import SwiftUI
@@ -123,7 +121,6 @@ struct DeleteDataView: View {
         NotificationCenter.default.post(name: .mapFavouritesCleared, object: nil)
 
         // 7. 自定义宠物图片：记录、图和 UserDefaults 键一起清
-        //    （以前只删 PetCustom 目录和三条旧键，留着记录就会出现一堆空壳皮肤）
         CustomSkinLibrary.shared.deleteAll()
 
         // 8. 本机备份：留着就能从备份恢复回来，和「不可恢复」矛盾

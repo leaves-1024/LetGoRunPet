@@ -306,8 +306,7 @@ final class MistakeStore: ObservableObject {
     }
 
     /// 標記為已複習。
-    /// 同一天重複標記只更新 `reviewedAt`、**不推進輪次**：輪次一推進，間隔會從 1 天跳到 3 天，
-    /// 連按幾下就能把這題推到 60 天後（Today 那條路徑本來就有同日去重，這裡对齐）。
+    /// 同一天重複標記只更新 `reviewedAt`、**不推進輪次**。
     @discardableResult
     func markReviewed(_ record: MistakeRecord) -> Bool {
         guard let index = mistakes.firstIndex(where: { $0.id == record.id }) else { return false }
@@ -516,14 +515,8 @@ extension UIImage {
 
 // MARK: - 複習任務的「今日」橋接
 //
-// 依 AGENTS.md 0.1：ContentView.swift 是 A 檔（只許追加、不改既有內容），
-// 所以原本 `GoalStorage.openTask` / `removeOpenTask` 不分日期的問題不在 ContentView 裡改，
-// 改成在 C 檔（錯題本）用 extension 追加「今日」版本，呼叫端也只改 C 檔。
+// ContentView 是 A 檔，不改既有內容；這裡用 extension 追加「今日」版本。
 //
-// 修的 bug：
-// 1. 排了 1/3/7/14 天複習後，詳情頁誤判「已加入今天」，按「從今天移除」會把整份計畫刪掉。
-// 2. 同上原因，`addReviewTask` 永遠回 false，「再加入一次」按不動。
-// 3. 連按「安排複習」會多排一組（日期往前移）。
 
 extension GoalStorage {
 
