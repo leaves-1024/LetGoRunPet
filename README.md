@@ -57,7 +57,7 @@
   </tr>
 </table>
 
-仓库只带橘猫一套皮肤。自定义皮肤可以存好几套：网格末尾「＋新建」，每套自己命名、传三张同画布图（身体 / 常态头 / 点击头），传完能调大小和上下位置：
+仓库带四套内置皮肤（橘猫、灰模、金发、芙莉莲）。自定义皮肤可以存好几套：网格末尾「＋新建」，每套自己命名、传三张同画布图（身体 / 常态头 / 点击头），传完能调大小和上下位置：
 
 <table>
   <tr>
@@ -66,11 +66,11 @@
     <td><img src="docs/shot-custom.webp" width="220" alt="自定义皮肤效果"></td>
   </tr>
   <tr align="center">
-    <td>橘猫 + 自己加的</td><td>传图、调大小和位置</td><td>切成自定义</td>
+    <td>四套内置 + 自己加的</td><td>传图、调大小和位置</td><td>切成自定义</td>
   </tr>
 </table>
 
-> 截图由 CI 生成（Actions 手动触发，`tour` 拍全部页面）；三套角色包素材因授权不在仓库里，所以皮肤列表截图只会有橘猫和 CI 生成的自定义皮肤。
+> 截图由 CI 生成（Actions 手动触发，`tour` 拍全部页面）；皮肤列表包含四套内置皮肤和自定义皮肤。三套角色包素材版权归原作者，按个人非商业许可使用。
 
 ## 下载与运行
 
@@ -138,7 +138,7 @@ open LetGoRunPet.xcodeproj
 ```
 LetGoRunPet.xcodeproj   工程文件
 LetGoRunPet/            Assets、Info.plist、默认灰模 PNG
-Resources/Skins/        橘猫皮肤的 character.json 与缩略图（角色包素材不进仓库）；自定义皮肤在沙盒里
+Resources/Skins/        四套内置皮肤（橘猫 / 灰模 / 金发 / 芙莉莲）的 character.json 与素材；自定义皮肤在沙盒里
 ios-code/               全部 Swift 源码
   ├─ ExpStore / ExpRules       事件表 + 经验账本 + 规则
   ├─ EnergyRules / EnergyStore 活力值
@@ -157,7 +157,7 @@ docs/                   产品与需求文档、数据模型、界面截图
 - [x] 经验账本、等级派生、防刷上限
 - [x] 错题本与 1/3/7/14 日复习排程
 - [x] 地图、地点搜索、收藏与路线
-- [x] 宠物皮肤（橘猫 + 自定义；其余三套素材只在本地）、待机动画、台词、活力状态
+- [x] 宠物皮肤（四套内置 + 自定义）、待机动画、台词、活力状态
 - [x] 我的页统计、热力图、成长日志
 - [x] 本机档案与 Google 登录
 - [x] 中英双语（界面文案走 `L10n` 词表，设置里可切换）
@@ -185,9 +185,9 @@ docs/                   产品与需求文档、数据模型、界面截图
 |---|---|---|
 | `Resources/Skins/cat` | 本项目自制 | 可随仓库使用 |
 | `Resources/DefaultPet` | [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) 官方灰模 | 只在「自定义皮肤」里当拼接底稿和回落形象，版权归原作者 |
-| `Resources/Skins/blonde`、`frieren`、`official` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；**已从仓库撤下**，只留本地 |
+| `Resources/Skins/blonde`、`frieren`、`official` | BUG Clicker 自定义角色包，作者 [**linkiwwi**](https://vgen.co/linkiwwi) | 按作者的个人非商业许可证使用；随仓库分发需保留作者署名 |
 
-> 角色包作者 linkiwwi，许可证为个人非商业用途，公共使用需注明作者，不允许按原样再分发资产文件。因此这三套图不进仓库。
+> 角色包作者 linkiwwi，许可证为个人非商业用途，公共使用需注明作者，不允许按原样再分发资产文件。随仓库分发时请保留作者署名。
 > 本地要用：把 `Resources/Skins/blonde|frieren|official` 放回原位，`SkinCatalog` 会自动扫 `character.json`，不用改代码。
 
 ## 文档

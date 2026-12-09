@@ -57,10 +57,6 @@ docs/项目纪事.md
 docs/项目纪事-事实脊柱.md
 docs/贡献概览.md
 docs/给队友的建议.md
-# 只保留橘猫皮肤；其余三套素材版权归原作者，只留本地，不进仓库
-Resources/Skins/blonde/
-Resources/Skins/frieren/
-Resources/Skins/official/
 # 写给 AI 的协作规则与索引只留在本地，不进仓库
 AGENTS.md
 llms.txt

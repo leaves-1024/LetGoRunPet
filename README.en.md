@@ -57,7 +57,7 @@ Five tabs, in order:
   </tr>
 </table>
 
-The repository ships one built-in skin (orange tabby) and supports any number of custom skins: the last cell in the grid is "＋ New". Each skin has its own name and three images (body / normal head / pressed head, same canvas), and can be scaled and shifted vertically:
+The repository ships four built-in skins (tabby, grey model, blonde, Frieren) and supports any number of custom skins: the last cell in the grid is "＋ New". Each skin has its own name and three images (body / normal head / pressed head, same canvas), and can be scaled and shifted vertically:
 
 <table>
   <tr>
@@ -66,11 +66,11 @@ The repository ships one built-in skin (orange tabby) and supports any number of
     <td><img src="docs/shot-custom.webp" width="220" alt="Custom skin in use"></td>
   </tr>
   <tr align="center">
-    <td>Tabby + your own</td><td>Upload images, adjust size and position</td><td>Switch to the custom skin</td>
+    <td>Four built-in + your own</td><td>Upload images, adjust size and position</td><td>Switch to the custom skin</td>
   </tr>
 </table>
 
-> Screenshots come from CI (Actions, manual trigger; `tour` captures every page). The three character packs are not in the repository for licensing reasons, so the skin picker screenshot only shows the tabby and a CI-seeded custom skin.
+> Screenshots come from CI (Actions, manual trigger; `tour` captures every page). The skin picker shows the four built-in skins plus custom skins. The three character packs belong to their author and are used under a personal, non-commercial licence.
 
 ## Quick start
 
@@ -138,7 +138,7 @@ Experience is never stored as a number; it is derived from the ledger, so level 
 ```
 LetGoRunPet.xcodeproj   Xcode project
 LetGoRunPet/            Assets, Info.plist, default grey model PNGs
-Resources/Skins/        Tabby skin character.json and thumbnail (character-pack art stays out of the repo); custom skins live in the sandbox
+Resources/Skins/        Four built-in skins (tabby / grey model / blonde / Frieren): character.json and assets; custom skins live in the sandbox
 ios-code/               All Swift source
   ├─ ExpStore / ExpRules       Event table + experience ledger + rules
   ├─ EnergyRules / EnergyStore Energy value
@@ -157,7 +157,7 @@ docs/                   Product and requirements docs, data model, screenshots
 - [x] Experience ledger, derived levels, anti-farming cap
 - [x] Mistake book with 1/3/7/14 day review scheduling
 - [x] Map, place search, favourites and routes
-- [x] Pet skins (tabby + custom; grey model, Frieren and blonde stay local for licensing), idle animation, lines, energy state
+- [x] Pet skins (four built-in + custom), idle animation, lines, energy state
 - [x] Me tab: stats, heatmap, growth log
 - [x] On-device profile and Google sign-in
 - [x] Chinese / English UI strings through the localization table
@@ -185,9 +185,9 @@ Code may be referenced freely; asset copyright belongs to their authors.
 |---|---|---|
 | `Resources/Skins/cat` | Made for this project | May be used with the repository |
 | `Resources/DefaultPet` | Official grey model from [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) | Default placeholder, copyright stays with the original author |
-| `Resources/Skins/blonde`, `frieren`, `official` | BUG Clicker character packs by [**linkiwwi**](https://vgen.co/linkiwwi) | Used under the author's personal non-commercial licence; **removed from the repository**, local only |
+| `Resources/Skins/blonde`, `frieren`, `official` | BUG Clicker character packs by [**linkiwwi**](https://vgen.co/linkiwwi) | Used under the author's personal non-commercial licence; keep the author credited when distributing |
 
-> The character packs are by linkiwwi under a personal, non-commercial licence that requires attribution for public use and forbids redistributing the asset files as-is. Those three folders are therefore not in the repository.
+> The character packs are by linkiwwi under a personal, non-commercial licence that requires attribution for public use and forbids redistributing the asset files as-is. Keep the author credited when this repository is shared.
 > To use them locally, put `Resources/Skins/blonde|frieren|official` back; `SkinCatalog` scans `character.json` at launch.
 
 ## Docs
