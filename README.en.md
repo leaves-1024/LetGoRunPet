@@ -41,7 +41,7 @@ Five tabs, in order:
 |---|---|
 | Today | Add / edit / delete tasks, subject filter, inline quick input, calendar entry |
 | Focus | Pomodoro, pause and skip break, white noise, auto-settle on leaving the page |
-| Places | Map and location, place search, favourites, weather, routes, place notes |
+| Places | Map and location, place search, favourites, routes, place notes |
 | Pet | Skins and custom skins, idle animation, head-rub reaction, lines, level and energy |
 | Me | Weekly stats, focus heatmap, growth log, settings, account, export / import, on-device backup, delete data |
 
@@ -70,7 +70,7 @@ The repository ships one built-in skin (orange tabby) and supports any number of
   </tr>
 </table>
 
-> Screenshots come from CI (Actions, manual trigger; `tour` captures every page). The grey model, Frieren and blonde skins have been removed from the repository; only the screenshots remain.
+> Screenshots come from CI (Actions, manual trigger; `tour` captures every page). The three character packs are not in the repository for licensing reasons, so the skin picker screenshot only shows the tabby and a CI-seeded custom skin.
 
 ## Quick start
 
@@ -114,7 +114,7 @@ Places showing nothing near Hong Kong in the simulator is expected: it defaults 
 | Project will not open / format error | Xcode older than 14.3.1 |
 | Device signing fails | No Team selected, or Bundle ID conflict |
 | Places shows a location abroad | Simulator defaults to Cupertino |
-| Sign-in button shows "not configured" | Google sign-in is optional |
+| Google sign-in fails | Requires network and a valid OAuth client; local features keep working |
 
 ## How it is calculated
 
@@ -156,7 +156,7 @@ docs/                   Product and requirements docs, data model, screenshots
 - [x] Today tasks and the focus loop
 - [x] Experience ledger, derived levels, anti-farming cap
 - [x] Mistake book with 1/3/7/14 day review scheduling
-- [x] Map, weather, place favourites and routes
+- [x] Map, place search, favourites and routes
 - [x] Pet skins (tabby + custom; grey model, Frieren and blonde stay local for licensing), idle animation, lines, energy state
 - [x] Me tab: stats, heatmap, growth log
 - [x] On-device profile and Google sign-in
@@ -168,7 +168,7 @@ docs/                   Product and requirements docs, data model, screenshots
 
 | Limitation | Details |
 |---|---|
-| Google sign-in | You need your own iOS OAuth client in Google Cloud and must fill the client ID into `ios-code/GoogleAuthService.swift`. Everything works without it; the account page just shows "not configured" |
+| Google sign-in | Optional. The OAuth client is already set in `GoogleAuthService.swift` and in the `Info.plist` URL scheme; if sign-in fails or the device is offline, the on-device profile still works. CI does not exercise the sign-in flow |
 | Localization | UI strings go through `L10n`; a couple of alert labels are still Chinese |
 | Dark mode | Light palettes only. All four themes in `Theme.swift` are light and the UI does not follow the system setting |
 | Custom skins | Accept exactly three images (body / normal head / pressed head), so they have no blinking or head-pet expression |
@@ -187,7 +187,7 @@ Code may be referenced freely; asset copyright belongs to their authors.
 | `Resources/DefaultPet` | Official grey model from [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) | Default placeholder, copyright stays with the original author |
 | `Resources/Skins/blonde`, `frieren`, `official` | BUG Clicker character packs by [**linkiwwi**](https://vgen.co/linkiwwi) | Used under the author's personal non-commercial licence; **removed from the repository**, local only |
 
-> The character packs are by linkiwwi under a personal, non-commercial licence that requires attribution for public use and forbids redistributing the asset files as-is. Those three folders are therefore not in the repository; the screenshots remain as coursework records.
+> The character packs are by linkiwwi under a personal, non-commercial licence that requires attribution for public use and forbids redistributing the asset files as-is. Those three folders are therefore not in the repository.
 > To use them locally, put `Resources/Skins/blonde|frieren|official` back; `SkinCatalog` scans `character.json` at launch.
 
 ## Docs
